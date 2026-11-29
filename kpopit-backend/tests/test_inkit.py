@@ -840,7 +840,9 @@ def test_backend_rules_match_the_frontend_config():
     config = (Path(__file__).parents[2] / "kpopit-frontend/src/features/inkit/config.ts").read_text(encoding="utf-8")
 
     def number(pattern):
-        return float(re.search(pattern, config).group(1))
+        match = re.search(pattern, config)
+        assert match, f"config.ts no longer has a shared number matching {pattern!r}: update this test or inkit_mode.py"
+        return float(match.group(1))
 
     assert number(r"hint1: \{ fromRound: (\d+)") == inkit_mode.INK_HINT_ROUND
     assert number(r"hint2: \{ fromRound: (\d+)") == inkit_mode.GROUP_HINT_ROUND

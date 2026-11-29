@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { RENDER_SIDE, SHEET, type ToolId } from "./config.ts";
+import { RENDER_SIDE, SHEET, inputTypeOf, type ToolId } from "./config.ts";
 import { exportDraft, importDraft } from "./codec.ts";
 import { InkItSheet, toSheet, unlockedTools, type Layers } from "./engine.ts";
 import { buildLayersFromPhoto, loadLayer, loadPhotoPixels } from "./layerFiles.ts";
@@ -257,7 +257,7 @@ export const useInkIt = ({
         const point = toSheet(event.clientX, event.clientY, event.currentTarget.getBoundingClientRect());
         strokeStartSpentRef.current = totalSpent();
 
-        if (!sheet.pointerDown(point, performance.now())) {
+        if (!sheet.pointerDown(point, performance.now(), inputTypeOf(event.pointerType))) {
             onOutOfInkRef.current?.();
             return;
         }

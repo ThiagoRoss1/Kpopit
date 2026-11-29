@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import { LoaderCircle, Lock } from "lucide-react";
 import { cn } from "../../lib/utils";
-import { INKIT_CONFIG, TOOL_IDS, type ToolId } from "../../features/inkit/config.ts";
+import { BALANCE, TOOL_IDS, type ToolId } from "../../features/inkit/config.ts";
 import { greySpriteUrl, spriteUrl } from "../../features/inkit/sprites.ts";
 import { TOOL_INFO } from "./toolInfo";
 
@@ -68,7 +68,7 @@ const ToolLedge = ({ tool, unlocked, round, loading = [], inkShare, disabled, on
                     const isLocked = !unlocked.includes(id);
                     const isLoading = !isLocked && loading.includes(id);
                     const isSelected = !isLocked && tool === id;
-                    const guessesLeft = Math.max(1, INKIT_CONFIG.tools[id].unlockRound - round);
+                    const guessesLeft = Math.max(1, BALANCE.tools[id].unlockRound - round);
 
                     return (
                         <div key={id} className="flex flex-col items-center lg:gap-1.5 gap-2">
