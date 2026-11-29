@@ -1,4 +1,4 @@
-import { INKIT_CONFIG, SHEET, SHEET_PIXELS, TOOL_IDS, type ToolId } from "./config.ts";
+import { INKIT_CONFIG, RENDER_SIDE, SHEET, SHEET_PIXELS, TOOL_IDS, type ToolId } from "./config.ts";
 
 // The InkIt sheet, ported 1:1 from the reference engine (v9 glow brush, InkIt Lab ink and rounds).
 // Everything is in sheet units (a fixed 500×500 sheet): convert pointer positions with toSheet first, so screen
@@ -62,6 +62,25 @@ export const glowAt = (distance: number, peak: number): number => {
     return 0;
 };
 
+/** glowAt sampled once per stamp, so its cells read a table instead of walking the stops. The step
+ *  count is a multiple of 4: every stop lands on a sample and interpolating gives glowAt exactly. */
+const glowTable = (peak: number, radius: number): Float64Array => {
+    const steps = 4 * Math.max(2, Math.ceil(radius / 2));
+    // One extra zero past distance 1 keeps the interpolation's upper read in range.
+    const table = new Float64Array(steps + 2);
+
+    for (let step = 0; step <= steps; step++) table[step] = glowAt(step / steps, peak);
+
+    return table;
+};
+
+const sampleGlow = (table: Float64Array, distance: number): number => {
+    const position = distance * (table.length - 2);
+    const step = position | 0;
+
+    return table[step] + (table[step + 1] - table[step]) * (position - step);
+};
+
 export const speedCost = (speed: number): number =>
     Math.min(INKIT_CONFIG.maxSpeedCost, 1 + INKIT_CONFIG.speedWeight * Math.max(0, speed / INKIT_CONFIG.idealSpeed - 1));
 
@@ -69,6 +88,25 @@ export const roundInk = (hint1Used: boolean): number => INKIT_CONFIG.inkPerRound
 
 /** The reveal's last stage: the masks ease into the photo over this long. */
 export const REVEAL_SETTLE_MS = 450;
+
+/** Per render coordinate: the two neighbouring SHEET cells around its centre and the blend weight.
+ *  The same plan serves x and y, cached per side. */
+const samplePlans = new Map<number, { low: Int32Array; high: Int32Array; weight: Float32Array }>();
+const samplePlan = (side: number) => {
+    let plan = samplePlans.get(side);
+    if (plan) return plan;
+
+    plan = { low: new Int32Array(side), high: new Int32Array(side), weight: new Float32Array(side) };
+    for (let coordinate = 0; coordinate < side; coordinate++) {
+        const position = Math.min(SHEET - 1, Math.max(0, ((coordinate + 0.5) * SHEET) / side - 0.5));
+        const low = Math.floor(position);
+        plan.low[coordinate] = low;
+        plan.high[coordinate] = Math.min(SHEET - 1, low + 1);
+        plan.weight[coordinate] = position - low;
+    }
+    samplePlans.set(side, plan);
+    return plan;
+};
 
 const copyMasks = (masks: Masks): Masks => ({
     pencil: Float32Array.from(masks.pencil),
@@ -246,16 +284,28 @@ export class InkItSheet {
         const right = Math.min(SHEET - 1, Math.ceil(x + radius));
         const top = Math.max(0, Math.floor(y - radius));
         const bottom = Math.min(SHEET - 1, Math.ceil(y + radius));
+        // The win reveal stamps big discs several times a frame: squared distances and one falloff
+        // table per stamp keep its cells cheap on phones.
+        const radiusSquared = radius * radius;
+        const mask = this.masks[id];
+        const glow = glowTable(peak, radius);
+        const otherMasks = others.map((other) => this.masks[other]);
+        const otherGlows = others.map((other) => glowTable(peak * erases[other]!, radius));
 
         for (let py = top; py <= bottom; py++) {
+            const dySquared = (py - y) * (py - y);
+
             for (let px = left; px <= right; px++) {
-                const distance = Math.hypot(px - x, py - y) / radius;
-                if (distance >= 1) continue;
+                const distanceSquared = (px - x) * (px - x) + dySquared;
+                if (distanceSquared >= radiusSquared) continue;
 
+                const distance = Math.sqrt(distanceSquared) / radius;
                 const index = py * SHEET + px;
-                this.masks[id][index] += (1 - this.masks[id][index]) * glowAt(distance, peak);
+                mask[index] += (1 - mask[index]) * sampleGlow(glow, distance);
 
-                for (const other of others) this.masks[other][index] *= 1 - glowAt(distance, peak * erases[other]!);
+                for (let other = 0; other < otherMasks.length; other++) {
+                    otherMasks[other][index] *= 1 - sampleGlow(otherGlows[other], distance);
+                }
             }
         }
     }
@@ -266,16 +316,21 @@ export class InkItSheet {
         const right = Math.min(SHEET - 1, Math.ceil(x + radius));
         const top = Math.max(0, Math.floor(y - radius));
         const bottom = Math.min(SHEET - 1, Math.ceil(y + radius));
+        const radiusSquared = radius * radius;
+        const glow = glowTable(1, radius);
+        const masks = TOOL_IDS.map((id) => this.masks[id]);
 
         for (let py = top; py <= bottom; py++) {
-            for (let px = left; px <= right; px++) {
-                const distance = Math.hypot(px - x, py - y) / radius;
-                if (distance >= 1) continue;
+            const dySquared = (py - y) * (py - y);
 
-                const keep = 1 - glowAt(distance, 1);
+            for (let px = left; px <= right; px++) {
+                const distanceSquared = (px - x) * (px - x) + dySquared;
+                if (distanceSquared >= radiusSquared) continue;
+
+                const keep = 1 - sampleGlow(glow, Math.sqrt(distanceSquared) / radius);
                 const index = py * SHEET + px;
 
-                for (const id of TOOL_IDS) this.masks[id][index] *= keep;
+                for (const mask of masks) mask[index] *= keep;
             }
         }
     }
@@ -310,8 +365,64 @@ export class InkItSheet {
     /* ---- Compositing ---- */
 
     /** White paper → paint mixes the photo in → graphite and ink darken on top. The page's CSS paper
-     *  shows through because the canvas multiplies over it (white = transparent). `out` is SHEET×SHEET. */
-    render(layers: Layers, out: { data: Uint8ClampedArray }): void {
+     *  shows through because the canvas multiplies over it (white = transparent). `out` and the layers
+     *  are side×side; the SHEET-sized masks are sampled bilinearly at each pixel's centre. */
+    render(layers: Layers, out: { data: Uint8ClampedArray }, side: number = RENDER_SIDE): void {
+        if (side === SHEET) {
+            this.renderAtSheet(layers, out);
+            return;
+        }
+
+        const data = out.data;
+        const { photo, pencil, pen } = layers;
+        const { masks } = this;
+        const { low, high, weight } = samplePlan(side);
+
+        const { paint: paintMask, pencil: pencilMask, pen: penMask } = masks;
+
+        for (let y = 0; y < side; y++) {
+            const rowLow = low[y] * SHEET;
+            const rowHigh = high[y] * SHEET;
+            const fy = weight[y];
+
+            for (let x = 0; x < side; x++) {
+                const a = rowLow + low[x];
+                const b = rowLow + high[x];
+                const c = rowHigh + low[x];
+                const d = rowHigh + high[x];
+                const fx = weight[x];
+                // Bilinear: blend along x on both rows, then between the rows.
+                const wa = (1 - fx) * (1 - fy);
+                const wb = fx * (1 - fy);
+                const wc = (1 - fx) * fy;
+                const wd = fx * fy;
+
+                const index = y * side + x;
+                const offset = index * 4;
+                const paint = paintMask[a] * wa + paintMask[b] * wb + paintMask[c] * wc + paintMask[d] * wd;
+                let red = 255;
+                let green = 255;
+                let blue = 255;
+
+                if (paint > 0) {
+                    red += (photo[offset] - red) * paint;
+                    green += (photo[offset + 1] - green) * paint;
+                    blue += (photo[offset + 2] - blue) * paint;
+                }
+
+                const graphite = (pencilMask[a] * wa + pencilMask[b] * wb + pencilMask[c] * wc + pencilMask[d] * wd) * pencil[index];
+                const ink = (penMask[a] * wa + penMask[b] * wb + penMask[c] * wc + penMask[d] * wd) * pen[index];
+
+                data[offset] = red * (1 - graphite * 0.86) * (1 - ink);
+                data[offset + 1] = green * (1 - graphite * 0.84) * (1 - ink);
+                data[offset + 2] = blue * (1 - graphite * 0.76) * (1 - ink * 0.95);
+                data[offset + 3] = 255;
+            }
+        }
+    }
+
+    /** The same composite with one mask value per pixel (side = SHEET): the pre-layer render, unchanged. */
+    private renderAtSheet(layers: Layers, out: { data: Uint8ClampedArray }): void {
         const data = out.data;
         const { photo, pencil, pen } = layers;
         const { masks } = this;

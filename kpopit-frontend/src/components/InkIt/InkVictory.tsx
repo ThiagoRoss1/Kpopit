@@ -1,8 +1,8 @@
 import type { ReactNode, Ref } from "react";
 import { Link } from "react-router";
-import { Lock, Share2 } from "lucide-react";
+import { CalendarDays, Lock, Share2 } from "lucide-react";
 import { cn } from "../../lib/utils";
-import type { InkItAnswer } from "../../interfaces/gameInterfaces";
+import type { CalendarVictoryDay, InkItAnswer } from "../../interfaces/gameInterfaces";
 import { resolveCdnUrl } from "../../utils/imageUrl";
 import InkThumb from "./InkThumb";
 import { PressButton } from "../buttons/PressButton";
@@ -47,8 +47,8 @@ interface InkVictoryProps {
     shareState: ShareState;
     onShare: () => void;
     canShare: boolean;
-    /** A past day played from the calendar: no ranking, no countdown. */
-    isCalendarDay: boolean;
+    /** A past day played from the calendar: its day and XP instead of the ranking, no countdown. */
+    calendarDay: CalendarVictoryDay | null;
 }
 
 const SHARE_LABEL: Record<ShareState, string> = {
@@ -91,7 +91,10 @@ const GroupPill = ({ children }: { children: ReactNode }) => {
 };
 
 /** The other modes' stat icons (white SVGs for their dark cards), painted in ink through a mask. */
-const StatIcon = ({ src }: { src: string }) => {
+const StatIcon = ({ src }: { src: string | null }) => {
+    // No SVG: the calendar day tile, as in the other modes' calendar cards.
+    if (!src) return <CalendarDays aria-hidden strokeWidth={2.4} className="size-6.5 text-(--ink) max-[900px]:size-5.5" />;
+
     return (
         <span
             aria-hidden
@@ -105,11 +108,15 @@ const PINK_DEPTH = "shadow-[0_6px_0_-2px_#FF8AC4,0_6px_0_0_var(--ink),var(--in)]
 
 /** The win: today's idol, the numbers, yesterday's idol, share, countdown and the other modes. */
 const InkVictory = ({
-    cardRef, answer, answerHref, guessCount, position, score, yesterday, countdown, otherModes, shareState, onShare, canShare, isCalendarDay,
+    cardRef, answer, answerHref, guessCount, position, score, yesterday, countdown, otherModes, shareState, onShare, canShare, calendarDay,
 }: InkVictoryProps) => {
-    const stats = [
+    const isCalendarDay = calendarDay !== null;
+    const stats: { label: string; icon: string | null; value: string }[] = [
         { label: "GUESSES", icon: TargetIcon, value: String(guessCount) },
-        ...(isCalendarDay ? [] : [
+        ...(calendarDay ? [
+            { label: "DAY", icon: null, value: calendarDay.dayNumber != null ? String(calendarDay.dayNumber) : "-" },
+            { label: "XP", icon: TrendIcon, value: calendarDay.xp != null ? `+${calendarDay.xp}` : "-" },
+        ] : [
             { label: "POSITION", icon: RankIcon, value: position ? `#${position}` : "-" },
             { label: "SCORE", icon: TrendIcon, value: score != null ? String(Number(score.toFixed(2))) : "-" },
         ]),
@@ -119,7 +126,7 @@ const InkVictory = ({
         <div
             ref={cardRef}
             data-testid="inkit-victory"
-            className="mt-5 w-full max-w-160 justify-self-center pr-1.75 pb-1.75 [grid-area:win] animate-[ikIn_.55s_var(--ease-settle)_.15s_backwards]"
+            className="mt-10 w-full max-w-160 pr-1.75 pb-1.75 transform-gpu animate-[ikIn_.55s_var(--ease-settle)_.15s_backwards]"
         >
             <section
                 aria-label="You found the idol"
@@ -187,7 +194,7 @@ const InkVictory = ({
                                 to={`/calendar?mode=inkit&date=${yesterday.locked.date}`}
                                 aria-label="Play yesterday in the calendar"
                                 data-testid="inkit-yesterday-locked"
-                                className="inkit-btn pp-focus inline-flex h-10 items-center gap-2 rounded-full border-2 border-(--ink) bg-(--face) px-4 font-bold text-sm text-(--face-ink) no-underline"
+                                className="inkit-btn pp-focus transform-gpu inline-flex h-10 items-center gap-2 rounded-full border-2 border-(--ink) bg-(--face) px-4 font-bold text-sm text-(--face-ink) no-underline"
                             >
                                 <Lock className="size-3.5" strokeWidth={3} aria-hidden />
                                 {yesterday.locked.dayNumber ? `Day ${yesterday.locked.dayNumber}` : "Locked"}
@@ -246,7 +253,7 @@ const InkVictory = ({
                                     to={mode.path}
                                     data-testid={`inkit-other-${mode.id}`}
                                     className={cn(
-                                        "inkit-btn pp-focus flex flex-col items-center gap-1.75 rounded-[20px] border-2 border-(--ink) bg-(--face) px-1.5 pt-1.5 pb-2 text-(--face-ink) no-underline",
+                                        "inkit-btn pp-focus transform-gpu flex flex-col items-center gap-1.75 rounded-[20px] border-2 border-(--ink) bg-(--face) px-1.5 pt-1.5 pb-2 text-(--face-ink) no-underline",
                                         mode.won && "opacity-60",
                                     )}
                                 >

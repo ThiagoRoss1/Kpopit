@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { Lock } from "lucide-react";
+import { LoaderCircle, Lock } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { INKIT_CONFIG, TOOL_IDS, type ToolId } from "../../features/inkit/config.ts";
 import { greySpriteUrl, spriteUrl } from "../../features/inkit/sprites.ts";
@@ -8,6 +8,10 @@ import { TOOL_INFO } from "./toolInfo";
 interface ToolLedgeProps {
     tool: ToolId;
     unlocked: ToolId[];
+    /** The guess about to be made: a locked tool counts down to its round, like the hints. */
+    round: number;
+    /** Unlocked tools whose layer is still downloading: shown as loading and not selectable yet. */
+    loading?: ToolId[];
     /** Ink left as a share (0-1) of a full pot. */
     inkShare: number;
     disabled: boolean;
@@ -39,7 +43,7 @@ const InkJar = ({ inkShare }: { inkShare: number }) => {
             <div className="absolute inset-x-0 top-1.75 bottom-0 overflow-hidden rounded-[8px_8px_10px_10px] border-2 border-(--ink) bg-[#FFFDFA] shadow-[2px_3px_0_var(--ctl-off)]">
                 <div
                     style={{ scale: `1 ${clampShare(inkShare)}` }}
-                    className="absolute inset-0 origin-bottom bg-[#FF70B8] transition-[scale] duration-200 ease-linear"
+                    className="absolute inset-0 origin-bottom bg-[#FF70B8] transition-[scale] duration-200 ease-linear transform-gpu"
                 />
                 <span className="absolute top-[14%] left-[18%] h-[38%] w-[16%] rounded-[9px] bg-white/70" />
             </div>
@@ -48,7 +52,7 @@ const InkJar = ({ inkShare }: { inkShare: number }) => {
 };
 
 /** The three tools (locked until their round) and the ink jar. */
-const ToolLedge = ({ tool, unlocked, inkShare, disabled, onSelect, labelled = false, className }: ToolLedgeProps) => {
+const ToolLedge = ({ tool, unlocked, round, loading = [], inkShare, disabled, onSelect, labelled = false, className }: ToolLedgeProps) => {
     return (
         <div
             className={cn(
@@ -62,21 +66,29 @@ const ToolLedge = ({ tool, unlocked, inkShare, disabled, onSelect, labelled = fa
                 {TOOL_IDS.map((id) => {
                     const info = TOOL_INFO[id];
                     const isLocked = !unlocked.includes(id);
+                    const isLoading = !isLocked && loading.includes(id);
                     const isSelected = !isLocked && tool === id;
+                    const guessesLeft = Math.max(1, INKIT_CONFIG.tools[id].unlockRound - round);
 
                     return (
-                        <div key={id} className="flex flex-col items-center gap-1.5">
+                        <div key={id} className="flex flex-col items-center lg:gap-1.5 gap-2">
                             <button
                                 type="button"
                                 aria-pressed={isSelected}
-                                aria-label={isLocked ? `${info.name}, locked until guess ${INKIT_CONFIG.tools[id].unlockRound}` : `${info.name}: reveals ${info.reveals}`}
-                                disabled={disabled || isLocked}
+                                aria-label={
+                                    isLocked ? `${info.name}, unlocks in ${guessesLeft} ${guessesLeft === 1 ? "guess" : "guesses"}`
+                                        : isLoading ? `${info.name}, loading`
+                                            : `${info.name}: reveals ${info.reveals}`
+                                }
+                                aria-busy={isLoading || undefined}
+                                disabled={disabled || isLocked || isLoading}
                                 onClick={() => onSelect(id)}
                                 data-testid={`inkit-tool-${id}`}
                                 data-locked={isLocked}
+                                data-loading={isLoading}
                                 className={cn(
                                     "inkit-tool pp-focus relative grid size-14 place-items-center rounded-full border-0 bg-transparent p-0",
-                                    isLocked ? "cursor-not-allowed" : "cursor-pointer",
+                                    isLocked ? "cursor-not-allowed" : isLoading ? "cursor-progress" : "cursor-pointer",
                                 )}
                             >
                                 {/* Ink ring: only around the tool in hand. */}
@@ -104,15 +116,19 @@ const ToolLedge = ({ tool, unlocked, inkShare, disabled, onSelect, labelled = fa
                                         alt=""
                                         draggable={false}
                                         className={cn(
-                                            "inkit-sprite size-8.75 transition-[rotate,scale] duration-450 ease-(--ease-pop)",
+                                            "inkit-sprite size-8.75 transition-[rotate,scale] duration-450 ease-(--ease-pop) transform-gpu",
                                             isLocked && "opacity-40",
                                             isSelected && "-rotate-12 scale-[1.08]",
                                         )}
                                     />
 
-                                    {isLocked && (
+                                    {(isLocked || isLoading) && (
                                         <span className="absolute -top-1.25 -right-1.25 grid size-4.5 place-items-center rounded-full border-[1.5px] border-(--ink) bg-(--face) text-(--face-ink)">
-                                            <Lock className="size-2.5" strokeWidth={2.8} aria-hidden />
+                                            {isLocked ? (
+                                                <Lock className="size-2.5" strokeWidth={2.8} aria-hidden />
+                                            ) : (
+                                                <LoaderCircle className="size-2.75 transform-gpu motion-safe:animate-spin" strokeWidth={2.8} aria-hidden data-testid={`inkit-tool-${id}-loading`} />
+                                            )}
                                         </span>
                                     )}
                                 </span>
@@ -120,7 +136,7 @@ const ToolLedge = ({ tool, unlocked, inkShare, disabled, onSelect, labelled = fa
 
                             {(labelled || isLocked) && (
                                 <span className={cn("font-bold text-[11px] leading-none", isLocked ? "text-(--muted)" : "text-(--face-ink)")}>
-                                    {isLocked ? `guess ${INKIT_CONFIG.tools[id].unlockRound}` : info.name}
+                                    {isLocked ? `${guessesLeft} more` : info.name}
                                 </span>
                             )}
                         </div>

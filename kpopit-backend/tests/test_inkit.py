@@ -13,7 +13,7 @@ from datetime import timedelta
 
 import pytest
 
-from services.inkit_mode import DRAFT_MAX_BYTES, DRAFT_RAW_LENGTH, SEED_PHOTOS_FROM_BLURRY_SQL
+from services.inkit_mode import DRAFT_MAX_BYTES, DRAFT_RAW_LENGTH
 from utils import dates
 
 MODE = 4
@@ -23,6 +23,18 @@ SECRET_NAME = "Secret Answer"
 def draft(fill: int = 0, version: int = 1, length: int = DRAFT_RAW_LENGTH - 1) -> str:
     """The client's format: deflate of [version byte + `length` packed bytes], as base64."""
     return base64.b64encode(zlib.compress(bytes([version]) + bytes([fill]) * length)).decode("ascii")
+
+
+def photo_path(idol_id: int) -> str:
+    return f"/images/inkit/{idol_id:032x}.webp"
+
+
+def pencil_path(idol_id: int) -> str:
+    return f"/images/inkit/pencil/{(idol_id << 8) | 1:032x}.webp"
+
+
+def pen_path(idol_id: int) -> str:
+    return f"/images/inkit/pen/{(idol_id << 8) | 2:032x}.webp"
 
 
 def day(offset: int) -> str:
@@ -37,8 +49,9 @@ def inkit_idol(db_conn, make_idol):
         idol_id = make_idol(name, image_path=f"/images/idols/{name.lower().replace(' ', '_')}.webp")
         with db_conn.cursor() as cur:
             cur.execute(
-                "INSERT INTO inkit_mode_data (idol_id, image_path, is_active) VALUES (%s, %s, %s)",
-                (idol_id, f"/images/inkit/{idol_id:032x}.webp", active),
+                "INSERT INTO inkit_mode_data (idol_id, image_path, pencil_path, pen_path, is_active) "
+                "VALUES (%s, %s, %s, %s, %s)",
+                (idol_id, f"/images/inkit/{idol_id:032x}.webp", pencil_path(idol_id), pen_path(idol_id), active),
             )
         db_conn.commit()
         return idol_id
@@ -121,13 +134,13 @@ def names_nothing(body, answer_id) -> bool:
 # --- Day payload -----------------------------------------------------------
 
 
-def test_day_payload_has_the_photo_and_never_the_answer(client, game):
+def test_day_payload_has_the_pencil_and_never_the_answer(client, game):
     res = daily(client)
     body = res.get_json()
 
     assert res.status_code == 200
-    assert set(body) == {"image_path", "image_version", "day_number", "game", "server_date"}
-    assert body["image_path"] == f"/images/inkit/{game['answer']:032x}.webp"
+    assert set(body) == {"files", "day_number", "game", "server_date"}
+    assert body["files"] == {"version": "1", "pencil": pencil_path(game["answer"])}
     assert body["day_number"] == 1 and body["game"] is None
     assert body["server_date"] == dates.get_today_date_str()
     assert names_nothing(body, game["answer"])
@@ -152,7 +165,9 @@ def test_tomorrows_pick_is_drawn_but_never_returned(client, db_conn, game):
         picks = cur.fetchall()
 
     assert [pick["pick_date"].isoformat() for pick in picks] == [day(0), day(1)]
-    assert body["image_path"] != f"/images/inkit/{picks[1]['idol_id']:032x}.webp" or picks[1]["idol_id"] == game["answer"]
+    tomorrow = picks[1]["idol_id"]
+    if tomorrow != game["answer"]:
+        assert all(path(tomorrow) not in json.dumps(body) for path in (photo_path, pencil_path, pen_path))
 
 
 def test_expired_bearer_token_is_rejected(client, game):
@@ -377,7 +392,7 @@ def test_only_published_idols_with_an_active_photo_are_drawn(client, db_conn, in
     inkit_idol("Inactive Photo", active=False)
     only = inkit_idol("Only One")
 
-    assert daily(client).get_json()["image_path"] == f"/images/inkit/{only:032x}.webp"
+    assert daily(client).get_json()["files"]["pencil"] == pencil_path(only)
 
 
 def test_no_eligible_idol_is_a_404(client):
@@ -431,26 +446,21 @@ def test_old_drawings_are_deleted_by_the_daily_draw(client, db_conn, game, pin):
     assert kept == [day(-5), day(-4), day(-1), day(0)]
 
 
-def test_seeding_gives_every_blurry_photo_one_opaque_path(db_conn, make_idol):
-    idols = [make_idol(f"Seeded {index}") for index in range(3)]
+def test_an_empty_csv_seeds_no_inkit_rows(db_conn, make_idol, tmp_path):
+    """InkIt rows come only from inkit_idols.csv: Blurry photos never stand in for InkIt files."""
+    import seed_db
+
+    idol = make_idol("Blurry Only")
     with db_conn.cursor() as cur:
-        for idol_id in idols:
-            cur.execute(
-                "INSERT INTO blurry_mode_data (idol_id, blur_image_path, is_active) VALUES (%s, %s, TRUE)",
-                (idol_id, f"/images/blurry_idols/seeded_{idol_id}_b.webp"),
-            )
-        cur.execute(SEED_PHOTOS_FROM_BLURRY_SQL)
-        cur.execute("SELECT idol_id, image_path FROM inkit_mode_data ORDER BY idol_id")
-        first = cur.fetchall()
-        cur.execute(SEED_PHOTOS_FROM_BLURRY_SQL)
-        cur.execute("SELECT idol_id, image_path FROM inkit_mode_data ORDER BY idol_id")
-        second = cur.fetchall()
+        cur.execute("INSERT INTO blurry_mode_data (idol_id, blur_image_path, is_active) VALUES (%s, '/b/x.webp', TRUE)", (idol,))
     db_conn.commit()
 
-    assert [row["idol_id"] for row in first] == idols and first == second
-    assert len({row["image_path"] for row in first}) == 3
-    for row in first:
-        assert row["image_path"].startswith("/images/inkit/") and "seeded" not in row["image_path"]
+    empty = tmp_path / "empty.csv"
+    empty.write_text("idol_id,image_file,is_active,image_version\n", encoding="utf-8")
+    with db_conn.cursor() as cur:
+        seed_db.seed_inkit_photos(cur, str(empty))
+        cur.execute("SELECT COUNT(*) AS n FROM inkit_mode_data")
+        assert cur.fetchone()["n"] == 0
 
 
 def test_migrations_created_the_inkit_tables(db_conn):
@@ -531,7 +541,7 @@ def test_calendar_day_is_played_with_its_own_drawing(client, db_conn, game, pin)
     headers = {"Authorization": game["token"]}
 
     puzzle = client.get(f"/api/calendar/inkit/{day(-2)}", headers=headers).get_json()
-    assert puzzle["puzzle"] == {"image_path": f"/images/inkit/{past_answer:032x}.webp", "image_version": "1"}
+    assert puzzle["puzzle"] == {"files": {"version": "1", "pencil": pencil_path(past_answer)}}
     assert puzzle["answer"] is None and puzzle["game"] is None and puzzle["day_number"] == 1
     assert "Wrong 9" not in json.dumps(puzzle)
 
@@ -636,7 +646,7 @@ def test_seed_csv_header_matches_the_table():
     from pathlib import Path
 
     with open(Path(__file__).parents[1] / "data/inkit_idols.csv", encoding="utf-8") as file:
-        assert next(csv.reader(file)) == ["idol_id", "image_path", "is_active", "image_version"]
+        assert next(csv.reader(file)) == ["idol_id", "image_file", "is_active", "image_version"]
 
 
 def test_gamemodes_count_follows_the_flag(client, monkeypatch):
@@ -660,30 +670,88 @@ class _Upstream:
         return b"webp-bytes"
 
 
-def test_dev_photo_streams_the_bytes_without_naming_the_file(client, db_conn, game, monkeypatch):
+def _dev_bucket(monkeypatch, upstream=None):
+    """Point the dev route at a fake public bucket; returns the requests it receives."""
     from routes.games import inkit as inkit_routes
+
+    fetched = []
+
+    def fake_urlopen(request, timeout):
+        fetched.append(request)
+        if upstream is not None:
+            return upstream(request)
+        return _Upstream()
+
+    monkeypatch.setattr(inkit_routes, "R2_PUBLIC_URL", "https://bucket.test")
+    monkeypatch.setattr(inkit_routes.urllib.request, "urlopen", fake_urlopen)
+    return fetched
+
+
+def test_dev_file_streams_the_uploaded_photo(client, db_conn, game, monkeypatch):
+    """The uploaded photo is the one the layers were drawn from: the Blurry photo is another crop."""
+    with db_conn.cursor() as cur:
+        cur.execute("INSERT INTO blurry_mode_data (idol_id, blur_image_path, is_active) VALUES (%s, '/b/a_b.webp', TRUE)",
+                    (game["answer"],))
+    db_conn.commit()
+    fetched = _dev_bucket(monkeypatch)
+
+    res = client.get(f"/api/game/inkit/dev/file?path={photo_path(game['answer'])}")
+    assert (res.status_code, res.mimetype, res.data) == (200, "image/webp", b"webp-bytes")
+    assert [r.full_url for r in fetched] == [f"https://bucket.test{photo_path(game['answer'])}?v=1"]
+    # Not urllib's default User-Agent, which Cloudflare refuses.
+    assert fetched[0].get_header("User-agent") == "kpopit-dev-photo/1.0"
+
+
+def test_dev_file_photo_not_uploaded_is_404(client, db_conn, game, monkeypatch):
+    """No stand-in for a missing photo: the Blurry photo is another crop and never replaces it."""
+    import urllib.error
+    from email.message import Message
 
     with db_conn.cursor() as cur:
         cur.execute("INSERT INTO blurry_mode_data (idol_id, blur_image_path, is_active) VALUES (%s, '/b/a_b.webp', TRUE)",
                     (game["answer"],))
     db_conn.commit()
-    fetched = []
-    monkeypatch.setattr(inkit_routes, "R2_PUBLIC_URL", "https://bucket.test")
-    monkeypatch.setattr(inkit_routes.urllib.request, "urlopen", lambda request, timeout: fetched.append(request) or _Upstream())
 
-    res = client.get(f"/api/game/inkit/dev/photo?path=/images/inkit/{game['answer']:032x}.webp")
-    assert (res.status_code, res.mimetype, res.data) == (200, "image/webp", b"webp-bytes")
-    assert "a_b" not in res.get_data(as_text=True) and [r.full_url for r in fetched] == ["https://bucket.test/b/a_b.webp?v=1"]
-    # Not urllib's default User-Agent, which Cloudflare refuses.
-    assert fetched[0].get_header("User-agent") == "kpopit-dev-photo/1.0"
-    assert client.get("/api/game/inkit/dev/photo?path=/images/inkit/unknown.webp").status_code == 404
+    def not_uploaded(request):
+        raise urllib.error.HTTPError(request.full_url, 404, "Not Found", Message(), None)
+
+    fetched = _dev_bucket(monkeypatch, upstream=not_uploaded)
+    assert client.get(f"/api/game/inkit/dev/file?path={photo_path(game['answer'])}").status_code == 404
+    assert [r.full_url for r in fetched] == [f"https://bucket.test{photo_path(game['answer'])}?v=1"]
 
 
-def test_dev_photo_needs_the_bucket_url(client, monkeypatch):
+def test_dev_file_streams_layer_by_stored_path(client, game, monkeypatch):
+    import urllib.error
+    from email.message import Message
+
+    fetched = _dev_bucket(monkeypatch)
+    for path in (pencil_path(game["answer"]), pen_path(game["answer"])):
+        res = client.get(f"/api/game/inkit/dev/file?path={path}")
+        assert (res.status_code, res.data) == (200, b"webp-bytes")
+        assert res.headers["Cache-Control"] == "private, max-age=3600"
+    assert [r.full_url for r in fetched] == [
+        f"https://bucket.test{pencil_path(game['answer'])}?v=1", f"https://bucket.test{pen_path(game['answer'])}?v=1",
+    ]
+
+    def not_uploaded(request):
+        raise urllib.error.HTTPError(request.full_url, 404, "Not Found", Message(), None)
+
+    _dev_bucket(monkeypatch, upstream=not_uploaded)
+    assert client.get(f"/api/game/inkit/dev/file?path={pen_path(game['answer'])}").status_code == 404
+
+
+def test_dev_file_unknown_path_404(client, game, monkeypatch):
+    fetched = _dev_bucket(monkeypatch)
+    for path in ("/images/inkit/unknown.webp", "/images/inkit/pen/unknown.webp", "/b/a_b.webp", ""):
+        assert client.get(f"/api/game/inkit/dev/file?path={path}").status_code == 404
+    assert fetched == []
+
+
+def test_dev_file_needs_the_bucket_url(client, monkeypatch):
     from routes.games import inkit as inkit_routes
 
     monkeypatch.setattr(inkit_routes, "R2_PUBLIC_URL", "")
-    assert client.get("/api/game/inkit/dev/photo?path=x").status_code == 503
+    assert client.get("/api/game/inkit/dev/file?path=x").status_code == 503
 
 
 def _run_app(script: str, **env) -> subprocess.CompletedProcess:
@@ -699,7 +767,7 @@ def test_inkit_is_absent_when_the_flag_is_off():
         "c.post('/api/game/inkit/guess', json={}).status_code, "
         "c.post('/api/game/inkit/hint', json={}).status_code, "
         "c.get('/api/calendar/inkit/2026-01-01', headers={'Authorization': '00000000-0000-4000-8000-000000000000'}).status_code, "
-        "c.get('/api/game/inkit/dev/photo').status_code, "
+        "c.get('/api/game/inkit/dev/file').status_code, "
         "json.dumps(c.get('/api/features').get_json()['inkit']), "
         "c.get('/api/gamemodes-count').get_json()['gamemodes_count'])"
     )
@@ -707,13 +775,14 @@ def test_inkit_is_absent_when_the_flag_is_off():
     assert result.stdout.split()[-7:] == ["404", "404", "404", "404", "404", "false", "3"], result.stderr[-2000:]
 
 
-def test_dev_photo_is_absent_in_production():
+def test_dev_file_absent_in_production():
     script = ("import app; c = app.app.test_client(); "
-              "print(c.get('/api/game/inkit/dev/photo?path=x').status_code, c.get('/api/game/inkit/daily').status_code)")
+              "print(c.get('/api/game/inkit/dev/file?path=x').status_code, "
+              "c.get('/api/game/inkit/dev/photo?path=x').status_code, c.get('/api/game/inkit/daily').status_code)")
     result = _run_app(script, FLASK_ENV="production", INKIT_ENABLED="true", FRONTEND_URL="http://localhost:5173",
                       PYTHON_DOTENV_DISABLED="", FLASK_SKIP_DOTENV="")
     # Startup refuses a local test DB outside the isolated runners, or serves no dev route at all.
-    assert result.returncode != 0 or result.stdout.split()[-2] == "404", result.stderr[-2000:]
+    assert result.returncode != 0 or result.stdout.split()[-3:-1] == ["404", "404"], result.stderr[-2000:]
 
 
 # --- Many days ---------------------------------------------------------------
@@ -723,7 +792,7 @@ def test_thirty_days_of_play(client, db_conn, inkit_idol, make_user, monkeypatch
     """A month of daily games: one pick a day, a 10-day cooldown, a fresh sheet every day and the
     answer never sent before the win."""
     idols = {inkit_idol(f"Daily Idol {index}"): f"Daily Idol {index}" for index in range(15)}
-    by_path = {f"/images/inkit/{idol_id:032x}.webp": idol_id for idol_id in idols}
+    by_path = {pencil_path(idol_id): idol_id for idol_id in idols}
     user_id, token = make_user()
     answers = []
 
@@ -732,7 +801,7 @@ def test_thirty_days_of_play(client, db_conn, inkit_idol, make_user, monkeypatch
         monkeypatch.setattr(dates, "TEST_DATE_OFFSET", offset)
 
         payload = daily(client, token).get_json()
-        answer = by_path[payload["image_path"]]
+        answer = by_path[payload["files"]["pencil"]]
         assert payload["day_number"] == offset + 1 and payload["game"] is None
         assert idols[answer] not in json.dumps(payload)
         assert answer not in answers[-10:]
@@ -775,6 +844,429 @@ def test_backend_rules_match_the_frontend_config():
 
     assert number(r"hint1: \{ fromRound: (\d+)") == inkit_mode.INK_HINT_ROUND
     assert number(r"hint2: \{ fromRound: (\d+)") == inkit_mode.GROUP_HINT_ROUND
+    assert number(r"pen: \{ unlockRound: (\d+)") == inkit_mode.PEN_ROUND
+    assert number(r"paint: \{ unlockRound: (\d+)") == inkit_mode.PHOTO_ROUND
     assert number(r"version: (\d+)") == inkit_mode.DRAFT_VERSION
     assert number(r"export const SHEET = (\d+)") / 2 == inkit_mode.DRAFT_MASK_SIDE
     assert inkit_mode.DRAFT_RAW_LENGTH == 93_751
+
+
+# --- B2: hashed paths in the seed and migration ----------------------------
+
+
+def _seed_inkit_csv(tmp_path, idol_id, image_file="seeun_i.webp"):
+    csv_path = tmp_path / "inkit.csv"
+    csv_path.write_text(
+        f"idol_id,image_file,is_active,image_version\n{idol_id},{image_file},true,1\n",
+        encoding="utf-8",
+    )
+    return str(csv_path)
+
+
+def test_seed_hashes_readable_inkit_files(db_conn, make_idol, tmp_path):
+    import seed_db
+    from utils.inkit_paths import opaque_path
+
+    idol = make_idol("Seed Idol")
+    with db_conn.cursor() as cur:
+        seed_db.seed_inkit_photos(cur, _seed_inkit_csv(tmp_path, idol))
+    db_conn.commit()
+
+    with db_conn.cursor() as cur:
+        cur.execute("SELECT image_file, image_path, pencil_path, pen_path FROM inkit_mode_data WHERE idol_id = %s", (idol,))
+        row = cur.fetchone()
+
+    secret = os.environ["INKIT_PATH_SECRET"]
+    assert row["image_file"] == "seeun_i.webp"
+    assert row["image_path"] == opaque_path("seeun_i", "photo", secret)
+    assert row["pencil_path"] == opaque_path("seeun_i", "pencil", secret)
+    assert row["pen_path"] == opaque_path("seeun_i", "pen", secret)
+
+
+def test_no_readable_file_in_any_path_column(db_conn, make_idol, tmp_path):
+    import seed_db
+
+    idol = make_idol("Readable Idol")
+    with db_conn.cursor() as cur:
+        seed_db.seed_inkit_photos(cur, _seed_inkit_csv(tmp_path, idol))
+    db_conn.commit()
+
+    with db_conn.cursor() as cur:
+        cur.execute("SELECT image_path, pencil_path, pen_path FROM inkit_mode_data WHERE idol_id = %s", (idol,))
+        row = cur.fetchone()
+    for column in ("image_path", "pencil_path", "pen_path"):
+        assert "seeun" not in row[column]
+
+
+def test_seed_refuses_without_secret(db_conn, make_idol, tmp_path, monkeypatch):
+    import seed_db
+
+    idol = make_idol("No Secret Idol")
+    csv_path = _seed_inkit_csv(tmp_path, idol)
+    monkeypatch.setenv("INKIT_PATH_SECRET", "")
+    with db_conn.cursor() as cur:
+        with pytest.raises(RuntimeError):
+            seed_db.seed_inkit_photos(cur, csv_path)
+    db_conn.rollback()
+
+    with db_conn.cursor() as cur:
+        cur.execute("SELECT 1 FROM inkit_mode_data WHERE idol_id = %s", (idol,))
+        assert cur.fetchone() is None
+
+
+def test_api_never_returns_image_file(client, db_conn, game, pin):
+    """A readable image_file on every InkIt row must never surface in any response."""
+    with db_conn.cursor() as cur:
+        cur.execute("UPDATE inkit_mode_data SET image_file = 'readable_' || idol_id || '.webp'")
+    db_conn.commit()
+    pin(game["wrong"][9], offset=-2)
+    headers = {"Authorization": game["token"]}
+
+    responses = [
+        daily(client).get_json(),
+        guess(client, game["token"], game["wrong"][0]).get_json(),
+        daily(client, game["token"]).get_json(),
+        client.get("/api/game/restore-session", headers=headers).get_json(),
+        client.get("/api/game-state?gamemode_id=4", headers={"X-User-Token": game["token"]}).get_json(),
+        client.get(f"/api/calendar/inkit/{day(-2)}", headers=headers).get_json(),
+        client.post(f"/api/calendar/inkit/{day(-2)}/guess", headers=headers,
+                    json={"guessed_idol_id": game["wrong"][1]}).get_json(),
+    ]
+    for body in responses:
+        text = json.dumps(body)
+        assert "image_file" not in text and "readable_" not in text
+
+
+def test_migration_035_is_rerunnable(db_conn):
+    from pathlib import Path
+    from typing import LiteralString, cast
+
+    import psycopg
+
+    # The migration file is trusted repo SQL, run as is (like migrations.py does).
+    sql = cast(LiteralString, (Path(__file__).parents[1] / "migrations/035_add_inkit_mode.sql").read_text(encoding="utf-8"))
+
+    def count(conn, query: LiteralString) -> int:
+        row = conn.execute(query).fetchone()
+        assert row is not None
+        return row[0]
+
+    with psycopg.connect(os.environ["DB_URL"], autocommit=True) as conn:
+        conn.execute(sql)
+        rows_first = count(conn, "SELECT COUNT(*) FROM inkit_mode_data")
+        conn.execute(sql)
+        assert count(conn, "SELECT COUNT(*) FROM gamemodes WHERE id = 4") == 1
+        assert count(conn, "SELECT COUNT(*) FROM inkit_mode_data") == rows_first
+
+
+# --- B4: draw-time check on the three stored paths -------------------------
+
+
+def _draw_inkit(db_conn, pick_date, seed):
+    import random
+    from datetime import date
+
+    from services.daily_draw import ensure_pick
+
+    with db_conn.cursor() as cur:
+        chosen = ensure_pick(cur, MODE, date.fromisoformat(pick_date), random.Random(seed))
+    db_conn.rollback()
+    return chosen
+
+
+def test_draw_skips_idol_without_files(db_conn, inkit_idol, monkeypatch):
+    good, missing = inkit_idol("Has Files"), inkit_idol("Missing Pen")
+    monkeypatch.setattr("services.inkit_assets.files_present", lambda paths: pen_path(missing) not in paths)
+
+    for seed in range(10):
+        assert _draw_inkit(db_conn, day(30 + seed), seed) == good
+
+
+def test_draw_skips_idol_with_null_layer_path(db_conn, inkit_idol, monkeypatch):
+    good, missing = inkit_idol("Has Files"), inkit_idol("Null Pen")
+    with db_conn.cursor() as cur:
+        cur.execute("UPDATE inkit_mode_data SET pen_path = NULL WHERE idol_id = %s", (missing,))
+    db_conn.commit()
+    monkeypatch.setattr("services.inkit_assets.files_present", lambda paths: True)
+
+    for seed in range(10):
+        assert _draw_inkit(db_conn, day(30 + seed), seed) == good
+
+
+def test_draw_returns_none_when_every_idol_lacks_files(db_conn, inkit_idol, monkeypatch):
+    inkit_idol("Missing One")
+    inkit_idol("Missing Two")
+    monkeypatch.setattr("services.inkit_assets.files_present", lambda paths: False)
+
+    assert _draw_inkit(db_conn, day(30), 0) is None
+
+
+def test_draw_log_never_names_the_idol(db_conn, inkit_idol, monkeypatch, caplog):
+    inkit_idol("Has Files")
+    missing = inkit_idol("Missing Pen Idol")
+    monkeypatch.setattr("services.inkit_assets.files_present", lambda paths: pen_path(missing) not in paths)
+
+    with caplog.at_level("DEBUG"):
+        for seed in range(10):
+            _draw_inkit(db_conn, day(30 + seed), seed)
+
+    draw_records = [r for r in caplog.records if r.name in ("services.daily_draw", "services.inkit_assets")]
+    assert draw_records, "a skip must be logged"
+    for record in draw_records:
+        assert record.msg == "Skipped %d InkIt idols without files" and record.args == (1,)
+        assert "Missing Pen Idol" not in record.getMessage()
+
+
+class _Head:
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+def test_files_present_checks_three_distinct_paths(monkeypatch):
+    from services import inkit_assets
+
+    seen = []
+
+    def fake_urlopen(request, timeout):
+        seen.append((request.full_url, request.get_method(), request.get_header("User-agent"), timeout))
+        return _Head()
+
+    monkeypatch.setenv("R2_PUBLIC_URL", "https://cdn.test/")
+    monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
+    paths = ["/images/inkit/a.webp", "/images/inkit/pencil/b.webp", "/images/inkit/pen/c.webp"]
+
+    assert inkit_assets.files_present(paths) is True
+    assert seen == [(f"https://cdn.test{path}", "HEAD", "kpopit-inkit-check/1.0", 3) for path in paths]
+
+
+def test_files_present_fails_open_on_network_error(monkeypatch, caplog):
+    import urllib.error
+
+    from services import inkit_assets
+
+    def down(request, timeout):
+        raise urllib.error.URLError("dns")
+
+    monkeypatch.setenv("R2_PUBLIC_URL", "https://cdn.test")
+    monkeypatch.setattr("urllib.request.urlopen", down)
+    with caplog.at_level("WARNING"):
+        assert inkit_assets.files_present(["/images/inkit/a.webp"]) is True
+    assert any("InkIt file check unavailable" in r.getMessage() for r in caplog.records)
+    assert all("a.webp" not in r.getMessage() for r in caplog.records)
+
+
+def test_files_present_false_on_404(monkeypatch):
+    import urllib.error
+
+    from services import inkit_assets
+
+    from email.message import Message
+
+    def missing(request, timeout):
+        raise urllib.error.HTTPError(request.full_url, 404, "Not Found", Message(), None)
+
+    monkeypatch.setenv("R2_PUBLIC_URL", "https://cdn.test")
+    monkeypatch.setattr("urllib.request.urlopen", missing)
+    assert inkit_assets.files_present(["/images/inkit/a.webp", "/images/inkit/pen/c.webp"]) is False
+
+
+def test_files_present_skipped_without_bucket_url(monkeypatch):
+    from services import inkit_assets
+
+    def never(request, timeout):
+        raise AssertionError("no request without a bucket URL")
+
+    monkeypatch.setenv("R2_PUBLIC_URL", "")
+    monkeypatch.setattr("urllib.request.urlopen", never)
+    assert inkit_assets.files_present(["/images/inkit/a.webp"]) is True
+
+
+# --- B6: files by round and the emergency photo ------------------------------
+
+
+def _wrong_guesses(client, game, count) -> dict:
+    """Make `count` (at least 1) wrong guesses; returns the last guess response."""
+    body: dict = {}
+    for wrong in game["wrong"][:count]:
+        body = guess(client, game["token"], wrong).get_json()
+    assert body, "make at least one guess"
+    return body
+
+
+def _assert_files(body, answer, pen: bool, photo: bool):
+    """`body` carries exactly the unlocked files, and no locked path appears anywhere in it."""
+    text = json.dumps(body)
+    assert pencil_path(answer) in text
+    assert (pen_path(answer) in text) is pen
+    assert (photo_path(answer) in text) is photo
+
+
+def test_round_1_payload_has_only_pencil(client, game):
+    anonymous = daily(client).get_json()
+    assert anonymous["files"] == {"version": "1", "pencil": pencil_path(game["answer"])}
+    assert "image_path" not in anonymous and "image_version" not in anonymous
+    _assert_files(anonymous, game["answer"], pen=False, photo=False)
+    _assert_files(daily(client, game["token"]).get_json(), game["answer"], pen=False, photo=False)
+
+
+def test_round_2_payload_has_no_pen_or_photo(client, game):
+    response = _wrong_guesses(client, game, 1)
+    assert response["files"] == {"version": "1", "pencil": pencil_path(game["answer"])}
+    _assert_files(response, game["answer"], pen=False, photo=False)
+    _assert_files(daily(client, game["token"]).get_json(), game["answer"], pen=False, photo=False)
+
+
+def test_round_3_payload_adds_pen_not_photo(client, game):
+    response = _wrong_guesses(client, game, 2)
+    assert response["files"] == {"version": "1", "pencil": pencil_path(game["answer"]), "pen": pen_path(game["answer"])}
+    _assert_files(response, game["answer"], pen=True, photo=False)
+    _assert_files(daily(client, game["token"]).get_json(), game["answer"], pen=True, photo=False)
+
+
+def test_round_4_payload_has_no_photo(client, game):
+    _assert_files(_wrong_guesses(client, game, 3), game["answer"], pen=True, photo=False)
+    _assert_files(daily(client, game["token"]).get_json(), game["answer"], pen=True, photo=False)
+
+
+def test_round_5_payload_adds_photo(client, game):
+    response = _wrong_guesses(client, game, 4)
+    assert response["files"]["photo"] == photo_path(game["answer"])
+    _assert_files(response, game["answer"], pen=True, photo=True)
+    _assert_files(daily(client, game["token"]).get_json(), game["answer"], pen=True, photo=True)
+
+
+def test_winning_guess_unlocks_every_file(client, game):
+    """A win before the pen round still sends the pen: the reveal draws every layer (an empty pen
+    layer would rub the pencil out instead of drawing)."""
+    _wrong_guesses(client, game, 1)
+    won = guess(client, game["token"], game["answer"]).get_json()
+    assert won["guess_correct"] is True
+    assert won["files"] == {
+        "version": "1", "pencil": pencil_path(game["answer"]), "pen": pen_path(game["answer"]),
+        "photo": photo_path(game["answer"]),
+    }
+    restored = daily(client, game["token"]).get_json()
+    assert set(restored["files"]) == {"version", "pencil", "pen", "photo"}
+
+
+def test_restore_payload_follows_rounds(client, game):
+    _wrong_guesses(client, game, 1)
+    restored = client.get("/api/game/restore-session", headers={"Authorization": game["token"]}).get_json()
+    assert restored["inkit"]["files"] == {"version": "1", "pencil": pencil_path(game["answer"])}
+    _assert_files(restored, game["answer"], pen=False, photo=False)
+    state = client.get("/api/game-state?gamemode_id=4", headers={"X-User-Token": game["token"]}).get_json()
+    _assert_files(state, game["answer"], pen=False, photo=False)
+
+
+def test_calendar_past_day_follows_rounds(client, game, pin):
+    past = game["wrong"][9]
+    pin(past, offset=-2)
+    headers = {"Authorization": game["token"]}
+
+    puzzle = client.get(f"/api/calendar/inkit/{day(-2)}", headers=headers).get_json()
+    assert puzzle["puzzle"] == {"files": {"version": "1", "pencil": pencil_path(past)}}
+    _assert_files(puzzle, past, pen=False, photo=False)
+
+    for wrong in game["wrong"][:2]:
+        response = client.post(f"/api/calendar/inkit/{day(-2)}/guess", headers=headers,
+                               json={"guessed_idol_id": wrong}).get_json()
+    _assert_files(response, past, pen=True, photo=False)
+    _assert_files(client.get(f"/api/calendar/inkit/{day(-2)}", headers=headers).get_json(), past, pen=True, photo=False)
+
+
+def test_nothing_names_the_answer_before_the_end(client, db_conn, game):
+    with db_conn.cursor() as cur:
+        cur.execute("UPDATE inkit_mode_data SET image_file = 'secret_answer_readable.webp' WHERE idol_id = %s",
+                    (game["answer"],))
+    db_conn.commit()
+    headers = {"Authorization": game["token"]}
+
+    responses = [daily(client).get_json()]
+    for wrong in game["wrong"][:6]:
+        responses.append(guess(client, game["token"], wrong).get_json())
+        responses.append(daily(client, game["token"]).get_json())
+        responses.append(client.get("/api/game/restore-session", headers=headers).get_json())
+        responses.append(client.get("/api/game-state?gamemode_id=4", headers={"X-User-Token": game["token"]}).get_json())
+
+    for body in responses:
+        assert names_nothing(body, game["answer"])
+        assert "secret_answer_readable" not in json.dumps(body)
+
+
+def fallback(client, token=None, game_date=None):
+    body = {} if game_date is None else {"date": game_date}
+    return client.post("/api/game/inkit/fallback-photo", json=body,
+                       headers={"Authorization": token} if token else {})
+
+
+def test_fallback_photo_only_for_own_game(client, game):
+    daily(client)  # draws today's and tomorrow's picks
+    assert fallback(client).status_code == 400
+    assert fallback(client, game["token"], day(-40)).status_code == 404
+    assert fallback(client, game["token"], day(1)).status_code == 404  # tomorrow is drawn but never served
+    assert fallback(client, game["token"], "not-a-date").status_code == 404
+
+    res = fallback(client, game["token"])
+    assert res.status_code == 200
+    assert res.get_json() == {"photo": photo_path(game["answer"]), "version": "1"}
+    assert res.headers["Cache-Control"] == "private, no-store"
+
+
+def test_fallback_photo_limited_per_game(client, game, pin, make_user):
+    pin(game["wrong"][9], offset=-2)
+    today = dates.get_today_date_str()
+
+    assert [fallback(client, game["token"], today).status_code for _ in range(3)] == [200, 200, 429]
+    other_day = fallback(client, game["token"], day(-2))
+    assert other_day.status_code == 200 and other_day.get_json()["photo"] == photo_path(game["wrong"][9])
+
+    _, other_token = make_user()
+    assert fallback(client, other_token, today).status_code == 200
+
+
+def test_fallback_photo_log_has_no_id(client, game, caplog):
+    with caplog.at_level("INFO"):
+        assert fallback(client, game["token"]).status_code == 200
+
+    served = [r for r in caplog.records if r.getMessage() == "InkIt fallback photo served"]
+    assert len(served) == 1
+    for record in caplog.records:
+        message = record.getMessage()
+        assert photo_path(game["answer"]) not in message and SECRET_NAME not in message
+        assert f"{game['answer']:032x}" not in message
+
+
+
+# --- Past days whose idol has no InkIt row -----------------------------------
+
+
+def test_calendar_day_without_an_inkit_row_is_a_clear_404(client, game, pin, make_idol):
+    """A past pick whose InkIt row is gone can't be drawn: answer 404 instead of a puzzle without files."""
+    gone = make_idol("No Longer In InkIt")
+    pin(gone, offset=-2)
+
+    res = client.get(f"/api/calendar/inkit/{day(-2)}", headers={"Authorization": game["token"]})
+    assert res.status_code == 404
+    assert res.get_json()["error"] == "This day can't be played"
+    assert names_nothing(res.get_json(), gone)
+
+
+def test_calendar_day_whose_idol_left_the_mode_is_a_404(client, game, pin, inkit_idol):
+    """Only idols in the mode (an active InkIt row, what the draw picks from) can be a playable day."""
+    left = inkit_idol("Left The Mode", active=False)
+    pin(left, offset=-2)
+
+    res = client.get(f"/api/calendar/inkit/{day(-2)}", headers={"Authorization": game["token"]})
+    assert res.status_code == 404
+    assert res.get_json()["error"] == "This day can't be played"
+
+
+def test_fallback_photo_only_for_idols_in_the_mode(client, game, pin, inkit_idol):
+    left = inkit_idol("Not In The Mode", active=False)
+    pin(left, offset=-2)
+
+    assert fallback(client, game["token"], day(-2)).status_code == 404
+    assert fallback(client, game["token"]).status_code == 200  # today's answer is in the mode

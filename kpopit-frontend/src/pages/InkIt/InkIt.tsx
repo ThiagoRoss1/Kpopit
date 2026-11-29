@@ -1,16 +1,18 @@
 import "./InkIt.css";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Navigate, useSearchParams } from "react-router";
-import { Check, Info } from "lucide-react";
+import { Link, Navigate, useSearchParams } from "react-router";
+import { ArrowLeft, CalendarDays, Check, Info } from "lucide-react";
 import { cn } from "../../lib/utils";
 import {
-    getDailyUserCount, getInkItCalendarDay, getInkItDaily, getUserPosition, getYesterdaysIdol, inkitDevPhotoUrl,
-    postInkItGuess, postInkItHint,
+    getDailyUserCount, getInkItCalendarDay, getInkItDaily, getUserPosition, getYesterdaysIdol, inkitDevFileUrl,
+    postInkItFallbackPhoto, postInkItGuess, postInkItHint,
 } from "../../services/api";
-import type { IdolListItem, InkItAnswer, InkItCalendarDay, InkItDay, InkItGame, InkItGuess, YesterdayIdol } from "../../interfaces/gameInterfaces";
+import type { IdolListItem, InkItAnswer, InkItCalendarDay, InkItDay, InkItFiles, InkItGame, InkItGuess, YesterdayIdol } from "../../interfaces/gameInterfaces";
 import type { CardGranted } from "../../interfaces/albumInterfaces";
 import { useInkIt } from "../../features/inkit/useInkIt.ts";
+import { fileUrl, onceByKey, type LayerUrls } from "../../features/inkit/layerLoader.ts";
+import { addDays, formatShort } from "../Calendar/calendarData";
 import { grainUrl } from "../../features/inkit/sprites.ts";
 import { useSharedGameData } from "../../hooks/useSharedGameData";
 import { useGameMode } from "../../hooks/useGameMode";
@@ -20,7 +22,6 @@ import { useAllGameModes } from "../../hooks/useAllGameModes";
 import { useClearGameStorage } from "../../hooks/useClearGameStorage";
 import { DAILY_REFETCH, useGameDay } from "../../contexts/game_day_context";
 import { isNewGameDay, startFirstGameDay } from "../../utils/gameStorage";
-import { resolveCdnUrl } from "../../utils/imageUrl";
 import { buildIdolSlug } from "../../utils/formatters";
 import { WinnerExplosion } from "../../utils/confetti";
 import PageLoader from "../../components/Loading/PageLoader";
@@ -63,8 +64,8 @@ interface InkItProps {
 
 /** What the page plays, whether it came from the live route or from the calendar. */
 interface DayData {
-    imagePath: string;
-    imageVersion: string;
+    /** The files the caller's round unlocks (stored paths). */
+    files: InkItFiles;
     dayNumber: number | null;
     /** The challenge day guesses and hints are recorded on. */
     gameDate: string;
@@ -73,13 +74,24 @@ interface DayData {
 
 type StatsModal = null | "stats" | "transfer-data" | "import-data" | "export-data";
 
-/** In production the photo is the opaque bucket path. A dev build loads it through the local backend,
- *  since the opaque copies only exist in the bucket once they are uploaded. */
-const photoUrlFor = (imagePath: string, imageVersion: string): string | null =>
-    inkitDevPhotoUrl ? inkitDevPhotoUrl(imagePath) : resolveCdnUrl(imagePath, imageVersion);
+/** In production a file is its hashed bucket path. A dev build loads it through the local backend,
+ *  since the hashed copies only exist in the bucket once they are uploaded. */
+const urlFor = (path: string, version: string): string =>
+    fileUrl(path, version, { bucket: import.meta.env.VITE_IMAGE_BUCKET_URL, devFileUrl: inkitDevFileUrl });
+
+/** The emergency photo of a game day, asked for once however many times the page mounts. */
+const fallbackPhotoFor = onceByKey(async (gameDate: string) => {
+    const { photo, version } = await postInkItFallbackPhoto(gameDate);
+    return urlFor(photo, version);
+});
+
+/** Unlocks only grow: of two file sets for the same day, the one that unlocked more. */
+const moreUnlocked = (a: InkItFiles, b: InkItFiles | null | undefined): InkItFiles =>
+    b && Object.keys(b).length > Object.keys(a).length ? b : a;
 
 /** A day nobody has guessed on yet, as the server would send it after the first guess. */
 const emptyGame = (gameDate: string): InkItGame => ({
+    files: null,
     inkit_guesses: [],
     guesses_count: 0,
     game_complete: false,
@@ -90,6 +102,9 @@ const emptyGame = (gameDate: string): InkItGame => ({
     group_hint: null,
     answer: null,
 });
+
+/** "Nov 3, 2026", like the other modes' calendar day tag. */
+const longDate = (iso: string) => `${formatShort(iso)}, ${iso.slice(0, 4)}`;
 
 const InkIt = ({ date = null }: InkItProps) => {
     const queryClient = useQueryClient();
@@ -132,8 +147,7 @@ const InkIt = ({ date = null }: InkItProps) => {
     const data = useMemo<DayData | null>(() => {
         if (isCalendarDay) {
             return past.data ? {
-                imagePath: past.data.puzzle.image_path,
-                imageVersion: past.data.puzzle.image_version,
+                files: moreUnlocked(past.data.puzzle.files, past.data.game?.files),
                 dayNumber: past.data.day_number,
                 gameDate: past.data.challenge_date,
                 game: past.data.game,
@@ -141,8 +155,7 @@ const InkIt = ({ date = null }: InkItProps) => {
         }
 
         return live.data ? {
-            imagePath: live.data.image_path,
-            imageVersion: live.data.image_version,
+            files: moreUnlocked(live.data.files, live.data.game?.files),
             dayNumber: live.data.day_number,
             gameDate: live.data.server_date,
             game: live.data.game,
@@ -261,12 +274,21 @@ const InkItGame = ({ data, idols, isCalendarDay, onGameChange }: InkItGameProps)
 
     const round = guesses.length + 1;
     const finished = phase !== "playing";
-    const photoUrl = photoUrlFor(data.imagePath, data.imageVersion);
     const onOutOfInk = useCallback(() => setOutOfInkNudge((count) => count + 1), []);
 
+    // The files unlocked so far: the day's, or the last guess's when it unlocked more.
+    const [guessFiles, setGuessFiles] = useState<InkItFiles | null>(null);
+    const files = moreUnlocked(data.files, guessFiles);
+    const fileUrls = useMemo<LayerUrls>(() => ({
+        pencil: urlFor(files.pencil, files.version),
+        ...(files.pen ? { pen: urlFor(files.pen, files.version) } : {}),
+        ...(files.photo ? { photo: urlFor(files.photo, files.version) } : {}),
+    }), [files]);
+    const fallbackPhoto = useCallback(() => fallbackPhotoFor(data.gameDate), [data.gameDate]);
+
     const ink = useInkIt({
-        photoUrl,
-        photoKey: data.imagePath,
+        files: fileUrls,
+        fallbackPhoto,
         round,
         hintActive: inkHintRound !== null,
         finished,
@@ -338,6 +360,30 @@ const InkItGame = ({ data, idols, isCalendarDay, onGameChange }: InkItGameProps)
         refetchOnWindowFocus: false,
     });
 
+    // A calendar day's "yesterday" is the challenge day before it (none before Day 1, which the
+    // server rejects); its answer comes only if the player finished that day too.
+    const previousDate = isCalendarDay ? addDays(data.gameDate, -1) : null;
+    const previousDay = useQuery({
+        queryKey: ["inkitCalendarDay", previousDate],
+        queryFn: () => getInkItCalendarDay(previousDate!),
+        enabled: previousDate !== null && phase === "won",
+        retry: false,
+        staleTime: 1000 * 60 * 5,
+        refetchOnWindowFocus: false,
+    });
+
+    // The day's XP for the calendar victory card: the game here keeps the day as first loaded, so a
+    // win made on this visit reads it once more (the server only sends XP for a finished day).
+    const calendarXp = useQuery({
+        queryKey: ["inkitCalendarXp", data.gameDate],
+        queryFn: () => getInkItCalendarDay(data.gameDate),
+        select: (day) => day.xp,
+        enabled: isCalendarDay && phase === "won",
+        retry: false,
+        staleTime: Infinity,
+        refetchOnWindowFocus: false,
+    });
+
     const victoryRef = useRef<HTMLDivElement | null>(null);
     const timers = useRef<number[]>([]);
     useEffect(() => () => timers.current.forEach((timer) => window.clearTimeout(timer)), []);
@@ -348,25 +394,35 @@ const InkItGame = ({ data, idols, isCalendarDay, onGameChange }: InkItGameProps)
     useEffect(() => {
         if (syncedWin && ink.status === "ready") void playReveal(false);
     }, [syncedWin, ink.status, playReveal]);
+    const scrollToVictory = useCallback(() => {
+        const card = victoryRef.current;
+        if (!card) return;
+
+        window.scrollTo({
+            top: card.getBoundingClientRect().top + window.scrollY - 96,
+            behavior: reducedMotion ? "auto" : "smooth",
+        });
+    }, [reducedMotion]);
+
     const celebrate = useCallback(() => {
         // 1) the winning row lands, 2) the sheet resolves into the photo, 3) the card and the confetti.
         timers.current.push(window.setTimeout(() => {
             void playReveal(!reducedMotion).then(() => {
                 setPhase("won");
                 if (isCalendarDay || localStorage.getItem("confettiShownInkit") !== "true") setShowConfetti(true);
-
-                timers.current.push(window.setTimeout(() => {
-                    const card = victoryRef.current;
-                    if (!card) return;
-
-                    window.scrollTo({
-                        top: card.getBoundingClientRect().top + window.scrollY - 96,
-                        behavior: reducedMotion ? "auto" : "smooth",
-                    });
-                }, 160));
+                timers.current.push(window.setTimeout(scrollToVictory, 160));
             });
         }, reducedMotion ? 0 : ROW_SETTLE_MS));
-    }, [isCalendarDay, playReveal, reducedMotion]);
+    }, [isCalendarDay, playReveal, reducedMotion, scrollToVictory]);
+
+    // A day already won when the page opens (coming back later) lands on the victory card, like the other modes.
+    const [openedWon] = useState(() => serverGame?.game_won === true);
+    useEffect(() => {
+        if (!openedWon) return;
+
+        const timer = window.setTimeout(scrollToVictory, 300);
+        return () => window.clearTimeout(timer);
+    }, [openedWon, scrollToVictory]);
 
     const guessMutation = useMutation({
         mutationFn: async (idol: IdolListItem) => {
@@ -385,8 +441,10 @@ const InkItGame = ({ data, idols, isCalendarDay, onGameChange }: InkItGameProps)
             setGuesses(nextGuesses);
             setSyncedCount(result.guesses_count);
             setGroupHint(result.group_hint);
+            setGuessFiles(result.files);
             setDrawingMode(false);
             onGameChange({
+                ...(result.files ? { files: result.files } : {}),
                 inkit_guesses: nextGuesses,
                 guesses_count: result.guesses_count,
                 group_hint: result.group_hint,
@@ -500,8 +558,22 @@ const InkItGame = ({ data, idols, isCalendarDay, onGameChange }: InkItGameProps)
     // cached before the field existed has no flags at all and is shown whole until it refreshes.
     const guessable = useMemo(() => idols.filter((idol) => idol.has_inkit_photo !== false), [idols]);
 
-    const yesterdayData = yesterdayIdol.data;
-    const yesterday: YesterdayInfo | null = !yesterdayData || !("yesterdays_pick_date" in yesterdayData) ? null : yesterdayData.locked
+    const yesterdayData = isCalendarDay ? undefined : yesterdayIdol.data;
+    const previousDayData = isCalendarDay && !previousDay.isError ? previousDay.data : undefined;
+    // The day's game carries the full answer (groups included) once that day was finished.
+    const previousAnswer = previousDayData?.game?.answer;
+    const calendarYesterday: YesterdayInfo | null = !previousDayData ? null : previousAnswer
+        ? {
+            name: previousAnswer.artist_name,
+            group: previousAnswer.groups[0] ?? null,
+            href: idolHref(previousAnswer.idol_id, previousAnswer.artist_name),
+            imagePath: previousAnswer.image_path,
+            imageVersion: previousAnswer.image_version,
+            locked: null,
+        }
+        : { name: null, group: null, href: null, imagePath: null, imageVersion: null, locked: { date: previousDayData.challenge_date, dayNumber: previousDayData.day_number } };
+    const yesterday: YesterdayInfo | null = isCalendarDay ? calendarYesterday
+        : !yesterdayData || !("yesterdays_pick_date" in yesterdayData) ? null : yesterdayData.locked
         ? { name: null, group: null, href: null, imagePath: null, imageVersion: null, locked: { date: yesterdayData.yesterdays_pick_date, dayNumber: yesterdayData.day_number } }
         : {
             name: yesterdayData.artist_name,
@@ -529,6 +601,8 @@ const InkItGame = ({ data, idols, isCalendarDay, onGameChange }: InkItGameProps)
         <ToolLedge
             tool={ink.tool}
             unlocked={ink.unlocked}
+            round={round}
+            loading={ink.loadingTools}
             inkShare={ink.inkShare}
             disabled={finished}
             onSelect={ink.selectTool}
@@ -559,24 +633,51 @@ const InkItGame = ({ data, idols, isCalendarDay, onGameChange }: InkItGameProps)
                     drawingMode ? "z-110" : "z-2",
                 )}
             >
-                <header className="flex items-center justify-center gap-4 pt-7.5 [grid-area:head] max-[900px]:pt-0">
+                <header
+                    className={cn(
+                        "flex items-center justify-center gap-4 pt-7.5 [grid-area:head] max-[900px]:pt-0",
+                        isCalendarDay && "flex-col gap-3.5 max-[900px]:gap-2.5",
+                    )}
+                >
                     <h1 className="m-0 inline-block rotate-[-1.5deg] font-bold text-[64px] leading-none text-white text-shadow-(--puff-title) max-[900px]:text-4xl max-[900px]:text-shadow-(--puff-value)">
                         Ink<span className="text-[#FF8AC4]">It</span>
                     </h1>
 
-                    {isCalendarDay && data.dayNumber != null && (
-                        <span className="rounded-full border-2 border-(--ink) bg-[#FF8AC4] px-2.5 py-0.5 font-bold text-xs text-[#1A1418]">Day {data.dayNumber}</span>
-                    )}
+                    {/* A calendar day: back to that day in the calendar and which day it is, as in the other modes (no stats). */}
+                    {isCalendarDay ? (
+                        <div className="flex flex-wrap items-center justify-center gap-2.5">
+                            <Link
+                                to={`/calendar?mode=inkit&date=${data.gameDate}`}
+                                data-testid="inkit-calendar-back"
+                                className="inkit-btn pp-focus transform-gpu inline-flex h-9 items-center gap-1.5 rounded-full border-2 border-(--ink) bg-(--face) pr-3.5 pl-2.5 font-bold text-[13px] text-(--face-ink) no-underline"
+                            >
+                                <ArrowLeft className="size-4" strokeWidth={3} aria-hidden />
+                                Calendar
+                            </Link>
 
+                            <span
+                                data-testid="inkit-calendar-day"
+                                className={cn(
+                                    "inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 -rotate-2 transform-gpu",
+                                    "border-2 border-(--ink) bg-[#FF8AC4] shadow-[2px_3px_0_var(--ink),inset_0_2px_0_rgba(255,255,255,.55)]",
+                                    "font-bold text-[13px] text-[#1A1418]",
+                                )}
+                            >
+                                <CalendarDays className="size-4" strokeWidth={2.6} aria-hidden />
+                                {data.dayNumber != null ? `Day ${data.dayNumber} · ${longDate(data.gameDate)}` : longDate(data.gameDate)}
+                            </span>
+                        </div>
+                    ) : (
                     <button
                         type="button"
                         aria-label="Stats"
                         onClick={() => setModal("stats")}
                         data-testid="inkit-stats-button"
-                        className="inkit-btn pp-focus grid size-11 flex-none cursor-pointer place-items-center rounded-full border-2 border-(--ink) bg-(--face) p-0 text-(--face-ink) max-[900px]:size-9"
+                        className="inkit-btn pp-focus transform-gpu grid size-11 flex-none cursor-pointer place-items-center rounded-full border-2 border-(--ink) bg-(--face) p-0 text-(--face-ink) max-[900px]:size-9"
                     >
                         <Info className="size-5" strokeWidth={2.5} aria-hidden />
                     </button>
+                    )}
                 </header>
 
                 <div className="flex min-w-0 flex-col items-center gap-4 [grid-area:art] max-[900px]:gap-0.5" data-testid="inkit-stage" data-drawing={drawingMode}>
@@ -584,7 +685,7 @@ const InkItGame = ({ data, idols, isCalendarDay, onGameChange }: InkItGameProps)
                         canvasRef={ink.canvasRef}
                         canvasHandlers={ink.canvasHandlers}
                         revealSpriteRef={ink.revealSpriteRef}
-                        status={photoUrl ? ink.status : "loading"}
+                        status={ink.status}
                         onRetry={ink.retry}
                         dayNumber={data.dayNumber}
                         tool={ink.tool}
@@ -631,21 +732,26 @@ const InkItGame = ({ data, idols, isCalendarDay, onGameChange }: InkItGameProps)
                 </div>
 
                 {phase === "won" && answer && (
-                    <InkVictory
-                        cardRef={victoryRef}
-                        answer={answer}
-                        answerHref={idolHref(answer.idol_id, answer.artist_name)}
-                        guessCount={guesses.length}
-                        position={userPosition.data?.position ?? null}
-                        score={userPosition.data?.score ?? null}
-                        yesterday={yesterday}
-                        countdown={timeRemaining !== null ? formattedTime : null}
-                        otherModes={modeTiles}
-                        shareState={shareState}
-                        onShare={share}
-                        canShare={ink.status === "ready"}
-                        isCalendarDay={isCalendarDay}
-                    />
+                    // The new or levelled card sits above the victory card, as in the other modes.
+                    <div className="flex w-full min-w-0 flex-col items-center [grid-area:win]">
+                        <CardGrantedReveal cardGranted={cardGranted} />
+
+                        <InkVictory
+                            cardRef={victoryRef}
+                            answer={answer}
+                            answerHref={idolHref(answer.idol_id, answer.artist_name)}
+                            guessCount={guesses.length}
+                            position={userPosition.data?.position ?? null}
+                            score={userPosition.data?.score ?? null}
+                            yesterday={yesterday}
+                            countdown={timeRemaining !== null ? formattedTime : null}
+                            otherModes={modeTiles}
+                            shareState={shareState}
+                            onShare={share}
+                            canShare={ink.status === "ready"}
+                            calendarDay={isCalendarDay ? { date: data.gameDate, dayNumber: data.dayNumber, xp: calendarXp.data ?? null } : null}
+                        />
+                    </div>
                 )}
 
                 <div aria-hidden className="h-14 [grid-area:end]" />
@@ -657,7 +763,7 @@ const InkItGame = ({ data, idols, isCalendarDay, onGameChange }: InkItGameProps)
                         type="button"
                         onClick={() => setDrawingMode(false)}
                         data-testid="inkit-done"
-                        className="inkit-btn pp-focus pointer-events-auto absolute top-4 left-3.5 flex h-11 cursor-pointer items-center gap-2 rounded-full border-2 border-(--ink) bg-(--face) pr-4.5 pl-3.5 font-bold text-[15px] text-(--face-ink)"
+                        className="inkit-btn pp-focus transform-gpu pointer-events-auto absolute top-4 left-3.5 flex h-11 cursor-pointer items-center gap-2 rounded-full border-2 border-(--ink) bg-(--face) pr-4.5 pl-3.5 font-bold text-[15px] text-(--face-ink)"
                     >
                         <Check className="size-4.5" strokeWidth={2.8} aria-hidden />
                         Done
@@ -668,8 +774,6 @@ const InkItGame = ({ data, idols, isCalendarDay, onGameChange }: InkItGameProps)
                     </div>
                 </div>
             )}
-
-            {phase === "won" && <CardGrantedReveal cardGranted={cardGranted} />}
 
             {showConfetti && (
                 <WinnerExplosion

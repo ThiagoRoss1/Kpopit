@@ -51,6 +51,8 @@ os.environ.setdefault(
     "test_jwt_secret_key_at_least_32_chars_long_for_pytest_runs",
 )
 os.environ.setdefault("FLASK_ENV", "development")
+# Needed only by tests that import seed_db (it builds CSV paths at import).
+os.environ.setdefault("DATA_FOLDER", str(BACKEND_ROOT / "data"))
 # Read at import by collection_bp and the grant hook; tests flip the hook via monkeypatch.
 os.environ["COLLECTION_ENABLED"] = "true"
 # Register the admin blueprint regardless of the local .env, so its auth rules are always tested.
@@ -60,6 +62,8 @@ os.environ["PUBLIC_PROFILE_ENABLED"] = "true"
 os.environ["CALENDAR_ENABLED"] = "true"
 os.environ["IDOL_XP_ENABLED"] = "true"
 os.environ["INKIT_ENABLED"] = "true"
+# HMAC key for the InkIt per-file hashed paths (owner's machine and test runners only).
+os.environ["INKIT_PATH_SECRET"] = "test-inkit-path-secret"
 # No test may reach Resend: emails go to a per-test outbox (see the email_outbox fixture).
 os.environ["EMAIL_DELIVERY"] = "outbox"
 os.environ["RESEND_API_KEY"] = ""

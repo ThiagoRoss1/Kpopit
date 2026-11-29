@@ -3,15 +3,19 @@ import os
 import urllib.error
 import urllib.request
 from flask import Blueprint, Response, g, jsonify, request
+from flask_limiter.util import get_remote_address
 from services.calendar_service import CALENDAR_ENABLED, CalendarError, CalendarService
 from services.daily_draw import ensure_daily_picks
+from services.game_service import GameService
 from services.get_db import get_db, get_idol_repo
 from services.inkit_mode import INK_HINT_ROUND, INKIT_GAMEMODE_ID
 from services.inkit_service import InkItError, InkItService
 from services.user_service import UserService
 from utils.analytics import get_analytics_data, get_country_name
 from utils.auth_decorators import optional_auth
+from utils.auth_helpers import detect_user
 from utils.dates import get_today_date_str
+from utils.rate_limiter import limiter
 
 inkit_bp = Blueprint("inkit", __name__)
 
@@ -169,44 +173,103 @@ def use_inkit_ink_hint():
         cursor.close()
 
 
+def _fallback_game_date() -> str:
+    data = request.get_json(silent=True)
+    day = data.get("date") if isinstance(data, dict) else None
+    return day if isinstance(day, str) and day else get_today_date_str()
+
+
+def _fallback_limit_key() -> str:
+    """One allowance per caller and game date: a calendar day never spends today's."""
+    auth = detect_user(request)
+    who = auth.get("user_id") if auth["source"] == "jwt" else auth.get("token") if auth["source"] == "anonymous" else None
+    return f"{who or get_remote_address()}:{_fallback_game_date()}"
+
+
+@inkit_bp.route("/game/inkit/fallback-photo", methods=["POST"])
+@limiter.limit("2 per day", key_func=_fallback_limit_key)
+@optional_auth
+def inkit_fallback_photo():
+    """Emergency only: the photo path, so a page whose layers failed to load can build them in the
+    browser. For an identified caller and a real challenge day (today, or a past day through the
+    calendar), never tomorrow. Logged without the idol or the path."""
+    connect = get_db()
+    cursor = connect.cursor()
+
+    try:
+        user_id, error = _caller_id(cursor)
+        if error or user_id is None:
+            return error or (jsonify({"error": "Missing user token"}), 400)
+
+        today = get_today_date_str()
+        day = _fallback_game_date()
+        if day != today:
+            if not CALENDAR_ENABLED:
+                return jsonify({"error": "Not found"}), 404
+            try:
+                day = CalendarService(connect, get_idol_repo()).challenge_day(cursor, INKIT_GAMEMODE_ID, day)
+            except CalendarError:
+                return jsonify({"error": "Not found"}), 404
+
+        answer_id = GameService(connect, get_idol_repo()).resolve_answer_id(cursor, INKIT_GAMEMODE_ID, day)
+        photo = InkItService(connect, get_idol_repo()).photo(cursor, answer_id) if answer_id is not None else None
+        if not photo:
+            return jsonify({"error": "Not found"}), 404
+
+        logger.info("InkIt fallback photo served")
+        response = jsonify({"photo": photo["image_path"], "version": photo["image_version"]})
+        response.headers["Cache-Control"] = "private, no-store"
+        return response, 200
+
+    finally:
+        cursor.close()
+
+
 if FLASK_ENV == "development":
     R2_PUBLIC_URL = os.getenv("R2_PUBLIC_URL", "").rstrip("/")
 
-    @inkit_bp.route("/game/inkit/dev/photo", methods=["GET"])
-    def dev_photo():
-        """Development only: the opaque InkIt copies exist in the bucket only once uploaded, so this
-        streams the idol's Blurry photo instead. The bytes come through here, so the browser never
-        sees the file name (which names the idol). Reads the public bucket at R2_PUBLIC_URL."""
+    def _dev_source(cursor, path: str) -> str | None:
+        """The bucket URL of a stored InkIt path (photo, pencil or pen); None for any other path."""
+        cursor.execute(
+            """
+                SELECT image_version FROM inkit_mode_data
+                WHERE %(path)s IN (image_path, pencil_path, pen_path)
+            """, {"path": path},
+        )
+        row = cursor.fetchone()
+        if not row or not path:
+            return None
+        return f"{R2_PUBLIC_URL}{path}?v={row['image_version']}"
+
+    @inkit_bp.route("/game/inkit/dev/file", methods=["GET"])
+    def dev_file():
+        """Development only: streams a stored InkIt file (photo, pencil or pen) from the public bucket
+        at R2_PUBLIC_URL. The bytes come through here, so the browser never sees a readable name."""
         if not R2_PUBLIC_URL:
-            return jsonify({"error": "Set R2_PUBLIC_URL to load InkIt photos locally"}), 503
+            return jsonify({"error": "Set R2_PUBLIC_URL to load InkIt files locally"}), 503
 
         connect = get_db()
         cursor = connect.cursor()
         try:
-            cursor.execute(
-                """
-                    SELECT b.blur_image_path AS image_path, b.blur_image_version AS image_version
-                    FROM inkit_mode_data m JOIN blurry_mode_data b ON b.idol_id = m.idol_id
-                    WHERE m.image_path = %s
-                """, (request.args.get("path", ""),),
-            )
-            row = cursor.fetchone()
+            source = _dev_source(cursor, request.args.get("path", ""))
         finally:
             cursor.close()
-        if not row:
+        if not source:
             return jsonify({"error": "Not found"}), 404
 
-        source = f"{R2_PUBLIC_URL}/{row['image_path'].lstrip('/')}?v={row['image_version']}"
         try:
             # Cloudflare answers 403 to urllib's default User-Agent ("Python-urllib/x.y").
             fetch = urllib.request.Request(source, headers={"User-Agent": "kpopit-dev-photo/1.0"})
             with urllib.request.urlopen(fetch, timeout=10) as upstream:
                 body, mimetype = upstream.read(), upstream.headers.get_content_type()
+        except urllib.error.HTTPError as err:
+            # A file that isn't uploaded is a 404, so the page falls back to building the layers.
+            logger.warning("Could not fetch the InkIt dev file from the public bucket (%s)", err.code)
+            return jsonify({"error": "Could not load the file"}), 404 if err.code == 404 else 502
         except (urllib.error.URLError, OSError) as err:
-            # The status or error type only: the URL would name the idol.
-            reason = getattr(err, "code", None) or type(err).__name__
-            logger.warning("Could not fetch the InkIt dev photo from the public bucket (%s)", reason)
-            return jsonify({"error": "Could not load the photo"}), 502
+            # The error type only: the URL would name the idol.
+            logger.warning("Could not fetch the InkIt dev file from the public bucket (%s)", type(err).__name__)
+            return jsonify({"error": "Could not load the file"}), 502
 
         response = Response(body, mimetype=mimetype)
         response.headers["Cache-Control"] = "private, max-age=3600"
