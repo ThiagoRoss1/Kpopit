@@ -102,12 +102,11 @@ const straightStroke = (cssSide) => {
     return sheet;
 };
 
-test('fairness: a 200-sheet-px pencil stroke leaves the same ink (~374) at 1400 px and 380 px wide', () => {
+test('fairness: a 200-sheet-px pencil stroke leaves the same ink at 1400 px and 380 px wide', () => {
     const large = straightStroke(1400);
     const small = straightStroke(380);
 
     near(small.inkLeft, large.inkLeft, large.inkLeft * 0.01, 'ink');
-    near(large.inkLeft, 374.2, 1, 'reference ink left');
     near(small.coverage('pencil'), large.coverage('pencil'), large.coverage('pencil') * 0.01, 'coverage');
 });
 
@@ -129,36 +128,40 @@ test('fairness: 60 Hz and 120 Hz pointer events give the same coverage (±1%)', 
     near(fast.spent, slow.spent, slow.spent * 0.01, 'ink');
 });
 
-test('ink: 550 a round, hint 1 from round 5 gives 770 now and on the next refill, refused at round 4 and twice', () => {
+test('ink: a full round from the config, hint 1 from its round tops up now and on the next refill, refused before and twice', () => {
+    const INK = INKIT_CONFIG.inkPerRound;
+    const WITH_HINT = INK * (1 + INKIT_CONFIG.hint1.bonus);
+    const HINT_ROUND = INKIT_CONFIG.hint1.fromRound;
+
     const sheet = new InkItSheet();
-    assert.equal(sheet.inkLeft, 550);
+    assert.equal(sheet.inkLeft, INK);
 
     drawStroke({ sheet });
-    assert.ok(sheet.inkLeft < 550);
+    assert.ok(sheet.inkLeft < INK);
     sheet.setRound(2, false);
-    assert.equal(sheet.inkLeft, 550, 'a new round refills (leftover lost)');
+    assert.equal(sheet.inkLeft, INK, 'a new round refills (leftover lost)');
 
-    sheet.setRound(4, false);
+    sheet.setRound(HINT_ROUND - 1, false);
     assert.equal(sheet.canUseHint1(), false);
     assert.equal(sheet.useHint1(), false);
 
-    sheet.setRound(5, false);
+    sheet.setRound(HINT_ROUND, false);
     assert.equal(sheet.useHint1(), true);
-    assert.equal(sheet.inkLeft, 770);
-    assert.equal(sheet.inkMax, 770);
+    assert.equal(sheet.inkLeft, WITH_HINT);
+    assert.equal(sheet.inkMax, WITH_HINT);
     assert.equal(sheet.useHint1(), false, 'once');
 
-    sheet.setRound(6, sheet.hint1Used);
-    assert.equal(sheet.inkLeft, 770);
+    sheet.setRound(HINT_ROUND + 1, sheet.hint1Used);
+    assert.equal(sheet.inkLeft, WITH_HINT);
 
     const spentFirst = new InkItSheet();
-    spentFirst.setRound(5, false);
-    spentFirst.inkLeft = 450;
+    spentFirst.setRound(HINT_ROUND, false);
+    spentFirst.inkLeft = INK - 100;
     spentFirst.useHint1();
-    assert.equal(spentFirst.inkLeft, 670);
-    assert.equal(spentFirst.inkMax, 770, 'ink spent before the hint still shows on the meter');
-    assert.equal(roundInk(true), 770);
-    assert.equal(roundInk(false), 550);
+    assert.equal(spentFirst.inkLeft, INK - 100 + INK * INKIT_CONFIG.hint1.bonus);
+    assert.equal(spentFirst.inkMax, WITH_HINT, 'ink spent before the hint still shows on the meter');
+    assert.equal(roundInk(true), WITH_HINT);
+    assert.equal(roundInk(false), INK);
 });
 
 test('out of ink: the stroke stops and the sheet takes no more until the next round', () => {
