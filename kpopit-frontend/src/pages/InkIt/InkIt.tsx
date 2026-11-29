@@ -658,7 +658,7 @@ const InkItGame = ({ data, idols, isCalendarDay, onGameChange }: InkItGameProps)
                             <span
                                 data-testid="inkit-calendar-day"
                                 className={cn(
-                                    "inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 rotate-[-2deg] transform-gpu",
+                                    "inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 -rotate-2 transform-gpu",
                                     "border-2 border-(--ink) bg-[#FF8AC4] shadow-[2px_3px_0_var(--ink),inset_0_2px_0_rgba(255,255,255,.55)]",
                                     "font-bold text-[13px] text-[#1A1418]",
                                 )}
