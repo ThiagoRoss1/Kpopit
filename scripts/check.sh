@@ -20,6 +20,8 @@ fi
 
 # Test runs never load kpopit-backend/.env (see kpopit-backend/utils/env.py).
 export PYTHON_DOTENV_DISABLED=1 FLASK_SKIP_DOTENV=1
+# A dummy key for the InkIt hashed paths: anything here that seeds needs one, never the real one.
+export INKIT_PATH_SECRET=local-test-only-dummy-inkit-path-secret
 
 step() { printf '\n==> %s\n' "$1"; }
 
