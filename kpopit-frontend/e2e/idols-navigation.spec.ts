@@ -162,6 +162,33 @@ test.describe('idols navigation @mobile', () => {
     await expectSmooth(page, since, loads, base);
   });
 
+  test('the profile search rows are links: Ctrl+click opens a new tab and keeps this page, a plain click navigates', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'modifier clicks are a desktop gesture');
+    const current = idols[4];
+    const other = idols.find((i) => i.id !== current.id && /^[A-Za-z]{4,}$/.test(i.artist_name))!;
+
+    await page.goto(`${PREVIEW}${href(current)}`);
+    await expect(page.getByRole('img', { name: `${current.artist_name} photo` })).toBeVisible();
+    await page.getByPlaceholder('Idol, group or company...').fill(other.artist_name);
+    const option = page.getByRole('option', { name: new RegExp(`^${other.artist_name}`) }).first();
+    await expect(option).toHaveAttribute('href', href(other));
+
+    const [tab] = await Promise.all([
+      page.context().waitForEvent('page'),
+      option.click({ modifiers: ['ControlOrMeta'] }),
+    ]);
+    await tab.waitForLoadState('domcontentloaded');
+    await expect(tab).toHaveURL(`${PREVIEW}${href(other)}`);
+    await expect(page).toHaveURL(`${PREVIEW}${href(current)}`);
+    await expect(option, 'the list stays open').toBeVisible();
+    await tab.close();
+
+    await option.click();
+    await expect(page).toHaveURL(`${PREVIEW}${href(other)}`);
+    await expect(page.getByRole('img', { name: `${other.artist_name} photo` })).toBeVisible();
+    await expect(page.getByPlaceholder('Idol, group or company...')).toHaveValue('');
+  });
+
   // The click focuses the link, and focus starts an API prefetch for the profile; the navigation must
   // still open from the prerendered .data instead of waiting on that slower request.
   test('a slow API prefetch in flight does not hold the page: it opens from the snapshot', async ({ page, isMobile }) => {
