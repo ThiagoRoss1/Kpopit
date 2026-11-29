@@ -24,5 +24,14 @@ PHOTO_ROUND = 5
 DRAFT_VERSION = 1
 DRAFT_MASK_SIDE = 250
 DRAFT_RAW_LENGTH = 1 + 3 * DRAFT_MASK_SIDE * DRAFT_MASK_SIDE // 2
-DRAFT_MAX_BYTES = 32 * 1024
+
+
+def deflate_bound(length: int) -> int:
+    """zlib's worst case for deflating `length` incompressible bytes (deflateBound)."""
+    return length + (length >> 12) + (length >> 14) + (length >> 25) + 13
+
+
+# The largest blob a valid drawing can deflate to (93,791 bytes): it stops garbage, never a real
+# drawing. chk_inkit_drafts_masks_size in migration 036 holds the same number (test_inkit checks).
+DRAFT_MAX_BYTES = deflate_bound(DRAFT_RAW_LENGTH)
 DRAFT_KEEP_DAYS = 2

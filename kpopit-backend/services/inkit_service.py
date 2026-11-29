@@ -1,5 +1,6 @@
 import base64
 import binascii
+import logging
 import zlib
 from datetime import date
 from services.game_service import GameService
@@ -9,8 +10,15 @@ from services.inkit_mode import (
 )
 from utils.dates import get_current_timestamp, utc_now
 
+logger = logging.getLogger(__name__)
+
 # base64 grows the blob by 4/3; anything longer can't be a valid drawing.
 DRAFT_MAX_BASE64 = (DRAFT_MAX_BYTES + 2) // 3 * 4
+# A guess body: the largest drawing plus a few small fields.
+MAX_GUESS_BODY_BYTES = DRAFT_MAX_BASE64 + 4 * 1024
+
+# Guesses whose drawing was skipped, in this worker; the log shows the count only.
+_skipped_drafts = 0
 
 
 class InkItError(Exception):
@@ -21,30 +29,41 @@ class InkItError(Exception):
         self.status = status
 
 
-def decode_draft(raw) -> bytes | None:
-    """The drawing of a guess (base64 of the deflated [version byte + packed masks]), checked: the
-    compressed size cap, then the inflated length and version. None when the guess carries no
-    drawing; InkItError for anything else. Stored as sent (compressed)."""
-    if raw is None:
-        return None
+def _valid_draft(raw) -> bytes | None:
+    """The deflated blob when `raw` is a valid drawing (size cap, then inflated length and version),
+    else None."""
     if not isinstance(raw, str) or not raw or len(raw) > DRAFT_MAX_BASE64:
-        raise InkItError("Invalid drawing")
+        return None
     try:
         blob = base64.b64decode(raw, validate=True)
     except (binascii.Error, ValueError):
-        raise InkItError("Invalid drawing") from None
+        return None
     if not blob or len(blob) > DRAFT_MAX_BYTES:
-        raise InkItError("Invalid drawing")
+        return None
 
     # max_length stops a small blob from inflating past the expected size.
     inflater = zlib.decompressobj()
     try:
         packed = inflater.decompress(blob, DRAFT_RAW_LENGTH + 1)
     except zlib.error:
-        raise InkItError("Invalid drawing") from None
+        return None
     if (len(packed) != DRAFT_RAW_LENGTH or packed[0] != DRAFT_VERSION or not inflater.eof
             or inflater.unused_data or inflater.unconsumed_tail):
-        raise InkItError("Invalid drawing")
+        return None
+    return blob
+
+
+def decode_draft(raw) -> bytes | None:
+    """The drawing of a guess (base64 of the deflated [version byte + packed masks]), stored as sent.
+    None when the guess carries none or an invalid one: a drawing never blocks a guess, the guess
+    is recorded and the previous drawing stays."""
+    global _skipped_drafts
+    if raw is None:
+        return None
+    blob = _valid_draft(raw)
+    if blob is None:
+        _skipped_drafts += 1
+        logger.warning("InkIt guess recorded without its drawing: invalid draft (%d skipped in this worker)", _skipped_drafts)
     return blob
 
 

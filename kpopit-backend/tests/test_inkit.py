@@ -286,6 +286,32 @@ def _bomb() -> str:
     return base64.b64encode(zlib.compress(bytes([1]) + bytes(50 * 1024 * 1024), 9)).decode("ascii")
 
 
+def _random_masks_draft() -> str:
+    """The largest drawing there is: random masks don't compress, so deflate stores them."""
+    return base64.b64encode(zlib.compress(bytes([1]) + os.urandom(DRAFT_RAW_LENGTH - 1), 9)).decode("ascii")
+
+
+def test_an_incompressible_maximum_size_drawing_is_stored(client, db_conn, game):
+    biggest = _random_masks_draft()
+    assert len(base64.b64decode(biggest)) <= DRAFT_MAX_BYTES
+
+    res = guess(client, game["token"], game["wrong"][0], draft=biggest)
+    assert res.status_code == 200
+    assert bytes(draft_row(db_conn, game["user_id"])["masks"]) == base64.b64decode(biggest)
+
+
+def test_the_draft_limit_is_zlibs_bound_and_matches_the_migration():
+    from pathlib import Path
+
+    from services.inkit_mode import deflate_bound
+
+    assert DRAFT_MAX_BYTES == deflate_bound(DRAFT_RAW_LENGTH) == 93_791
+    migration = (Path(__file__).parents[1] / "migrations/036_add_inkit_drafts.sql").read_text(encoding="utf-8")
+    limit = re.search(r"octet_length\(masks\) <= (\d+)", migration)
+    assert limit, "036 no longer caps the masks size"
+    assert int(limit.group(1)) == DRAFT_MAX_BYTES
+
+
 @pytest.mark.parametrize("bad", [
     draft(version=2),
     draft(length=DRAFT_RAW_LENGTH - 2),
@@ -306,20 +332,33 @@ def _bomb() -> str:
     "wrong-version", "too-short", "too-long", "not-base64", "empty", "not-deflate", "empty-deflate",
     "trailing-bytes", "over-max-bytes", "old-layout", "a-number", "a-list",
 ])
-def test_bad_drawings_are_rejected_and_the_guess_is_not_recorded(client, db_conn, game, bad):
-    res = guess(client, game["token"], game["wrong"][0], draft=bad)
-    assert res.status_code == 400 and res.get_json() == {"error": "Invalid drawing"}
-    assert history_row(db_conn, game["user_id"]) is None and draft_row(db_conn, game["user_id"]) is None
+def test_a_bad_drawing_never_refuses_the_guess_and_keeps_the_last_drawing(client, db_conn, game, bad):
+    guess(client, game["token"], game["wrong"][0], draft=draft(3))
+
+    res = guess(client, game["token"], game["wrong"][1], draft=bad)
+    assert res.status_code == 200 and res.get_json()["guesses_count"] == 2
+    assert history_row(db_conn, game["user_id"])["guessed_ids"] == [game["wrong"][0], game["wrong"][1]]
+    assert bytes(draft_row(db_conn, game["user_id"])["masks"]) == base64.b64decode(draft(3))
 
 
-def test_a_deflate_bomb_is_rejected_without_inflating_it(client, db_conn, game):
+def test_a_bad_first_drawing_counts_the_guess_and_stores_no_draft(client, db_conn, game):
+    res = guess(client, game["token"], game["wrong"][0], draft=draft(version=9))
+    assert res.status_code == 200
+    assert history_row(db_conn, game["user_id"])["guesses_count"] == 1
+    assert draft_row(db_conn, game["user_id"]) is None
+
+
+def test_a_deflate_bomb_is_skipped_without_inflating_it(client, db_conn, game):
     res = guess(client, game["token"], game["wrong"][0], draft=_bomb())
-    assert res.status_code == 400
-    assert history_row(db_conn, game["user_id"]) is None
+    assert res.status_code == 200
+    assert history_row(db_conn, game["user_id"])["guesses_count"] == 1
+    assert draft_row(db_conn, game["user_id"]) is None
 
 
 def test_oversized_bodies_are_rejected(client, db_conn, game):
-    res = guess(client, game["token"], game["wrong"][0], padding="x" * (70 * 1024))
+    from services.inkit_service import MAX_GUESS_BODY_BYTES
+
+    res = guess(client, game["token"], game["wrong"][0], padding="x" * (MAX_GUESS_BODY_BYTES + 1))
     assert res.status_code == 400 and res.get_json() == {"error": "Invalid request"}
     assert history_row(db_conn, game["user_id"]) is None
 
@@ -568,12 +607,13 @@ def test_calendar_day_is_played_with_its_own_drawing(client, db_conn, game, pin)
     assert bad.status_code in (400, 409)
 
 
-def test_calendar_rejects_a_bad_drawing(client, db_conn, game, pin):
+def test_calendar_records_a_guess_with_a_bad_drawing_without_the_drawing(client, db_conn, game, pin):
     pin(game["wrong"][9], offset=-2)
     res = client.post(f"/api/calendar/inkit/{day(-2)}/guess", headers={"Authorization": game["token"]},
                       json={"guessed_idol_id": game["wrong"][0], "draft": draft(version=9)})
-    assert res.status_code == 400 and res.get_json() == {"error": "Invalid drawing"}
-    assert history_row(db_conn, game["user_id"], day(-2)) is None
+    assert res.status_code == 200
+    assert history_row(db_conn, game["user_id"], day(-2))["guesses_count"] == 1
+    assert draft_row(db_conn, game["user_id"], day(-2)) is None
 
 
 def test_ink_hint_on_a_calendar_day(client, game, pin):

@@ -2,14 +2,13 @@ import logging
 from flask import Blueprint, g, jsonify, request
 from services.calendar_service import MODES, CalendarError, CalendarService
 from services.get_db import get_db, get_idol_repo
+from services.inkit_service import MAX_GUESS_BODY_BYTES
 from utils.analytics import get_analytics_data, get_country_name
 from utils.auth_decorators import optional_auth
 
 calendar_bp = Blueprint("calendar", __name__)
 
 logger = logging.getLogger(__name__)
-
-MAX_GUESS_BODY_BYTES = 64 * 1024
 
 
 def _caller_id(cursor):
@@ -68,7 +67,7 @@ def calendar_guess(mode, day):
     """A guess on a challenge day; same response as the mode's live guess route."""
     if mode not in MODES:
         return jsonify({"error": "Not found"}), 404
-    # The largest body is an InkIt guess: its drawing (at most 32 KB, base64) plus small fields.
+    # The largest body is an InkIt guess: its largest drawing (base64) plus small fields.
     if (request.content_length or 0) > MAX_GUESS_BODY_BYTES:
         return jsonify({"error": "Invalid request"}), 400
     data = request.get_json() or {}
