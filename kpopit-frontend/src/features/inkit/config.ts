@@ -26,9 +26,9 @@ export interface ToolConfig {
 
 export const INKIT_CONFIG = {
     tools: {
-        pencil: { unlockRound: 1, radius: 45.5, peak: 0.2, cost: 1 },
-        pen: { unlockRound: 3, radius: 35, peak: 0.28, cost: 1.25 },
-        paint: { unlockRound: 5, radius: 42, peak: 0.2, cost: 1.5 },
+        pencil: { unlockRound: 1, radius: 20, peak: 0.2, cost: 1 },
+        pen: { unlockRound: 3, radius: 35, peak: 0.25, cost: 1.25 },
+        paint: { unlockRound: 5, radius: 45, peak: 0.25, cost: 1.5 },
     } satisfies Record<ToolId, ToolConfig>,
 
     /** Glow of one dab: [distance from the centre as a share of the radius, opacity at peak 1]. */
@@ -39,7 +39,7 @@ export const INKIT_CONFIG = {
     dabStep: 8.75,
 
     /** Full refill on every wrong guess; leftover is lost. */
-    inkPerRound: 550,
+    inkPerRound: 450,
     /** A spot this tool already covers past 92% costs nothing ("need"). */
     freshFull: 0.92,
     /** Comfortable pace, sheet px per ms. */

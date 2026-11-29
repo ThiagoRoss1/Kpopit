@@ -127,8 +127,8 @@ const Contact = () => {
                             <span className="font-caveat font-bold text-2xl leading-[1.1] text-(--group)">I read every message!</span>
 
                             <span className="font-medium text-[13px] leading-normal text-(--muted) text-pretty">
-                                Quick questions might already be in the <Link to="/faq" className="font-bold text-(--group)">FAQ</Link>.
-                                {" "}How your data is used: <Link to="/privacy-policy" className="font-bold text-(--group)">Privacy policy</Link>.
+                                Quick questions might already be in the <Link to="/faq" className="font-bold text-(--group) hover:underline">FAQ</Link>.
+                                {" "}How your data is used: <Link to="/privacy-policy" className="font-bold text-(--group) hover:underline">Privacy policy</Link>.
                             </span>
                         </div>
                     </div>
