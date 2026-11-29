@@ -67,6 +67,7 @@ jobs:
       FLASK_ENV: development
       PYTHON_DOTENV_DISABLED: '1'
       JWT_SECRET_KEY: ci-dummy-jwt-secret-key-not-used-anywhere-else
+      INKIT_PATH_SECRET: ci-dummy-inkit-path-secret
       EMAIL_DELIVERY: outbox
       RESEND_API_KEY: re_disabled_for_tests
       RESEND_EMAIL_FROM: test@example.com
@@ -174,6 +175,7 @@ jobs:
       DATA_FOLDER: data
       FLASK_ENV: development
       JWT_SECRET_KEY: ci-dummy-jwt-secret-key-not-used-anywhere-else
+      INKIT_PATH_SECRET: ci-dummy-inkit-path-secret
       EMAIL_DELIVERY: outbox
       RESEND_API_KEY: re_disabled_for_tests
       RESEND_EMAIL_FROM: test@example.com
@@ -234,6 +236,7 @@ jobs:
       E2E_DB_NAME: kpopit_e2e
       DATA_FOLDER: data
       JWT_SECRET_KEY: ci-dummy-jwt-secret-key-not-used-anywhere-else
+      INKIT_PATH_SECRET: ci-dummy-inkit-path-secret
       FRONTEND_URL: http://localhost:5173
       VITE_ENCRYPTION_KEY: ci-dummy-encryption-key-0123456789
       # No image bucket in CI: this fake host is answered by a 1x1 PNG in e2e/support/fixtures.ts.
