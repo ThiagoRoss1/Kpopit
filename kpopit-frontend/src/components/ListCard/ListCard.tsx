@@ -14,16 +14,21 @@ interface ListCardProps {
     children: ReactNode;
 }
 
+// Only the cards a first screen can show play the entrance; on /albums the other ~280 ran it off
+// screen and halved the frames drawn while the page loaded.
+const ENTRANCE_CARDS = 24;
+
 /** The frame of an idol or album card in a list: it enters with the others, sits tilted on its pink
  *  depth, straightens on hover while the face lifts, and presses into the depth on click. The card
  *  carries `group`, so its content can react to the same hover and press. */
 const ListCard = ({ to, label, index, animate = true, stagger = true, onIntent, children }: ListCardProps) => {
     const isEven = index % 2 === 0;
+    const enters = animate && index < ENTRANCE_CARDS;
 
     return (
         <div
-            className={cn("group", animate && "animate-[puffIn_0.78s_var(--ease-settle)_backwards]")}
-            style={animate ? { animationDelay: stagger ? `${Math.min(260 + index * 45, 900)}ms` : "0ms" } : undefined}
+            className={cn("group", enters && "animate-[puffIn_0.78s_var(--ease-settle)_backwards]")}
+            style={enters ? { animationDelay: stagger ? `${Math.min(260 + index * 45, 900)}ms` : "0ms" } : undefined}
         >
             <div
                 className={cn(
