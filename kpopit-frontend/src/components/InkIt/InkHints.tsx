@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Lock } from "lucide-react";
 import { cn } from "../../lib/utils";
 import FitText from "../FitText";
-import { INKIT_CONFIG } from "../../features/inkit/config.ts";
+import { BALANCE } from "../../features/inkit/config.ts";
 import { spriteUrl } from "../../features/inkit/sprites.ts";
 
 const ERASE_MS = 720;
@@ -153,7 +153,7 @@ interface InkHintsProps {
     onShowGroupHint: () => void;
 }
 
-const BOOST_LABEL = `+${Math.round(INKIT_CONFIG.hint1.bonus * 100)}%`;
+const BOOST_LABEL = `+${BALANCE.hint1.bonusInk}`;
 
 /** Hint 1 "More ink" (opt-in, from round 5) and hint 2 "Group" (from round 8). */
 const InkHints = ({
@@ -163,7 +163,7 @@ const InkHints = ({
         <div className="grid w-110 max-w-full grid-cols-2 gap-3.5 pt-2.5 max-[1180px]:w-95 max-[900px]:w-full">
             <HintCard
                 label="More ink"
-                guessesLeft={Math.max(0, INKIT_CONFIG.hint1.fromRound - round)}
+                guessesLeft={Math.max(0, BALANCE.hint1.fromRound - round)}
                 used={inkHintUsed}
                 disabled={finished}
                 reducedMotion={reducedMotion}
@@ -179,7 +179,7 @@ const InkHints = ({
 
             <HintCard
                 label="Group"
-                guessesLeft={groupHint ? 0 : Math.max(1, INKIT_CONFIG.hint2.fromRound - round)}
+                guessesLeft={groupHint ? 0 : Math.max(1, BALANCE.hint2.fromRound - round)}
                 used={groupHintShown}
                 disabled={finished}
                 reducedMotion={reducedMotion}

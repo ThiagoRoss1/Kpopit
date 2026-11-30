@@ -38,6 +38,9 @@ const ListCard = ({ to, label, index, animate = true, stagger = true, onIntent, 
                     className={cn(
                         "absolute inset-0 rounded-[23px] @max-[580px]:rounded-[20px] border-2 border-(--ink) bg-(--side)",
                         "translate-x-1.25 translate-y-1.5 @max-[580px]:translate-x-1 @max-[580px]:translate-y-1.25",
+                        // A transparent margin on touch screens: Chrome on Android stepped the borders that sat
+                        // on the tilted layer's edge; inside the layer they are smoothed. Invisible elsewhere.
+                        "pointer-coarse:outline-2 pointer-coarse:outline-transparent",
                     )}
                 />
 
@@ -58,6 +61,7 @@ const ListCard = ({ to, label, index, animate = true, stagger = true, onIntent, 
                         "group-active:translate-1.25 group-active:duration-120",
                         "@max-[580px]:group-active:translate-1",
                         "focus-visible:outline-3 focus-visible:outline-neon-pink focus-visible:outline-offset-5",
+                        "pointer-coarse:not-focus-visible:outline-2 pointer-coarse:not-focus-visible:outline-transparent",
                     )}
                 >
                     {children}

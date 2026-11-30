@@ -9,7 +9,7 @@ from services.daily_draw import ensure_daily_picks
 from services.game_service import GameService
 from services.get_db import get_db, get_idol_repo
 from services.inkit_mode import INK_HINT_ROUND, INKIT_GAMEMODE_ID
-from services.inkit_service import InkItError, InkItService
+from services.inkit_service import MAX_GUESS_BODY_BYTES, InkItError, InkItService
 from services.user_service import UserService
 from utils.analytics import get_analytics_data, get_country_name
 from utils.auth_decorators import optional_auth
@@ -20,9 +20,6 @@ from utils.rate_limiter import limiter
 inkit_bp = Blueprint("inkit", __name__)
 
 logger = logging.getLogger(__name__)
-
-# A guess carries the drawing (at most 32 KB, base64) plus a few small fields.
-MAX_GUESS_BODY_BYTES = 64 * 1024
 
 FLASK_ENV = os.getenv("FLASK_ENV", "production").lower()
 

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { INKIT_CONFIG, SHEET } from '../../src/features/inkit/config.ts';
-import { InkItSheet, glowAt, isUnlocked, pixelAt, roundInk, speedCost, toSheet, unlockedTools } from '../../src/features/inkit/engine.ts';
+import { BALANCE, ENGINE, SHEET } from '../../src/features/inkit/config.ts';
+import { InkItSheet, glowAt, inkForRound, isUnlocked, pixelAt, roundInk, speedCost, toSheet, unlockedTools } from '../../src/features/inkit/engine.ts';
 
 const near = (actual, expected, tolerance, label) =>
     assert.ok(Math.abs(actual - expected) <= tolerance, `${label ?? 'value'}: ${actual} vs ${expected} (±${tolerance})`);
@@ -64,10 +64,73 @@ test('locked tools cannot be selected; an arriving tool becomes the tool in hand
     assert.equal(sheet.tool, 'paint');
 });
 
-test('speed cost follows the reference formula', () => {
-    assert.equal(speedCost(0), 1);
-    near(speedCost(INKIT_CONFIG.idealSpeed * 2), 1.35, 1e-9);
-    assert.equal(speedCost(100), 1.6);
+test('speed cost follows the reference formula for each input type', () => {
+    for (const input of ['mouse', 'touch']) {
+        const rules = BALANCE.input[input];
+
+        assert.equal(speedCost(0, input), 1, `${input} at rest`);
+        assert.equal(speedCost(rules.idealSpeed, input), 1, `${input} at its ideal pace`);
+        near(speedCost(rules.idealSpeed * 2, input), 1 + rules.speedWeight, 1e-9, `${input} at twice its pace`);
+        assert.equal(speedCost(100, input), rules.maxSpeedCost, `${input} capped`);
+    }
+
+    const pace = BALANCE.input.mouse.idealSpeed * 1.4;
+    assert.equal(speedCost(pace), speedCost(pace, 'mouse'), 'mouse by default');
+    assert.ok(speedCost(pace, 'touch') < speedCost(pace, 'mouse'), 'the same pace costs touch less');
+});
+
+test('input: a stroke keeps its input type, and the first dab costs the same on every input', () => {
+    const touch = new InkItSheet();
+    touch.pointerDown({ x: 100, y: 100 }, 0, 'touch');
+    assert.equal(touch.input, 'touch');
+
+    const mouse = new InkItSheet();
+    mouse.pointerDown({ x: 100, y: 100 }, 0);
+    assert.equal(mouse.input, 'mouse');
+    assert.equal(touch.inkLeft, mouse.inkLeft);
+});
+
+test('hold grace: a resting finger builds and drains nothing during the grace, then the normal rules apply', () => {
+    const graceSeconds = BALANCE.input.touch.holdGraceMs / 1000;
+    const frame = 1 / 60;
+    const spot = pixelAt(250, 250);
+
+    const finger = new InkItSheet();
+    finger.pointerDown({ x: 250, y: 250 }, 0, 'touch');
+    const inkAtDown = finger.inkLeft;
+    const coverAtDown = finger.masks.pencil[spot];
+
+    for (let held = frame; held <= graceSeconds + 1e-9; held += frame) finger.tick(frame);
+    assert.equal(finger.inkLeft, inkAtDown, 'no drain inside the grace');
+    assert.equal(finger.masks.pencil[spot], coverAtDown, 'no build-up inside the grace');
+
+    finger.tick(frame);
+    assert.ok(finger.inkLeft < inkAtDown, 'drains once the grace ends');
+    assert.ok(finger.masks.pencil[spot] > coverAtDown, 'builds once the grace ends');
+
+    const mouse = new InkItSheet();
+    mouse.pointerDown({ x: 250, y: 250 }, 0);
+    const mouseInk = mouse.inkLeft;
+    mouse.tick(frame);
+    assert.ok(mouse.inkLeft < mouseInk, 'a mouse has no grace');
+
+    const moving = new InkItSheet();
+    moving.pointerDown({ x: 100, y: 250 }, 0, 'touch');
+    moving.pointerMove({ x: 100 + ENGINE.dabStep * 2, y: 250 }, 16);
+    const inkAfterMove = moving.inkLeft;
+    moving.tick(frame);
+    assert.ok(moving.inkLeft < inkAfterMove, 'a finger that moved is past the grace');
+});
+
+test('hold build: a resting finger builds its spot slower than a mouse', () => {
+    const rest = (input) => {
+        const sheet = new InkItSheet();
+        sheet.pointerDown({ x: 250, y: 250 }, 0, input);
+        for (let frame = 0; frame < 60; frame++) sheet.tick(1 / 60);
+        return sheet.masks.pencil[pixelAt(250, 250)];
+    };
+
+    assert.ok(rest('touch') < rest('mouse'), `touch ${rest('touch')} vs mouse ${rest('mouse')}`);
 });
 
 test('glow: the v9 stops scaled by the peak, each clamped to 1, linear in between, 0 at the rim', () => {
@@ -102,12 +165,11 @@ const straightStroke = (cssSide) => {
     return sheet;
 };
 
-test('fairness: a 200-sheet-px pencil stroke leaves the same ink (~374) at 1400 px and 380 px wide', () => {
+test('fairness: a 200-sheet-px pencil stroke leaves the same ink at 1400 px and 380 px wide', () => {
     const large = straightStroke(1400);
     const small = straightStroke(380);
 
     near(small.inkLeft, large.inkLeft, large.inkLeft * 0.01, 'ink');
-    near(large.inkLeft, 374.2, 1, 'reference ink left');
     near(small.coverage('pencil'), large.coverage('pencil'), large.coverage('pencil') * 0.01, 'coverage');
 });
 
@@ -129,36 +191,79 @@ test('fairness: 60 Hz and 120 Hz pointer events give the same coverage (±1%)', 
     near(fast.spent, slow.spent, slow.spent * 0.01, 'ink');
 });
 
-test('ink: 550 a round, hint 1 from round 5 gives 770 now and on the next refill, refused at round 4 and twice', () => {
+test('ink: the table refills rounds 1 to its length, leftover lost', () => {
     const sheet = new InkItSheet();
-    assert.equal(sheet.inkLeft, 550);
+    assert.equal(sheet.inkLeft, BALANCE.inkByRound[0]);
+    assert.equal(sheet.inkMax, BALANCE.inkByRound[0]);
 
     drawStroke({ sheet });
-    assert.ok(sheet.inkLeft < 550);
-    sheet.setRound(2, false);
-    assert.equal(sheet.inkLeft, 550, 'a new round refills (leftover lost)');
+    assert.ok(sheet.inkLeft < BALANCE.inkByRound[0]);
 
-    sheet.setRound(4, false);
+    BALANCE.inkByRound.forEach((ink, index) => {
+        assert.equal(inkForRound(index + 1), ink, `round ${index + 1}`);
+        if (index === 0) return;
+
+        sheet.setRound(index + 1, false);
+        assert.equal(sheet.inkLeft, ink, `round ${index + 1} refills (leftover lost)`);
+    });
+});
+
+test('ink: late rounds add perRound to the last table value per round past it, capped at max', () => {
+    const { inkByRound, lateInk } = BALANCE;
+    const last = inkByRound[inkByRound.length - 1];
+
+    assert.equal(inkForRound(lateInk.fromRound), Math.min(lateInk.max, last + lateInk.perRound), 'first late round');
+    assert.equal(inkForRound(lateInk.fromRound + 2), Math.min(lateInk.max, last + lateInk.perRound * 3));
+
+    const capRound = lateInk.fromRound + Math.ceil((lateInk.max - last) / lateInk.perRound) + 5;
+    assert.equal(inkForRound(capRound), lateInk.max, 'never above the cap');
+    assert.equal(inkForRound(capRound * 10), lateInk.max);
+
+    const sheet = new InkItSheet();
+    sheet.setRound(lateInk.fromRound, false);
+    assert.equal(sheet.inkLeft, inkForRound(lateInk.fromRound));
+});
+
+test('ink: hint 1 adds its fixed ink now and to every later refill, refused before its round and twice', () => {
+    const { fromRound, bonusInk } = BALANCE.hint1;
+    const sheet = new InkItSheet();
+
+    sheet.setRound(fromRound - 1, false);
     assert.equal(sheet.canUseHint1(), false);
     assert.equal(sheet.useHint1(), false);
 
-    sheet.setRound(5, false);
+    sheet.setRound(fromRound, false);
     assert.equal(sheet.useHint1(), true);
-    assert.equal(sheet.inkLeft, 770);
-    assert.equal(sheet.inkMax, 770);
+    assert.equal(sheet.inkLeft, inkForRound(fromRound) + bonusInk);
+    assert.equal(sheet.inkMax, roundInk(fromRound, true));
     assert.equal(sheet.useHint1(), false, 'once');
 
-    sheet.setRound(6, sheet.hint1Used);
-    assert.equal(sheet.inkLeft, 770);
+    sheet.setRound(fromRound + 1, sheet.hint1Used);
+    assert.equal(sheet.inkLeft, inkForRound(fromRound + 1) + bonusInk, 'the next refill carries it');
+
+    const late = BALANCE.lateInk.fromRound + 1;
+    sheet.setRound(late, sheet.hint1Used);
+    assert.equal(sheet.inkLeft, inkForRound(late) + bonusInk, 'late refills carry it too');
 
     const spentFirst = new InkItSheet();
-    spentFirst.setRound(5, false);
-    spentFirst.inkLeft = 450;
+    spentFirst.setRound(fromRound, false);
+    spentFirst.inkLeft = inkForRound(fromRound) - 100;
     spentFirst.useHint1();
-    assert.equal(spentFirst.inkLeft, 670);
-    assert.equal(spentFirst.inkMax, 770, 'ink spent before the hint still shows on the meter');
-    assert.equal(roundInk(true), 770);
-    assert.equal(roundInk(false), 550);
+    assert.equal(spentFirst.inkLeft, inkForRound(fromRound) - 100 + bonusInk);
+    assert.equal(spentFirst.inkMax, roundInk(fromRound, true), 'ink spent before the hint still shows on the meter');
+
+    assert.equal(roundInk(fromRound, true), inkForRound(fromRound) + bonusInk);
+    assert.equal(roundInk(fromRound, false), inkForRound(fromRound));
+});
+
+test('ink: hint 1 used on a late round tops up that round', () => {
+    const late = BALANCE.lateInk.fromRound + 3;
+    const sheet = new InkItSheet();
+
+    sheet.setRound(late, false);
+    assert.equal(sheet.useHint1(), true);
+    assert.equal(sheet.inkLeft, inkForRound(late) + BALANCE.hint1.bonusInk);
+    assert.equal(sheet.inkMax, roundInk(late, true));
 });
 
 test('out of ink: the stroke stops and the sheet takes no more until the next round', () => {
@@ -184,7 +289,7 @@ test('need: a spot this tool covers past 92% costs nothing; less coverage costs 
 
     sheet.masks.pencil[spot] = 0.4;
     near(sheet.need(250, 250), 0.6, 1e-6);
-    near(sheet.applyDab(250, 250, 0), INKIT_CONFIG.dabStep * 0.6, 1e-5);
+    near(sheet.applyDab(250, 250, 0), ENGINE.dabStep * 0.6, 1e-5);
 
     sheet.masks.pen[spot] = 0.99;
     near(sheet.need(250, 250), 1 - sheet.masks.pencil[spot], 1e-6, 'need reads the tool in hand only');
@@ -196,8 +301,9 @@ test('need: redrawing the same stroke costs less than the first pass', () => {
     assert.ok(again.spent < first.spent, `second ${again.spent} vs first ${first.spent}`);
 });
 
-test('drain: 60 ink a second × tool cost × need while the pointer is down', () => {
-    for (const [tool, perSecond] of [['pencil', 60], ['pen', 75], ['paint', 90]]) {
+test('drain: drainPerSecond × tool cost × need while the pointer is down', () => {
+    for (const tool of ['pencil', 'pen', 'paint']) {
+        const perSecond = BALANCE.drainPerSecond * BALANCE.tools[tool].cost;
         const sheet = new InkItSheet();
         sheet.setRound(5, false);
         sheet.tool = tool;
@@ -214,7 +320,7 @@ test('drain: 60 ink a second × tool cost × need while the pointer is down', ()
 });
 
 test('brush: one dab adds exactly glowAt(d, peak); two dabs give 1 − (1 − a)²', () => {
-    const { radius, peak } = INKIT_CONFIG.tools.pencil;
+    const { radius, peak } = BALANCE.tools.pencil;
     const sheet = new InkItSheet();
 
     sheet.stamp('pencil', 250, 250, radius, peak);
@@ -230,7 +336,7 @@ test('brush: one dab adds exactly glowAt(d, peak); two dabs give 1 − (1 − a)
 });
 
 test('brush: no hard edge, coverage falls smoothly to 0 at the radius', () => {
-    const { radius, peak } = INKIT_CONFIG.tools.pen;
+    const { radius, peak } = BALANCE.tools.pen;
     const sheet = new InkItSheet();
     sheet.setRound(3, false);
     sheet.stamp('pen', 250, 250, radius, peak);
@@ -250,7 +356,7 @@ test('brush: no hard edge, coverage falls smoothly to 0 at the radius', () => {
 });
 
 test('hand-over: a pen dab multiplies pencil by 1 − glowAt(d, .28 × 1.6) and adds pen', () => {
-    const { radius, peak } = INKIT_CONFIG.tools.pen;
+    const { radius, peak } = BALANCE.tools.pen;
     const sheet = new InkItSheet();
     sheet.setRound(3, false);
     sheet.masks.pencil.fill(0.8);
@@ -265,7 +371,7 @@ test('hand-over: a pen dab multiplies pencil by 1 − glowAt(d, .28 × 1.6) and 
 });
 
 test('hand-over: repeated pen passes take pencil toward 0 gradually', () => {
-    const { radius, peak } = INKIT_CONFIG.tools.pen;
+    const { radius, peak } = BALANCE.tools.pen;
     const sheet = new InkItSheet();
     sheet.setRound(3, false);
     sheet.masks.pencil.fill(1);
@@ -286,7 +392,7 @@ test('hand-over: repeated pen passes take pencil toward 0 gradually', () => {
 });
 
 test('hand-over: paint rubs out pencil and pen with the same glow at 1.6×', () => {
-    const { radius, peak } = INKIT_CONFIG.tools.paint;
+    const { radius, peak } = BALANCE.tools.paint;
     const sheet = new InkItSheet();
     sheet.setRound(5, false);
     sheet.masks.pencil.fill(1);
@@ -299,8 +405,8 @@ test('hand-over: paint rubs out pencil and pen with the same glow at 1.6×', () 
     near(sheet.masks.paint[pixelAt(250, 250)], peak, 1e-6);
 });
 
-test('hold still: every frame adds a dab of peak dt × 1.4 under the pointer', () => {
-    const { radius } = INKIT_CONFIG.tools.pencil;
+test('hold still: every frame adds a dab of peak dt × holdBuildPerSecond under the pointer', () => {
+    const { radius } = BALANCE.tools.pencil;
     const sheet = new InkItSheet();
     sheet.inkLeft = 5000;
     sheet.pointerDown({ x: 250, y: 250 }, 0);
@@ -308,7 +414,7 @@ test('hold still: every frame adds a dab of peak dt × 1.4 under the pointer', (
     const edge = pixelAt(250 + radius * 0.5, 250);
     const before = sheet.masks.pencil[edge];
     sheet.tick(1 / 60);
-    const added = glowAt(Math.hypot(Math.floor(250 + radius * 0.5) - 250, 0) / radius, (1 / 60) * 1.4);
+    const added = glowAt(Math.hypot(Math.floor(250 + radius * 0.5) - 250, 0) / radius, (1 / 60) * BALANCE.input.mouse.holdBuildPerSecond);
     near(sheet.masks.pencil[edge], before + (1 - before) * added, 1e-6);
 
     for (let frame = 0; frame < 120; frame++) sheet.tick(1 / 60);
@@ -323,7 +429,7 @@ test('hold still: one second at 60, 120 and 144 Hz frame time spends and builds 
         const before = sheet.inkLeft;
         for (let frame = 0; frame < hz; frame++) sheet.tick(1 / hz);
 
-        const { radius } = INKIT_CONFIG.tools.pencil;
+        const { radius } = BALANCE.tools.pencil;
         return { spent: before - sheet.inkLeft, edge: sheet.masks.pencil[pixelAt(250 + radius * 0.6, 250)] };
     };
 

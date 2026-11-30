@@ -75,7 +75,6 @@ jobs:
       R2_ENDPOINT_URL: http://127.0.0.1:9
       R2_ACCESS_KEY_ID: disabled-for-tests
       R2_SECRET_ACCESS_KEY: disabled-for-tests
-      R2_BUCKET_NAME: disabled-for-tests
       R2_BACKUP_BUCKET_NAME: disabled-for-tests
       R2_AVATARS_ACCESS_KEY_ID: disabled-for-tests
       R2_AVATARS_SECRET_ACCESS_KEY: disabled-for-tests
@@ -184,7 +183,6 @@ jobs:
       R2_ENDPOINT_URL: http://127.0.0.1:9
       R2_ACCESS_KEY_ID: disabled-for-tests
       R2_SECRET_ACCESS_KEY: disabled-for-tests
-      R2_BUCKET_NAME: disabled-for-tests
       R2_BACKUP_BUCKET_NAME: disabled-for-tests
       R2_AVATARS_ACCESS_KEY_ID: disabled-for-tests
       R2_AVATARS_SECRET_ACCESS_KEY: disabled-for-tests

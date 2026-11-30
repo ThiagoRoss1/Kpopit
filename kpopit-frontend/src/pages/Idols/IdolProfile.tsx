@@ -590,9 +590,15 @@ const RelatedIdols = ({ idols }: { idols: IdolsPageData[] }) => {
                         "bg-[repeating-linear-gradient(92deg,var(--speed)_0_2px,transparent_2px_26px),linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,0)_40%)]",
                     )}
                 />
+                {/* The dark edges are the background seen through a transparent border, the pink is clipped to
+                    the padding box: one antialiased edge each. A pink fill under a dark border leaked past the
+                    tilted outer edge as a broken pink fringe (plain in Night, where the border matches the ground). */}
                 <div
                     aria-hidden
-                    className="absolute -inset-x-175 top-40.5 h-3 box-border -rotate-2 bg-[#FF8AC4] border-y-2 border-[#1A1418] shadow-(--rb-in)"
+                    className={cn(
+                        "absolute -inset-x-175 top-40.5 h-3 box-border -rotate-2",
+                        "[background:linear-gradient(#FF8AC4,#FF8AC4)_padding-box,#1A1418] border-y-2 border-transparent shadow-(--rb-in)",
+                    )}
                 />
                 <div aria-hidden className="[display:var(--rb-l2)] absolute -inset-x-175 top-45.5 h-1 -rotate-2 bg-(--band)" />
 

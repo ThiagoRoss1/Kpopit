@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { Search } from "lucide-react";
 import { cn } from "../../lib/utils";
 import type { IdolsPageData } from "../../interfaces/gameInterfaces";
@@ -14,6 +14,12 @@ interface IdolsProfileSearchProps {
     currentId: number;
 }
 
+const idolPath = (idol: IdolsPageData) => `/idols/${idol.id}/${buildIdolSlug(idol.artist_name, idol.group_name)}`;
+
+/** A plain left click: the row navigates here. Anything else (modifiers, middle click) is the browser's. */
+const isPlainLeftClick = (event: React.MouseEvent) =>
+    event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey;
+
 const matchesFirst = (term: string) => (first: IdolsPageData, second: IdolsPageData) => {
     const firstStarts = first.artist_name.toLowerCase().startsWith(term);
     const secondStarts = second.artist_name.toLowerCase().startsWith(term);
@@ -26,7 +32,8 @@ const matchesFirst = (term: string) => (first: IdolsPageData, second: IdolsPageD
 const IdolsProfileSearch = ({ idols, currentId }: IdolsProfileSearchProps) => {
     const navigate = useNavigate();
     const inputRef = useRef<HTMLInputElement>(null);
-    const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
+    const rootRef = useRef<HTMLDivElement>(null);
+    const optionRefs = useRef<(HTMLAnchorElement | null)[]>([]);
     const [query, setQuery] = useState("");
     const [isFocused, setIsFocused] = useState(false);
     const [activeIndex, setActiveIndex] = useState(0);
@@ -61,11 +68,15 @@ const IdolsProfileSearch = ({ idols, currentId }: IdolsProfileSearchProps) => {
 
     const isListOpen = isFocused && term !== "";
 
-    const pickIdol = (idol: IdolsPageData) => {
+    const clearSearch = () => {
         setQuery("");
         setIsFocused(false);
         inputRef.current?.blur();
-        navigate(`/idols/${idol.id}/${buildIdolSlug(idol.artist_name, idol.group_name)}`);
+    };
+
+    const pickIdol = (idol: IdolsPageData) => {
+        clearSearch();
+        navigate(idolPath(idol));
     };
 
     const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
@@ -82,7 +93,14 @@ const IdolsProfileSearch = ({ idols, currentId }: IdolsProfileSearchProps) => {
     };
 
     return (
-        <div className="relative min-w-0 w-full">
+        <div
+            ref={rootRef}
+            className="relative min-w-0 w-full"
+            // A Ctrl/middle click focuses the row's link: the list stays open while focus stays inside.
+            onBlur={(event) => {
+                if (!rootRef.current?.contains(event.relatedTarget as Node | null)) setIsFocused(false);
+            }}
+        >
             {/* Room around the bar for its shadow (the wrapper clips the skew) */}
             <div className="flex overflow-hidden pt-1 pr-2.5 pb-2.5 pl-2 -mt-1 -mr-2.5 -mb-2.5 -ml-2">
                 <label
@@ -106,7 +124,6 @@ const IdolsProfileSearch = ({ idols, currentId }: IdolsProfileSearchProps) => {
                             setActiveIndex(0);
                         }}
                         onFocus={() => setIsFocused(true)}
-                        onBlur={() => setIsFocused(false)}
                         onKeyDown={handleKeyDown}
                         placeholder="Idol, group or company..."
                         aria-label="Search idols, groups or companies"
@@ -149,15 +166,19 @@ const IdolsProfileSearch = ({ idols, currentId }: IdolsProfileSearchProps) => {
                         const isActive = index === activeIndex;
 
                         return (
-                            <button
+                            <Link
                                 key={idol.id}
                                 ref={(element) => { optionRefs.current[index] = element; }}
-                                type="button"
+                                to={idolPath(idol)}
                                 role="option"
                                 aria-selected={isActive}
+                                tabIndex={-1}
+                                // Keeps the input focused (its blur would close the list before the click lands).
                                 onMouseDown={(event) => {
-                                    event.preventDefault();
-                                    pickIdol(idol);
+                                    if (isPlainLeftClick(event)) event.preventDefault();
+                                }}
+                                onClick={(event) => {
+                                    if (isPlainLeftClick(event)) clearSearch();
                                 }}
                                 onMouseEnter={() => {
                                     setActiveIndex(index);
@@ -184,7 +205,7 @@ const IdolsProfileSearch = ({ idols, currentId }: IdolsProfileSearchProps) => {
                                 {idol.id === currentId && (
                                     <span aria-label="Current idol" className="flex-none size-2 rounded-full bg-neon-pink" />
                                 )}
-                            </button>
+                            </Link>
                         );
                     })}
 

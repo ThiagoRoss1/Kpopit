@@ -24,6 +24,7 @@ test('the draft inflates to 93,751 bytes: version 1, then the masks high nibble 
 
     assert.equal(inflated.length, 93_751);
     assert.equal(DRAFT.length, 93_751);
+    assert.equal(DRAFT.maxBytes, 93_791, "zlib's bound for 93,751 bytes, as inkit_mode.DRAFT_MAX_BYTES");
     assert.equal(inflated[0], 1);
     assert.equal(inflated[1], 0xff, 'first two pencil cells at 15');
     assert.equal(inflated[1 + 31_250], 0, 'pen starts at the next third');
@@ -54,7 +55,7 @@ test('round trip: every value comes back within 1/15 (plus the soft upsample of 
     assert.ok(Math.abs(restored.masks.paint[1234] - 0.5) <= 0.5 / 15 + 1e-6);
 });
 
-test('a heavy sheet stays under the 32 KB cap', async () => {
+test("a heavy sheet stays under the server's draft limit", async () => {
     const sheet = new InkItSheet();
     sheet.setRound(5, false);
     let seed = 7;
@@ -74,7 +75,7 @@ test('a heavy sheet stays under the 32 KB cap', async () => {
     }
 
     const bytes = Buffer.from(await exportDraft(sheet.masks), 'base64').length;
-    assert.ok(bytes <= 32 * 1024, `drawing is ${bytes} bytes`);
+    assert.ok(bytes <= DRAFT.maxBytes, `drawing is ${bytes} bytes`);
 });
 
 test('unknown versions and wrong lengths are refused', () => {

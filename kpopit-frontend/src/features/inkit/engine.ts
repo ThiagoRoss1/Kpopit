@@ -1,4 +1,4 @@
-import { INKIT_CONFIG, RENDER_SIDE, SHEET, SHEET_PIXELS, TOOL_IDS, type ToolId } from "./config.ts";
+import { BALANCE, ENGINE, RENDER_SIDE, SHEET, SHEET_PIXELS, TOOL_IDS, type InputType, type ToolId } from "./config.ts";
 
 // The InkIt sheet, ported 1:1 from the reference engine (v9 glow brush, InkIt Lab ink and rounds).
 // Everything is in sheet units (a fixed 500×500 sheet): convert pointer positions with toSheet first, so screen
@@ -36,7 +36,7 @@ export const toSheet = (clientX: number, clientY: number, rect: { left: number; 
     y: ((clientY - rect.top) / rect.height) * SHEET,
 });
 
-export const isUnlocked = (tool: ToolId, round: number): boolean => round >= INKIT_CONFIG.tools[tool].unlockRound;
+export const isUnlocked = (tool: ToolId, round: number): boolean => round >= BALANCE.tools[tool].unlockRound;
 
 export const unlockedTools = (round: number): ToolId[] => TOOL_IDS.filter((tool) => isUnlocked(tool, round));
 
@@ -46,7 +46,7 @@ export const pixelAt = (x: number, y: number): number =>
 /** Opacity of one dab at `distance` (share of the radius), like the v9 canvas radial gradient: each
  *  stop is clamped to 1 first, then interpolated. */
 export const glowAt = (distance: number, peak: number): number => {
-    const stops = INKIT_CONFIG.glow;
+    const stops = ENGINE.glow;
 
     for (let index = 1; index < stops.length; index++) {
         if (distance > stops[index][0]) continue;
@@ -81,10 +81,28 @@ const sampleGlow = (table: Float64Array, distance: number): number => {
     return table[step] + (table[step + 1] - table[step]) * (position - step);
 };
 
-export const speedCost = (speed: number): number =>
-    Math.min(INKIT_CONFIG.maxSpeedCost, 1 + INKIT_CONFIG.speedWeight * Math.max(0, speed / INKIT_CONFIG.idealSpeed - 1));
+export const speedCost = (speed: number, input: InputType = "mouse"): number => {
+    const rules = BALANCE.input[input];
 
-export const roundInk = (hint1Used: boolean): number => INKIT_CONFIG.inkPerRound * (hint1Used ? 1 + INKIT_CONFIG.hint1.bonus : 1);
+    return Math.min(rules.maxSpeedCost, 1 + rules.speedWeight * Math.max(0, speed / rules.idealSpeed - 1));
+};
+
+/** A round's full refill without the hint: the hand-tuned list, then the late-ink ramp (the same for
+ *  every player and every reload). */
+export const inkForRound = (round: number): number => {
+    const { inkByRound, lateInk } = BALANCE;
+    const listed = Math.max(1, Math.floor(round));
+    if (listed <= inkByRound.length) return inkByRound[listed - 1];
+
+    const last = inkByRound[inkByRound.length - 1];
+    const lateRounds = Math.max(0, listed - lateInk.fromRound + 1);
+
+    return Math.min(lateInk.max, last + lateInk.perRound * lateRounds);
+};
+
+/** A round's full refill: once hint 1 is used, every refill carries its fixed bonus. */
+export const roundInk = (round: number, hint1Used: boolean): number =>
+    inkForRound(round) + (hint1Used ? BALANCE.hint1.bonusInk : 0);
 
 /** The reveal's last stage: the masks ease into the photo over this long. */
 export const REVEAL_SETTLE_MS = 450;
@@ -127,9 +145,14 @@ export class InkItSheet {
     round = 1;
     tool: ToolId = "pencil";
     hint1Used = false;
-    inkLeft = roundInk(false);
+    inkLeft = roundInk(1, false);
     inkMax = this.inkLeft;
     drawing = false;
+    /** The input of the current stroke, read on pointer down. */
+    input: InputType = "mouse";
+    /** Since the pointer went down: ms on the sheet and whether it has placed a dab by moving. */
+    heldMs = 0;
+    moved = false;
     last: Point = { x: 0, y: 0 };
     lastTime = 0;
     speed = 0;
@@ -144,19 +167,19 @@ export class InkItSheet {
         this.hint1Used = Boolean(hint1Used);
 
         if (changed) {
-            this.inkLeft = roundInk(this.hint1Used);
+            this.inkLeft = roundInk(round, this.hint1Used);
             this.inkMax = this.inkLeft;
         }
 
         if (!isUnlocked(this.tool, round)) this.tool = "pencil";
 
         // When a tool arrives it becomes the selected tool (the newest one unlocked this round).
-        const arrived = TOOL_IDS.filter((id) => INKIT_CONFIG.tools[id].unlockRound === round);
+        const arrived = TOOL_IDS.filter((id) => BALANCE.tools[id].unlockRound === round);
         if (changed && arrived.length) this.tool = arrived[arrived.length - 1];
     }
 
     canUseHint1(): boolean {
-        return !this.hint1Used && this.round >= INKIT_CONFIG.hint1.fromRound;
+        return !this.hint1Used && this.round >= BALANCE.hint1.fromRound;
     }
 
     /** Opt-in, once the server accepted it (round ≥ 5, once): tops up the current round. */
@@ -164,15 +187,15 @@ export class InkItSheet {
         if (!this.canUseHint1()) return false;
 
         this.hint1Used = true;
-        this.inkLeft += INKIT_CONFIG.inkPerRound * INKIT_CONFIG.hint1.bonus;
-        // The meter reads against the hint's full round (770): ink spent before the hint still shows as spent.
-        this.inkMax = Math.max(roundInk(true), this.inkLeft);
+        this.inkLeft += BALANCE.hint1.bonusInk;
+        // The meter reads against the round's full ink with the hint: ink spent before it still shows as spent.
+        this.inkMax = Math.max(roundInk(this.round, true), this.inkLeft);
 
         return true;
     }
 
     groupHintVisible(): boolean {
-        return this.round >= INKIT_CONFIG.hint2.fromRound;
+        return this.round >= BALANCE.hint2.fromRound;
     }
 
     selectTool(tool: ToolId): void {
@@ -185,10 +208,13 @@ export class InkItSheet {
 
     /* ---- Input (positions already in sheet units, time in ms) ---- */
 
-    pointerDown(point: Point, now: number): boolean {
+    pointerDown(point: Point, now: number, input: InputType = "mouse"): boolean {
         if (this.outOfInk) return false;
 
         this.drawing = true;
+        this.input = input;
+        this.heldMs = 0;
+        this.moved = false;
         this.last = point;
         this.lastTime = now;
         this.speed = 0;
@@ -202,7 +228,7 @@ export class InkItSheet {
 
         const distance = Math.hypot(point.x - this.last.x, point.y - this.last.y);
         const elapsed = Math.max(1, now - this.lastTime);
-        const step = INKIT_CONFIG.dabStep;
+        const step = ENGINE.dabStep;
 
         // Fixed-step interpolation: the event rate (60/120 Hz) doesn't matter.
         if (distance < step) return;
@@ -212,6 +238,7 @@ export class InkItSheet {
 
         const count = Math.floor(distance / step);
         let placed = 0;
+        this.moved = true;
 
         while (placed < count && !this.outOfInk) {
             placed++;
@@ -239,11 +266,21 @@ export class InkItSheet {
     tick(dt: number): void {
         if (!this.drawing) return;
 
-        const tool = INKIT_CONFIG.tools[this.tool];
-        this.spend(INKIT_CONFIG.drainPerSecond * dt * tool.cost * this.need(this.last.x, this.last.y));
+        const rules = BALANCE.input[this.input];
+        const heldBefore = this.heldMs;
+        this.heldMs += dt * 1000;
+
+        // A resting finger: nothing builds or drains until it moves or the grace ends (only the
+        // part of this frame past the grace counts).
+        const graceLeft = this.moved ? 0 : Math.max(0, rules.holdGraceMs - heldBefore) / 1000;
+        const activeDt = Math.max(0, dt - graceLeft);
+        if (activeDt === 0) return;
+
+        const tool = BALANCE.tools[this.tool];
+        this.spend(BALANCE.drainPerSecond * activeDt * tool.cost * this.need(this.last.x, this.last.y));
         if (!this.drawing) return;
 
-        this.stamp(this.tool, this.last.x, this.last.y, tool.radius, Math.min(1, dt * INKIT_CONFIG.holdBuildPerSecond));
+        this.stamp(this.tool, this.last.x, this.last.y, tool.radius, Math.min(1, activeDt * rules.holdBuildPerSecond));
     }
 
     /* ---- Brush ---- */
@@ -252,16 +289,16 @@ export class InkItSheet {
     need(x: number, y: number): number {
         const covered = this.masks[this.tool][pixelAt(x, y)];
 
-        return covered >= INKIT_CONFIG.freshFull ? 0 : 1 - covered;
+        return covered >= ENGINE.freshFull ? 0 : 1 - covered;
     }
 
     applyDab(x: number, y: number, speed: number): number {
-        const info = INKIT_CONFIG.tools[this.tool];
+        const info = BALANCE.tools[this.tool];
         const fresh = this.need(x, y);
 
         this.stamp(this.tool, x, y, info.radius, info.peak);
 
-        return INKIT_CONFIG.dabStep * info.cost * speedCost(speed) * fresh;
+        return ENGINE.dabStep * info.cost * speedCost(speed, this.input) * fresh;
     }
 
     spend(amount: number): void {
@@ -278,7 +315,7 @@ export class InkItSheet {
     /** One glow dab: adds to the tool's mask (source-over) and rubs the earlier tools out
      *  (destination-out) with the same glow at their erase factor. */
     stamp(id: ToolId, x: number, y: number, radius: number, peak: number): void {
-        const erases = INKIT_CONFIG.erases[id] ?? {};
+        const erases = ENGINE.erases[id] ?? {};
         const others = Object.keys(erases) as ToolId[];
         const left = Math.max(0, Math.floor(x - radius));
         const right = Math.min(SHEET - 1, Math.ceil(x + radius));

@@ -14,8 +14,9 @@ CREATE TABLE IF NOT EXISTS inkit_drafts (
 
     CONSTRAINT pk_inkit_drafts PRIMARY KEY (user_id, game_date),
     CONSTRAINT fk_inkit_drafts_user_id FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-    CONSTRAINT chk_inkit_drafts_masks_size CHECK (masks IS NULL OR octet_length(masks) <= 32768),
-    CONSTRAINT chk_inkit_drafts_hint_ink_guess CHECK (hint_ink_guess IS NULL OR hint_ink_guess >= 5)
+    -- The largest blob a valid drawing deflates to: zlib's bound n + (n >> 12) + (n >> 14) + (n >> 25) + 13
+    -- for n = 93,751 inflated bytes. Stops a bug or garbage, never a real drawing (DRAFT_MAX_BYTES).
+    CONSTRAINT chk_inkit_drafts_masks_size CHECK (masks IS NULL OR octet_length(masks) <= 93791)
 );
 
 -- Already deflated: skip TOAST compression and keep the bytes out of line.
