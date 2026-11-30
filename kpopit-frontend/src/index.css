@@ -252,6 +252,10 @@
 .pp-hscroll[data-over="1"] {
     -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 var(--fl, 0px), #000 calc(100% - var(--fr, 0px)), transparent 100%);
     mask-image: linear-gradient(90deg, transparent 0, #000 var(--fl, 0px), #000 calc(100% - var(--fr, 0px)), transparent 100%);
+}
+
+/* The grab cursor sits on the content, so the scrollbar keeps the normal one. */
+.pp-hscroll[data-over="1"] > * {
     cursor: grab;
 }
 
@@ -261,8 +265,9 @@
 }
 
 /* Pink scrollbar on a clear track: webkit pseudo-elements where they exist, the standard
-   properties only elsewhere (setting them turns the pseudo-elements off in Chrome). */
-.pp-bar::-webkit-scrollbar {
+   properties only elsewhere (setting them turns the pseudo-elements off in Chrome).
+   `:horizontal` outranks the global ::-webkit-scrollbar:horizontal rules further down. */
+.pp-bar::-webkit-scrollbar:horizontal {
     width: 14px;
     height: 14px;
     background: transparent;
@@ -272,26 +277,27 @@
     background: transparent;
 }
 
-.pp-bar::-webkit-scrollbar-track {
+.pp-bar::-webkit-scrollbar-track:horizontal {
     margin: 0 14px;
     border-radius: 999px;
     background: transparent;
     box-shadow: none;
 }
 
-.pp-bar::-webkit-scrollbar-thumb {
+.pp-bar::-webkit-scrollbar-thumb:horizontal {
     border: 2px solid #1A1418;
     border-radius: 999px;
     background: #FF8AC4;
     box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.55);
 }
 
-.pp-bar::-webkit-scrollbar-thumb:hover {
+.pp-bar::-webkit-scrollbar-thumb:horizontal:hover {
     background: #FF70B8;
 }
 
-.pp-bar::-webkit-scrollbar-thumb:active {
+.pp-bar::-webkit-scrollbar-thumb:horizontal:active {
     background: #FF3399;
+    box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.55);
 }
 
 @supports not selector(::-webkit-scrollbar) {

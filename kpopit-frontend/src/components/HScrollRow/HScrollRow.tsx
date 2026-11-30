@@ -31,6 +31,9 @@ const HScrollRow = ({ className, children, bar = false, ...rest }: HScrollRowPro
         const handlePointerDown = (event: PointerEvent) => {
             if (event.pointerType !== "mouse" || event.button !== 0 || row.scrollWidth <= row.clientWidth) return;
 
+            // A press on the scrollbar (below the content box) belongs to the native thumb, not the drag.
+            if (event.clientY - row.getBoundingClientRect().top - row.clientTop >= row.clientHeight) return;
+
             drag = { startX: event.clientX, startLeft: row.scrollLeft, moved: false };
         };
 
