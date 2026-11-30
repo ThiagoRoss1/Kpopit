@@ -42,7 +42,7 @@ const storyOf = (day: CalendarDay, mode: CalendarMode): DayStory => {
                 status: "You didn't play this day",
                 note: "Calendar games count as wins and never for your streak.",
                 streak: "",
-                cta: { label: `Play Day ${day.no}`, to: playLink, ground: "bg-(--face)" },
+                cta: { label: `Play Day ${day.no}`, to: playLink, ground: "bg-(--face) text-(--face-ink)" },
             };
         case "today":
             return {
@@ -86,6 +86,7 @@ const DayPanel = ({ day, mode }: { day: CalendarDay; mode: CalendarMode }) => {
             to={cta.to}
             className={cn(
                 "pp-focus flex items-center justify-center h-12 rounded-full border-2 border-(--ink) shadow-[0_4px_0_var(--ink)]",
+                // The pink grounds keep dark text in both themes; the face ground brings its own ink.
                 "font-bold text-base text-[#1A1418] no-underline",
                 "transition-[translate,box-shadow] duration-450 ease-(--ease-settle) will-change-transform",
                 "hover:-translate-y-0.5 active:translate-y-1 active:shadow-[0_0_0_var(--ink)] active:duration-180",
