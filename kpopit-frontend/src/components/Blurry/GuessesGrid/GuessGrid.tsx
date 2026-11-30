@@ -5,7 +5,8 @@ import GuessRow from "./GuessRow";
 interface GuessGridProps {
     guesses: GuessResponse<Partial<FeedbackData>>[];
     onAnimationComplete?: () => void;
-    /** Remember animated rows in localStorage (today's game). A calendar day keeps them in memory. */
+    /** Remember animated rows in localStorage (today's game). A calendar day keeps them in memory,
+     *  counting the rows it opened with as played, so a reload doesn't replay the last one. */
     persist?: boolean;
 }
 
@@ -24,7 +25,7 @@ const getStoredAnimatedIdols = (): Set<number> => {
 const GuessGrid = (props: GuessGridProps) => {
     const { guesses, onAnimationComplete , persist = true } = props;
 
-    const [animatedIdols, setAnimatedIdols] = useState<Set<number>>(() => (persist ? getStoredAnimatedIdols() : new Set()));
+    const [animatedIdols, setAnimatedIdols] = useState<Set<number>>(() => (persist ? getStoredAnimatedIdols() : new Set(guesses.map((guess) => guess.guessed_idol_data.idol_id))));
 
     const handleIdolAnimated = (idolId: number) => {
         setAnimatedIdols(prev => {
