@@ -67,7 +67,7 @@ export const OverviewPane = ({ stats, activity, today }: { stats: ProfileStats; 
     return (
         <div className="profile-pane-enter flex flex-col gap-5">
             <Tiles tiles={[
-                { label: "CURRENT STREAK", value: total.current_streak, sub: streakMode ? `days in ${streakMode.name}` : "no streak yet" },
+                { label: "CURRENT STREAK", value: total.current_streak, sub: streakMode ? `${total.current_streak === 1 ? "day" : "days"} in ${streakMode.name}` : "no streak yet" },
                 { label: "MAX STREAK", value: total.max_streak, sub: "best ever" },
                 { label: "WINS", value: total.wins, sub: `${total.played} games` },
                 { label: "WIN RATE", value: `${total.win_rate}%`, sub: "all modes" },
