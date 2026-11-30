@@ -27,7 +27,7 @@ const InkDebugPanel = ({ sheet, lastStrokeCost, round }: InkDebugPanelProps) => 
     return (
         <aside
             data-testid="inkit-debug"
-            className="fixed right-3 bottom-3 z-150 w-56 p-3 rounded-2xl border-2 border-(--ink) bg-(--menu-bg) font-mono text-[11px] leading-relaxed text-(--chip-ink)"
+            className="pointer-events-none fixed right-3 bottom-3 z-150 w-56 p-3 rounded-2xl border-2 border-(--ink) bg-(--menu-bg) font-mono text-[11px] leading-relaxed text-(--chip-ink)"
         >
             <div>round {round} · {Math.round(seconds)}s</div>
             <div>ink {state.inkLeft.toFixed(1)} / {state.inkMax.toFixed(0)}</div>
