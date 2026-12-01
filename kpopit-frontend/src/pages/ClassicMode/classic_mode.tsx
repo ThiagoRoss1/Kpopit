@@ -149,7 +149,7 @@ function ClassicMode() {
   const [restoredKey, setRestoredKey] = useState<string | null>(null);
   if (serverDate && restoreKey !== restoredKey && !isNewGameDay(localStorage, "classic", serverDate)) {
     setRestoredKey(restoreKey);
-    console.log("Same day, restoring cache.");
+    if (import.meta.env.DEV) console.log("Same day, restoring cache.");
     const cachedGuesses = localStorage.getItem("todayGuessesDetails");
     const gameComplete = localStorage.getItem("gameComplete");
     const gameWon = localStorage.getItem("gameWon");

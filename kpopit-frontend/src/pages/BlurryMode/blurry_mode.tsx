@@ -173,7 +173,7 @@ const gameMode = useGameMode();
     const [restoredKey, setRestoredKey] = useState<string | null>(null);
     if (serverDate && restoreKey !== restoredKey && !isNewGameDay(localStorage, "blurry", serverDate)) {
         setRestoredKey(restoreKey);
-        console.log("Same day, restoring cache.");
+        if (import.meta.env.DEV) console.log("Same day, restoring cache.");
 
         const cachedGuesses = localStorage.getItem("blurryGuessesDetails");
         const gameComplete = localStorage.getItem("blurryGameComplete");
