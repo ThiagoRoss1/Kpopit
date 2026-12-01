@@ -26,6 +26,9 @@ USERNAME_RESERVATION = timedelta(days=15)
 
 # Generate a new user token and stores it in the database
 @user_bp.route("/user/init", methods=["POST"])
+# Each call creates a users row: the daily cap stops a script from filling the table, the minute
+# limit leaves room for every test spec opening fresh browsers from one address.
+@limiter.limit("60 per minute; 1000 per day")
 def generate_user_token():
     """Generate a new user token and store it in the database"""
     current_timestamp = get_current_timestamp()
