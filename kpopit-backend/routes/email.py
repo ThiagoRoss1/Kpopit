@@ -253,6 +253,7 @@ def reset_password():
 
         # Kill every existing session for this user by revoking all their refresh tokens
         auth_service.user_repo.revoke_all_user_refresh_tokens(cursor, token_record["user_id"])
+        auth_service.user_repo.delete_pending_account_tokens(cursor, token_record["user_id"])
 
         connect.commit()
         return jsonify({"message": "Password reset successfully"}), 200
@@ -409,6 +410,7 @@ def confirm_email_change():
                 WHERE id = %s
             """, (token_record["id"],)
         )
+        repo.delete_pending_account_tokens(cursor, token_record["user_id"])
 
         if old_email:
             raw_revert_token = secrets.token_urlsafe(32)
@@ -503,13 +505,19 @@ def revert_email_change():
         if not old_email or not new_email:
             return jsonify({"error": "Invalid token metadata"}), 400
         
+        # Only undo the change this link was sent for: after a later change or revert, an old
+        # link must not take the account back.
         cursor.execute(
             """
                 UPDATE users
                 SET email = %s, email_verified = TRUE
-                WHERE id = %s
-            """, (old_email, token_record["user_id"])
+                WHERE id = %s AND LOWER(email) = LOWER(%s)
+            """, (old_email, token_record["user_id"], new_email)
         )
+
+        if cursor.rowcount == 0:
+            connect.rollback()
+            return jsonify({"error": "This link no longer matches your account's email address."}), 400
 
         cursor.execute(
             """
@@ -520,6 +528,7 @@ def revert_email_change():
         )
 
         repo.revoke_all_user_refresh_tokens(cursor, token_record["user_id"])
+        repo.delete_pending_account_tokens(cursor, token_record["user_id"])
 
         connect.commit()
 

@@ -218,6 +218,18 @@ class UserRepository:
             (user_id,)
         )
 
+    def delete_pending_account_tokens(self, cursor, user_id: int) -> None:
+        """Drop every unused email-change, revert and reset link of the user. Called after any
+        password or email change, so a link issued before it can't undo it later."""
+        cursor.execute(
+            """
+                DELETE FROM email_tokens
+                WHERE user_id = %s
+                AND token_type IN ('email_change', 'email_revert', 'password_reset')
+                AND used_at IS NULL
+            """, (user_id,)
+        )
+
     # Profile changes
     def update_display_name(self, cursor, user_id: int, display_name: str) -> dict:
         cursor.execute(
