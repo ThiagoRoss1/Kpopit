@@ -315,3 +315,26 @@ def test_login_still_works_and_a_wrong_password_is_401(client):
 def test_register_rejects_odd_passwords_with_a_400(client, password):
     res = client.post("/api/auth/register", json={"username": "oddpass", "password": password})
     assert res.status_code == 400
+
+
+# --- login limit: an IPv6 /64 is one bucket -----------------------------------
+
+def _login_from(client, address):
+    return client.post("/api/auth/login", json={"identifier": "nobody", "password": PASSWORD},
+                       headers={"X-Forwarded-For": address})
+
+
+def test_login_limit_counts_an_ipv6_64_as_one_client(client):
+    for i in range(10):
+        assert _login_from(client, f"2001:db8:1:2::{i + 1:x}").status_code == 401
+    assert _login_from(client, "2001:db8:1:2:ffff::99").status_code == 429
+    # Another /64 and an IPv4 client still have their own buckets.
+    assert _login_from(client, "2001:db8:1:3::1").status_code == 401
+    assert _login_from(client, "203.0.113.7").status_code == 401
+
+
+def test_login_limit_keeps_ipv4_addresses_apart(client):
+    for _ in range(10):
+        assert _login_from(client, "203.0.113.8").status_code == 401
+    assert _login_from(client, "203.0.113.8").status_code == 429
+    assert _login_from(client, "203.0.113.9").status_code == 401

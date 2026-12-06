@@ -8,7 +8,7 @@ from services.auth_service import AuthService
 from repositories.user_repository import UserRepository
 from utils.auth_decorators import require_auth
 from utils.auth_helpers import detect_user, validate_username, validate_and_normalize_email, validate_password
-from utils.rate_limiter import limiter
+from utils.rate_limiter import client_network_key, limiter
 
 load_local_env()
 
@@ -114,7 +114,7 @@ def register():
 
 # POST /api/auth/login
 @auth_bp.route("/auth/login", methods=["POST"])
-@limiter.limit("10 per minute; 60 per hour")
+@limiter.limit("10 per minute; 60 per hour", key_func=client_network_key)
 def login():
     data = request.get_json() or {}
     identifier = data.get("identifier")

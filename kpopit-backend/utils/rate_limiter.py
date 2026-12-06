@@ -1,3 +1,5 @@
+import ipaddress
+
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 
@@ -15,3 +17,18 @@ limiter = Limiter(
     storage_uri="memory://",
     strategy="fixed-window",
 )
+
+
+def client_network_key() -> str:
+    """IPv4 address as is; an IPv6 client counts as its /64, since one host usually holds the
+    whole /64 and could otherwise rotate addresses to get a fresh bucket on every request."""
+    address = get_remote_address()
+    try:
+        ip = ipaddress.ip_address(address)
+    except ValueError:
+        return address
+    if ip.version == 6:
+        if ip.ipv4_mapped:
+            return str(ip.ipv4_mapped)
+        return str(ipaddress.ip_network(f"{ip}/64", strict=False))
+    return address
