@@ -1,10 +1,11 @@
 import { useMemo, useState } from "react";
-import { Link, Navigate, useSearchParams } from "react-router";
+import { Link, Navigate } from "react-router";
 import { Helmet } from "react-helmet-async";
 import { motion, AnimatePresence } from "motion/react";
 import { useMutation } from "@tanstack/react-query";
 import { Lock, Eye, EyeOff, CheckCircle } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth";
+import { useEmailLinkToken } from "../../hooks/useEmailLinkToken";
 import { resetPassword, authError } from "../../services/api";
 import AuthBackground from "./AuthBackground";
 import { getPasswordStrength } from "../../utils/getPasswordStrength";
@@ -12,8 +13,7 @@ import "./authPage.css";
 
 const ResetPassword = () => {
     const { isAuthenticated, isLoading: isAuthLoading } = useAuth();
-    const [searchParams] = useSearchParams();
-    const token = searchParams.get("token");
+    const { token, clear: clearToken } = useEmailLinkToken("reset");
 
     const [password, setPassword] = useState("");
     const [confirmPassword, setConfirmPassword] = useState("");
@@ -27,6 +27,7 @@ const ResetPassword = () => {
     const mutation = useMutation({
         mutationFn: (newPassword: string) => resetPassword(token ?? "", newPassword),
         onSuccess: () => {
+            clearToken();
             setError(null);
             setSuccess(true);
         },

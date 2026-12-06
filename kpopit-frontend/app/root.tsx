@@ -52,7 +52,7 @@ export function Layout({ children }: { children: ReactNode }) {
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:creator" content="@TgoRoss1" />
         <meta httpEquiv="X-Content-Type-Options" content="nosniff" />
-        <meta name="referrer" content="no-referrer-when-downgrade" />
+        <meta name="referrer" content="strict-origin-when-cross-origin" />
         <link rel="manifest" href="/manifest.json" />
         <meta name="theme-color" content="#e70a7d" />
         {/* The body font: fetched with the HTML instead of after the CSS is parsed. */}

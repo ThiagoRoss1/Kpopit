@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link } from "react-router";
 import { useMutation } from "@tanstack/react-query";
 import { CheckCircle, XCircle, Loader2 } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth";
@@ -11,10 +11,7 @@ import "./authPage.css";
 
 const VerifyEmail = () => {
     const { isAuthenticated } = useAuth();
-    const [searchParams] = useSearchParams();
-    const token = searchParams.get("token");
-
-    const { status, errorMessage } = useEmailLinkAction("verify", token, verifyEmail, {
+    const { status, errorMessage } = useEmailLinkAction("verify", verifyEmail, {
         missing: "Invalid verification link.",
         failed: "Something went wrong verifying your email.",
     });

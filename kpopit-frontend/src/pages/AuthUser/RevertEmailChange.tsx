@@ -1,4 +1,4 @@
-import { Link, useSearchParams } from "react-router";
+import { Link } from "react-router";
 import { CheckCircle, Loader2, XCircle } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth";
 import { useEmailLinkAction } from "../../hooks/useEmailLinkAction";
@@ -9,10 +9,7 @@ import "./authPage.css";
 
 const RevertEmailChange = () => {
     const { isAuthenticated } = useAuth();
-    const [searchParams] = useSearchParams();
-    const token = searchParams.get("token");
-
-    const { status, errorMessage } = useEmailLinkAction("revert-change", token, revertEmailChange, {
+    const { status, errorMessage } = useEmailLinkAction("revert-change", revertEmailChange, {
         missing: "Invalid revert link.",
         failed: "Something went wrong reverting your email change.",
     });
