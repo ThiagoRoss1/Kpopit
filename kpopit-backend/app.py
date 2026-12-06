@@ -14,6 +14,7 @@ from routes.games.inkit import inkit_bp
 from routes.games.pixelated import pixelated_bp
 from routes.games.restore import restore_bp
 from services.restore_service import GAME_STATE_MAX_BYTES
+from utils.convert_to_webp import AVATAR_MAX_BYTES
 from routes.users import user_bp
 from routes.idols import idol_bp
 from routes.game_logic import game_logic_bp
@@ -99,6 +100,7 @@ def check_maintenance_mode():
 # the body, so werkzeug answers 413 without buffering the rest.
 ROUTE_BODY_CAPS = {
     "users.get_game_state": GAME_STATE_MAX_BYTES,
+    "users.update_avatar_webp": AVATAR_MAX_BYTES,
 }
 
 @app.before_request

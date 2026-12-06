@@ -70,19 +70,50 @@ def convert_images_to_webp(source_folder, destination_folder, webp_quality):
 if __name__ == "__main__":
     convert_images_to_webp(SOURCE_FOLDER, DESTINATION_FOLDER, WEBP_QUALITY)
 
-def convert_to_webp_bytes(file_bytes: bytes, quality: int = WEBP_QUALITY_AVATARS, max_size: int = 500) -> bytes:
-    """Convert image bytes to WebP format and return the new bytes."""
-    img = Image.open(io.BytesIO(file_bytes))
+# Avatar uploads: only these decoders run, and the size is read from the header before any
+# pixel is decoded, so a small compressed file can't make the worker allocate gigabytes.
+AVATAR_FORMATS = ("PNG", "JPEG", "WEBP", "GIF")
+AVATAR_MAX_SIDE = 4096
+AVATAR_MAX_BYTES = 5 * 1024 * 1024
 
+# Modes whose resize-then-convert gives the same pixels as convert-then-resize; the others
+# (palette, CMYK) convert first, which the side cap keeps under 64 MB.
+SHRINK_FIRST_MODES = ("RGB", "RGBA", "L", "LA")
+
+
+class AvatarImageError(ValueError):
+    """The upload isn't an allowed image format or is larger than AVATAR_MAX_SIDE."""
+
+
+def _to_output_mode(img):
     if img.mode in ('P', 'L', 'LA'):
-        img = img.convert("RGBA")
-    elif img.mode == 'CMYK':
-        img = img.convert("RGB")
+        return img.convert("RGBA")
+    if img.mode == 'CMYK':
+        return img.convert("RGB")
+    return img
 
-    if img.width > max_size or img.height > max_size:
-        img.thumbnail((max_size, max_size), Image.LANCZOS)
 
-    output = io.BytesIO()
-    img.save(output, format="WEBP", quality=quality, optimize=True)
-    output.seek(0)
+def convert_to_webp_bytes(file_bytes: bytes, quality: int = WEBP_QUALITY_AVATARS, max_size: int = 500) -> bytes:
+    """Convert avatar image bytes to WebP (at most max_size per side) and return the new bytes."""
+    try:
+        img = Image.open(io.BytesIO(file_bytes), formats=AVATAR_FORMATS)
+    except (Image.UnidentifiedImageError, Image.DecompressionBombError) as error:
+        raise AvatarImageError("unsupported image") from error
+
+    with img:
+        if img.width > AVATAR_MAX_SIDE or img.height > AVATAR_MAX_SIDE:
+            raise AvatarImageError("image too large")
+
+        too_big = img.width > max_size or img.height > max_size
+        if img.mode in SHRINK_FIRST_MODES:
+            if too_big:
+                img.thumbnail((max_size, max_size), Image.LANCZOS)
+            img = _to_output_mode(img)
+        else:
+            img = _to_output_mode(img)
+            if too_big:
+                img.thumbnail((max_size, max_size), Image.LANCZOS)
+
+        output = io.BytesIO()
+        img.save(output, format="WEBP", quality=quality, optimize=True)
     return output.getvalue()

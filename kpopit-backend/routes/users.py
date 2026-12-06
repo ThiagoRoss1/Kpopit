@@ -7,7 +7,7 @@ from flask import Blueprint, request, jsonify, g
 from utils.auth_decorators import require_auth
 from repositories.user_repository import UserRepository
 from utils.auth_helpers import validate_display_name, validate_username, validate_password, user_token_from_header
-from utils.convert_to_webp import convert_to_webp_bytes
+from utils.convert_to_webp import AvatarImageError, convert_to_webp_bytes
 from utils.r2 import R2Client
 from utils.rate_limiter import GAME_STATE_LIMIT, limiter
 from services.auth_service import AuthService
@@ -340,7 +340,10 @@ def update_avatar_webp():
     try:
         file_bytes = file.read()
         webp_image_bytes = convert_to_webp_bytes(file_bytes)
-    
+
+    except AvatarImageError:
+        return jsonify({"error": "Use a PNG, JPEG, WebP or GIF image of at most 4096x4096 pixels"}), 400
+
     except Exception:
         logger.exception("Failed to convert image to webp")
         return jsonify({"error": "Failed to process image file"}), 400
