@@ -15,7 +15,7 @@ from utils.analytics import get_analytics_data, get_country_name
 from utils.auth_decorators import optional_auth
 from utils.auth_helpers import detect_user
 from utils.dates import get_today_date_str
-from utils.rate_limiter import limiter
+from utils.rate_limiter import GUESS_LIMIT, limiter
 
 inkit_bp = Blueprint("inkit", __name__)
 
@@ -86,6 +86,7 @@ def get_daily_inkit():
 
 
 @inkit_bp.route("/game/inkit/guess", methods=["POST"])
+@limiter.limit(GUESS_LIMIT)
 @optional_auth
 def guess_inkit_idol():
     """One guess plus the drawing it was made with; the server owns the answer and the count."""

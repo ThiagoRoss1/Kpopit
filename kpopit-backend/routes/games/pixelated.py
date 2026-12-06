@@ -7,6 +7,7 @@ from utils.analytics import get_analytics_data, get_country_name
 from utils.auth_decorators import optional_auth
 from utils.dates import get_today_date_str
 import logging
+from utils.rate_limiter import GUESS_LIMIT, limiter
 
 pixelated_bp = Blueprint("pixelated", __name__)
 
@@ -51,6 +52,7 @@ def get_daily_pixelated_album():
 
 
 @pixelated_bp.route("/game/pixelated/guess", methods=["POST"])
+@limiter.limit(GUESS_LIMIT)
 @optional_auth
 def guess_pixelated_album():
     # current_attempt from the body is ignored: the server counts the attempts.

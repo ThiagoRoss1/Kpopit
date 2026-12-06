@@ -247,11 +247,25 @@ def test_game_state_body_over_the_cap_is_413(client, db_conn, make_user, idol, p
     assert day_row(db_conn, user_id)["game_state"] in (None, "", "{}")
 
 
-def test_game_state_is_rate_limited(client, make_user):
+def test_game_state_and_restore_are_rate_limited(client, make_user):
     _, token = make_user()
     for _ in range(30):
         assert _save_state(client, token, {}).status_code == 200
     assert _save_state(client, token, {}).status_code == 429
+    for _ in range(30):
+        assert client.get("/api/game/restore-session", headers={"Authorization": token}).status_code == 200
+    assert client.get("/api/game/restore-session", headers={"Authorization": token}).status_code == 429
+
+
+@pytest.mark.parametrize("url", ["/api/game/classic/guess", "/api/game/blurry/guess", "/api/game/pixelated/guess",
+                                 "/api/game/inkit/guess", "/api/calendar/classic/2026-01-01/guess"])
+def test_guess_routes_allow_30_a_minute(client, make_user, url):
+    _, token = make_user()
+    for _ in range(30):
+        assert client.post(url, json={}, headers={"Authorization": token}).status_code != 429
+    res = client.post(url, json={}, headers={"Authorization": token})
+    assert res.status_code == 429
+    assert res.get_json() == {"error": "Too many requests. Please try again later."}
 
 
 def test_anonymous_restore_rebuilds_the_day(client, make_user, idol, pin):

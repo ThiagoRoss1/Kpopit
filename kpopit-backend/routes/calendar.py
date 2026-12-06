@@ -5,6 +5,7 @@ from services.get_db import get_db, get_idol_repo
 from services.inkit_service import MAX_GUESS_BODY_BYTES
 from utils.analytics import get_analytics_data, get_country_name
 from utils.auth_decorators import optional_auth
+from utils.rate_limiter import GUESS_LIMIT, limiter
 
 calendar_bp = Blueprint("calendar", __name__)
 
@@ -62,6 +63,7 @@ def calendar_day(mode, day):
 
 
 @calendar_bp.route("/calendar/<mode>/<day>/guess", methods=["POST"])
+@limiter.limit(GUESS_LIMIT)
 @optional_auth
 def calendar_guess(mode, day):
     """A guess on a challenge day; same response as the mode's live guess route."""

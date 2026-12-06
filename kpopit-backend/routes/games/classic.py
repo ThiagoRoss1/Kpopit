@@ -8,6 +8,7 @@ from services.idol_guess_service import IdolGuessService
 from utils.analytics import get_analytics_data, get_country_name
 from services.get_db import get_db, get_idol_repo
 from utils.auth_decorators import optional_auth
+from utils.rate_limiter import GUESS_LIMIT, limiter
 
 
 classic_bp = Blueprint('classic', __name__)
@@ -95,6 +96,7 @@ def get_daily_idol():
 
 # Create idol guess route
 @classic_bp.route("/game/classic/guess", methods=["POST"])
+@limiter.limit(GUESS_LIMIT)
 @optional_auth
 def guess_idol():
     """Get idol guess and return comparison data as JSON"""

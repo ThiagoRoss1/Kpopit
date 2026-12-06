@@ -27,6 +27,7 @@ import { WinnerExplosion } from "../../utils/confetti";
 import PageLoader from "../../components/Loading/PageLoader";
 import PageMeta from "../../components/Seo/PageMeta";
 import { useToast } from "../../components/Toast/Toast";
+import { isRateLimited, RATE_LIMIT_MESSAGE } from "../../utils/rateLimit";
 import { GAME_ROWS } from "../../components/NavBar/navigation";
 import Modal from "../../components/buttons/modals/Modal";
 import TransferDataText from "../../components/buttons/modals/TransferDataContent";
@@ -470,7 +471,7 @@ const InkItGame = ({ data, idols, isCalendarDay, onGameChange }: InkItGameProps)
             }
             celebrate();
         },
-        onError: () => toast.show("That guess didn't go through. Try again."),
+        onError: (error) => toast.show(isRateLimited(error) ? RATE_LIMIT_MESSAGE : "That guess didn't go through. Try again."),
     });
 
     const hintMutation = useMutation({ mutationFn: () => postInkItHint(data.gameDate) });

@@ -18,7 +18,10 @@ limiter = Limiter(
     strategy="fixed-window",
 )
 
-# The client saves its screen state once per guess, a few times a minute at most.
+# Guess routes (calendar included) and the game-state / restore routes. A player guesses a few
+# times a minute and the client saves its screen state once per guess; restore runs about once
+# per mode page per day, so these leave several tabs and fast calendar runs far below the cap.
+GUESS_LIMIT = "30 per minute; 600 per hour"
 GAME_STATE_LIMIT = "30 per minute; 600 per hour"
 
 

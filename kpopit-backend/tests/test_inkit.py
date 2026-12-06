@@ -13,6 +13,8 @@ from datetime import timedelta
 
 import pytest
 
+from utils.rate_limiter import limiter
+
 from services.inkit_mode import DRAFT_MAX_BYTES, DRAFT_RAW_LENGTH
 from utils import dates
 
@@ -839,6 +841,7 @@ def test_thirty_days_of_play(client, db_conn, inkit_idol, make_user, monkeypatch
     for offset in range(30):
         monkeypatch.setattr(dates, "TEST_MODE", True)
         monkeypatch.setattr(dates, "TEST_DATE_OFFSET", offset)
+        limiter.reset()  # a month of guesses runs in a second; the per-minute guess limit is real time
 
         payload = daily(client, token).get_json()
         answer = by_path[payload["files"]["pencil"]]

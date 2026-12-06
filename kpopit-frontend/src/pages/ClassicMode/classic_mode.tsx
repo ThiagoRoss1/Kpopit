@@ -34,6 +34,8 @@ import BackgroundStyle from "../../components/Background/BackgroundStyle.tsx";
 import FeedbackSquares from "../../components/FeedbackSquares/FeedbackSquares.tsx";
 import { WinnerExplosion } from "../../utils/confetti.tsx";
 import { buildLocalClassicGuess } from "../../utils/localGuess.ts";
+import { isRateLimited, RATE_LIMIT_MESSAGE } from "../../utils/rateLimit";
+import { useToast } from "../../components/Toast/Toast";
 import { useAllGameModes } from "../../hooks/useAllGameModes.tsx";
 import { useClearGameStorage } from "../../hooks/useClearGameStorage.tsx";
 import { areGuessesEqual } from "../../utils/areGuessesEqual.ts";
@@ -53,6 +55,7 @@ function ClassicMode() {
   const [currentGuess, setCurrentGuess] = useState<string>("");
   const [selectedIdol, setSelectedIdol] = useState<IdolListItem | null>(null);
   const [guesses, setGuesses] = useState<GuessResponse[]>([]);
+  const toast = useToast();
   const [endGame, setEndGame] = useState<boolean>(false);
   const [showModal, setShowModal] = useState<null | "how-to-play" | "stats" | "streak" | "share" | "transfer-data" | "import-data" | "export-data">(null);
   const [showVictoryCard, setShowVictoryCard] = useState<boolean>(false);
@@ -244,6 +247,7 @@ function ClassicMode() {
     },
     onError: (error) => {
       console.error("Error during guess:", error);
+      if (isRateLimited(error)) toast.show(RATE_LIMIT_MESSAGE);
     },
   });
 
@@ -367,6 +371,7 @@ function ClassicMode() {
   // Main return
   return (
     <>
+    {toast.node}
     <BackgroundStyle attempts={attempts} />
     <div className="min-h-full w-full flex flex-col items-center justify-start">
       <div className="flex items-center justify-center p-2 w-3xs sm:w-3xs h-9 sm:h-20 mt-12 mb-13 text-center">

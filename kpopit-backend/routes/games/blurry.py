@@ -8,6 +8,7 @@ from services.game_service import GameService
 from services.idol_guess_service import IdolGuessService
 from utils.dates import get_today_date_str, get_current_timestamp
 from utils.analytics import get_analytics_data, get_country_name
+from utils.rate_limiter import GUESS_LIMIT, limiter
 
 
 
@@ -57,6 +58,7 @@ def get_daily_blurry_idol():
         cursor.close()
 
 @blurry_bp.route("/game/blurry/guess", methods=["POST"])
+@limiter.limit(GUESS_LIMIT)
 @optional_auth
 def guess_blurry_idol():
     """Get idol guess and return comparison data as JSON"""
