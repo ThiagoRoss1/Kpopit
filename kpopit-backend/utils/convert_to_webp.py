@@ -107,12 +107,12 @@ def convert_to_webp_bytes(file_bytes: bytes, quality: int = WEBP_QUALITY_AVATARS
         too_big = img.width > max_size or img.height > max_size
         if img.mode in SHRINK_FIRST_MODES:
             if too_big:
-                img.thumbnail((max_size, max_size), Image.LANCZOS)
+                img.thumbnail((max_size, max_size), Image.Resampling.LANCZOS)
             img = _to_output_mode(img)
         else:
             img = _to_output_mode(img)
             if too_big:
-                img.thumbnail((max_size, max_size), Image.LANCZOS)
+                img.thumbnail((max_size, max_size), Image.Resampling.LANCZOS)
 
         output = io.BytesIO()
         img.save(output, format="WEBP", quality=quality, optimize=True)
