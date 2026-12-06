@@ -1,6 +1,19 @@
 import type { CalendarMode } from "../../interfaces/gameInterfaces";
 import type { RateBucket } from "../../interfaces/playerInterfaces";
 import type { Features } from "../../utils/features";
+import { cn } from "../../lib/utils";
+
+// A history row nudges right on hover; the stats' locked card reuses it.
+export const HISTORY_ROW = cn(
+    "grid grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-3 py-2 px-2.5 rounded-2xl",
+    "border-2 border-(--ink) bg-(--chip) shadow-[2px_3px_0_var(--ctl-off),var(--in)]",
+    "transition-[translate] duration-400 ease-(--ease-settle) transform-gpu hover:translate-x-1",
+);
+
+export const HISTORY_THUMB = cn(
+    "box-border grid place-items-center size-11 overflow-hidden rounded-xl",
+    "border-2 border-[#1A1418] bg-[#FFE3F1] font-bold text-lg text-[#1A1418]",
+);
 
 export type ProfileTab = "overview" | "stats" | "history";
 export type ModeFilter = CalendarMode | "all";

@@ -93,24 +93,33 @@ class ProfileStats:
         )
         return cursor.fetchall()
 
-    def guess_shares(self, cursor, user_id: int, last_day: date) -> tuple[list[dict], list[dict]]:
+    def guess_shares(self, cursor, user_id: int, last_day: date, visitor: bool = False,
+                     viewer_id: int | None = None) -> tuple[list[dict], list[dict]]:
         """(guesses per mode and group, guesses per idol mode and idol) up to last_day. Idol modes map an
-        idol to its group; Pixelated maps the guessed album to its artist's group."""
+        idol to its group; Pixelated maps the guessed album to its artist's group. For a visitor only
+        the days and modes the viewer also won count: a won game ends on its answer."""
+        shared_days = """
+            AND (NOT %(visitor)s OR EXISTS (
+                SELECT 1 FROM daily_user_history v
+                WHERE v.user_id = %(viewer)s AND v.date = h.date AND v.gamemode_id = h.gamemode_id AND v.won = TRUE
+            ))
+        """
+        params = {"owner": user_id, "last_day": last_day, "idol_modes": IDOL_MODES, "visitor": visitor, "viewer": viewer_id}
         cursor.execute(
             f"""
                 WITH {PRIMARY_GROUP_CTE},
                 guesses AS (
                     SELECT h.gamemode_id, gid
                     FROM daily_user_history h CROSS JOIN LATERAL unnest(h.guessed_ids) AS gid
-                    WHERE h.user_id = %s AND h.date <= %s
+                    WHERE h.user_id = %(owner)s AND h.date <= %(last_day)s {shared_days}
                 )
                 SELECT gs.gamemode_id, g.name, COUNT(*) AS guesses
                 FROM guesses gs
-                LEFT JOIN primary_group pg ON gs.gamemode_id = ANY(%s) AND pg.idol_id = gs.gid
+                LEFT JOIN primary_group pg ON gs.gamemode_id = ANY(%(idol_modes)s) AND pg.idol_id = gs.gid
                 LEFT JOIN albums al ON gs.gamemode_id = 3 AND al.id = gs.gid
                 JOIN groups g ON g.id = COALESCE(pg.group_id, al.group_id)
                 GROUP BY gs.gamemode_id, g.name
-            """, (user_id, last_day, IDOL_MODES),
+            """, params,
         )
         groups = cursor.fetchall()
         cursor.execute(
@@ -123,24 +132,33 @@ class ProfileStats:
                 JOIN idols i ON i.id = gid
                 LEFT JOIN primary_group pg ON pg.idol_id = i.id
                 LEFT JOIN groups g ON g.id = pg.group_id
-                WHERE h.user_id = %s AND h.date <= %s AND h.gamemode_id = ANY(%s)
+                WHERE h.user_id = %(owner)s AND h.date <= %(last_day)s AND h.gamemode_id = ANY(%(idol_modes)s)
+                    {shared_days}
                 GROUP BY h.gamemode_id, i.id, i.artist_name, i.image_path, g.name
-            """, (user_id, last_day, IDOL_MODES),
+            """, params,
         )
         return groups, cursor.fetchall()
 
-    def stats(self, cursor, user_id: int, today: date, include_today_guesses: bool) -> dict:
-        """Per mode and in total. A visitor's guess shares stop at yesterday, so today's guesses can't
-        hint at today's answer."""
+    def stats(self, cursor, user_id: int, today: date, include_today_guesses: bool,
+              viewer_id: int | None = None) -> dict:
+        """Per mode and in total. A visitor's guess shares stop at yesterday and keep only the days the
+        visitor also won; `shares_locked` tells the page to show its locked card when that leaves
+        nothing of a mode the owner played."""
         rows = self.games(cursor, user_id, today)
+        visitor = not include_today_guesses
         last_day = today if include_today_guesses else today - timedelta(days=1)
-        group_rows, idol_rows = self.guess_shares(cursor, user_id, last_day)
+        group_rows, idol_rows = self.guess_shares(cursor, user_id, last_day, visitor, viewer_id)
+
+        def locked(mode_rows: list[dict], shares: list[dict]) -> bool:
+            return visitor and not shares and any(row["date"] <= last_day for row in mode_rows)
 
         result = {}
         best_current = (0, None)
         best_max = 0
         for gamemode_id, key in MODE_KEYS.items():
             mode_rows = [row for row in rows if row["gamemode_id"] == gamemode_id]
+            mode_groups = [row for row in group_rows if row["gamemode_id"] == gamemode_id]
+            mode_idols = [row for row in idol_rows if row["gamemode_id"] == gamemode_id]
             win_days = [row["date"] for row in mode_rows if row["won"] and not row["is_calendar"]]
             current, longest = streaks(win_days, today)
             if current > best_current[0]:
@@ -150,8 +168,9 @@ class ProfileStats:
                 **_summary(mode_rows, today),
                 "current_streak": current,
                 "max_streak": longest,
-                "groups": self._top_groups([row for row in group_rows if row["gamemode_id"] == gamemode_id]),
-                "most_guessed": self._top_idols([row for row in idol_rows if row["gamemode_id"] == gamemode_id]),
+                "groups": self._top_groups(mode_groups),
+                "most_guessed": self._top_idols(mode_idols),
+                "shares_locked": locked(mode_rows, mode_groups + mode_idols),
             }
         result["all"] = {
             **_summary(rows, today),
@@ -160,6 +179,7 @@ class ProfileStats:
             "max_streak": best_max,
             "groups": self._top_groups(group_rows),
             "most_guessed": self._top_idols(idol_rows),
+            "shares_locked": locked(rows, group_rows + idol_rows),
         }
         return result
 

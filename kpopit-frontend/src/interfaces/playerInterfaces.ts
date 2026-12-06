@@ -83,6 +83,8 @@ export interface ModeStats {
     /** Top groups by guesses; name null = everything else. */
     groups: { name: string | null; guesses: number }[];
     most_guessed: { idol_id: number; artist_name: string; image_path: string | null; group_name: string | null; guesses: number }[];
+    /** Visitor view: none of the days left once locked ones are dropped, so the page shows its locked card. */
+    shares_locked: boolean;
 }
 
 /** `inkit` is present only while its flag is on (list the modes with modesFor). */

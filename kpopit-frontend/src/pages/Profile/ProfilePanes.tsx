@@ -1,11 +1,12 @@
 import { useState, type ReactNode } from "react";
+import { Lock } from "lucide-react";
 import SlidingPill from "../../components/buttons/SlidingPill";
 import { resolveCdnUrl } from "../../utils/imageUrl";
 import { cn } from "../../lib/utils";
 import { useFeatures } from "../../hooks/useFeatures";
 import type { ModeStats, ProfileStats } from "../../interfaces/playerInterfaces";
 import {
-    CHART_W, GROUP_COLORS, HEAT_TONES, MODES, chartY, formatDay, formatDuration, heatmapDays, lastRate, linePath,
+    CHART_W, GROUP_COLORS, HISTORY_ROW, HISTORY_THUMB, HEAT_TONES, MODES, chartY, formatDay, formatDuration, heatmapDays, lastRate, linePath,
     modeName, modesFor, type ModeFilter,
 } from "./profileData";
 
@@ -56,6 +57,22 @@ const Section = ({ title, aside, children, className }: { title: string; aside?:
 };
 
 const Footnote = ({ children }: { children: ReactNode }) => <span className="font-medium text-xs text-(--muted)">{children}</span>;
+
+// Guesses from days the visitor hasn't finished stay on the server, as locked history rows do.
+const LockedShares = () => {
+    return (
+        <div className={HISTORY_ROW}>
+            <span className={HISTORY_THUMB}>
+                <Lock size={18} strokeWidth={2.6} />
+            </span>
+
+            <span className="flex flex-col gap-0.5 min-w-0">
+                <span className="font-bold text-[15px]">Locked</span>
+                <span className="font-semibold text-xs text-(--muted)">Finish the same days to see these guesses</span>
+            </span>
+        </div>
+    );
+};
 
 export const OverviewPane = ({ stats, activity, today }: { stats: ProfileStats; activity: { date: string; modes: number }[] | null; today: string }) => {
     const total = stats.all;
@@ -179,7 +196,7 @@ export const StatsPane = ({ stats, filter }: { stats: ProfileStats; filter: Mode
             <WinRateChart stats={stats} filter={filter} />
             <div className="grid grid-cols-2 @max-[901px]:grid-cols-1 items-stretch gap-5">
                 <MostGuessed stats={stats} filter={filter} />
-                <GroupsPie groups={modeStats.groups} />
+                <GroupsPie groups={modeStats.groups} locked={modeStats.shares_locked} />
             </div>
         </div>
     );
@@ -277,6 +294,7 @@ const MostGuessed = ({ stats, filter }: { stats: ProfileStats; filter: ModeFilte
     return (
         <Section title="Most guessed idols" aside={source === "all" ? "Idol modes" : modeName(source)}>
             <div className="flex flex-col gap-2.5">
+                {stats[source].shares_locked && <LockedShares />}
                 {idols.map((idol, i) => {
                     const imageSource = resolveCdnUrl(idol.image_path);
 
@@ -303,13 +321,13 @@ const MostGuessed = ({ stats, filter }: { stats: ProfileStats; filter: ModeFilte
                         </div>
                     );
                 })}
-                {!idols.length && <p className="m-0 py-4 text-center font-medium text-sm text-(--muted)">No guesses yet...</p>}
+                {!idols.length && !stats[source].shares_locked && <p className="m-0 py-4 text-center font-medium text-sm text-(--muted)">No guesses yet...</p>}
             </div>
         </Section>
     );
 };
 
-const GroupsPie = ({ groups }: { groups: ModeStats["groups"] }) => {
+const GroupsPie = ({ groups, locked }: { groups: ModeStats["groups"]; locked: boolean }) => {
     const total = groups.reduce((sum, group) => sum + group.guesses, 0);
 
     // "Others" (a null name) always takes the last colour.
@@ -327,6 +345,14 @@ const GroupsPie = ({ groups }: { groups: ModeStats["groups"] }) => {
             return `${shares[i].color} ${from}% ${sliceStart}%`;
         }).join(",")})`
         : "var(--track)";
+
+    if (locked) {
+        return (
+            <Section title="Groups you guess" aside="Share of guesses">
+                <LockedShares />
+            </Section>
+        );
+    }
 
     return (
         <Section title="Groups you guess" aside="Share of guesses">

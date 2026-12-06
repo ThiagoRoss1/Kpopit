@@ -201,12 +201,38 @@ def test_groups_and_most_guessed_idols(client, stats_owner):
     assert stats["pixelated"]["most_guessed"] == []
 
 
-def test_visitors_guess_shares_stop_at_yesterday(client, stats_owner):
+def test_visitors_guess_shares_keep_only_days_they_won_and_stop_at_yesterday(client, stats_owner, game):
     _, ids = stats_owner
-    stats = client.get("/api/profile/statsy/stats").get_json()
+    visitor_id, visitor_auth = register(client, "solver")
+    game(visitor_id, 0)            # today: still never counts for a visitor
+    game(visitor_id, 1)            # won yesterday's Classic: that day unlocks
+    game(visitor_id, 1, mode=2, won=False)  # an unfinished Blurry day stays locked
+
+    stats = client.get("/api/profile/statsy/stats", headers=visitor_auth).get_json()
     assert stats["classic"]["groups"] == [{"name": "GroupA", "guesses": 1}]
     assert [(i["idol_id"], i["guesses"]) for i in stats["classic"]["most_guessed"]] == [(ids["a1"], 1)]
-    assert stats["classic"]["played"] == 9  # the tiles still count today's game
+    assert stats["classic"]["shares_locked"] is False
+    assert (stats["blurry"]["groups"], stats["blurry"]["most_guessed"], stats["blurry"]["shares_locked"]) == ([], [], True)
+    assert stats["classic"]["played"] == 9  # the tiles still count every game
+
+
+def test_anonymous_visitors_get_no_guessed_idols_at_all(client, stats_owner):
+    _, ids = stats_owner
+    res = client.get("/api/profile/statsy/stats")
+    stats = res.get_json()
+    for key in ("classic", "blurry", "pixelated", "all"):
+        assert (stats[key]["groups"], stats[key]["most_guessed"], stats[key]["shares_locked"]) == ([], [], True)
+    body = res.get_data(as_text=True)
+    for name in ("Alpha", "Amber", "Bravo", "GroupA", "GroupB"):
+        assert name not in body
+    assert stats["classic"]["played"] == 9
+
+
+def test_owner_view_is_unchanged(client, stats_owner):
+    owner_auth, ids = stats_owner
+    stats = client.get("/api/profile/statsy/stats", headers=owner_auth).get_json()
+    assert all(stats[key]["shares_locked"] is False for key in ("classic", "blurry", "pixelated", "all"))
+    assert stats["classic"]["groups"] == [{"name": "GroupA", "guesses": 3}, {"name": "GroupB", "guesses": 1}]
 
 
 def test_others_bucket_after_the_top_five_groups(client, game, make_idol, make_group, make_career):
@@ -217,5 +243,7 @@ def test_others_bucket_after_the_top_five_groups(client, game, make_idol, make_g
         make_career(idol, make_group(f"Group{n}"))
         guessed.append(idol)
     game(owner_id, 1, guessed_ids=guessed)
-    groups = client.get("/api/profile/wide/stats").get_json()["classic"]["groups"]
+    visitor_id, visitor_auth = register(client, "samedayer")
+    game(visitor_id, 1)
+    groups = client.get("/api/profile/wide/stats", headers=visitor_auth).get_json()["classic"]["groups"]
     assert len(groups) == 6 and groups[-1] == {"name": None, "guesses": 2}

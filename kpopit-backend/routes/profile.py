@@ -100,7 +100,8 @@ def get_profile_stats(username):
         owner, viewer_id = _viewable_owner(service, cursor, username)
         if owner is None:
             return _not_found()
-        stats = ProfileStats().stats(cursor, owner["id"], get_today_date(), include_today_guesses=owner["id"] == viewer_id)
+        stats = ProfileStats().stats(cursor, owner["id"], get_today_date(),
+                                     include_today_guesses=owner["id"] == viewer_id, viewer_id=viewer_id)
         return _private(jsonify(stats))
     except Exception:
         logger.exception("Failed to load profile stats")
