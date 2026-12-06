@@ -275,3 +275,43 @@ def test_wrong_current_password_is_403_not_401(app, client, method, url, body):
     assert res.get_json() == {"error": "Current password is incorrect"}
     # The session is untouched.
     assert device.post("/api/auth/refresh").status_code == 200
+
+
+# --- login: odd password types fail like a wrong password ----------------------
+
+@pytest.mark.parametrize("password", [[1], 12345678, {"a": 1}, True, "\ud800bad-password"])
+def test_login_odd_password_is_the_same_401_for_any_identifier(client, monkeypatch, password):
+    assert register(client, "oracle", "oracle@example.com").status_code == 201
+    checks = []
+    real_checkpw = auth_service_module.bcrypt.checkpw
+
+    def counting_checkpw(*args):
+        checks.append(1)
+        return real_checkpw(*args)
+
+    monkeypatch.setattr(auth_service_module.bcrypt, "checkpw", counting_checkpw)
+
+    answers = []
+    for identifier in ("oracle", "oracle@example.com", "nobody", "nobody@example.com"):
+        res = client.post("/api/auth/login", json={"identifier": identifier, "password": password})
+        answers.append((res.status_code, res.get_json()))
+
+    assert answers == [(401, {"error": "Invalid username, email or password"})] * 4
+    assert len(checks) == 4  # one bcrypt check per attempt, account or not
+
+
+def test_login_non_string_identifier_is_400_not_500(client):
+    res = client.post("/api/auth/login", json={"identifier": ["oracle"], "password": PASSWORD})
+    assert res.status_code == 400
+
+
+def test_login_still_works_and_a_wrong_password_is_401(client):
+    assert register(client, "normal", "normal@example.com").status_code == 201
+    assert client.post("/api/auth/login", json={"identifier": "normal", "password": PASSWORD}).status_code == 200
+    assert client.post("/api/auth/login", json={"identifier": "normal", "password": "wrong-pass"}).status_code == 401
+
+
+@pytest.mark.parametrize("password", [["a"] * 9, "\ud800" * 9])
+def test_register_rejects_odd_passwords_with_a_400(client, password):
+    res = client.post("/api/auth/register", json={"username": "oddpass", "password": password})
+    assert res.status_code == 400

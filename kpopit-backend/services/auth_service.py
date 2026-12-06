@@ -29,7 +29,14 @@ class AuthService:
         return bcrypt.hashpw(password.encode(), bcrypt.gensalt(rounds=12)).decode()
 
     def verify_password(self, plain: str, hashed: str) -> bool:
-        return bcrypt.checkpw(plain.encode(), hashed.encode())
+        # A non-string or lone-surrogate password must fail like a wrong one (same 401, same
+        # bcrypt cost), or the 500/400 it used to raise told callers the account existed.
+        try:
+            plain_bytes = plain.encode()
+        except (AttributeError, UnicodeEncodeError):
+            self._dummy_password_check()
+            return False
+        return bcrypt.checkpw(plain_bytes, hashed.encode())
 
     def _dummy_password_check(self) -> None:
         bcrypt.checkpw(b"irrelevant", _DUMMY_HASH)

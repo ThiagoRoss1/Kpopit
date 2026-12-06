@@ -117,7 +117,8 @@ def register():
 @limiter.limit("10 per minute; 60 per hour")
 def login():
     data = request.get_json() or {}
-    identifier = (data.get("identifier") or "").strip()
+    identifier = data.get("identifier")
+    identifier = identifier.strip() if isinstance(identifier, str) else ""
     password = data.get("password", "")
     remember_me = bool(data.get("remember_me", False))
 
