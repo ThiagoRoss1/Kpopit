@@ -103,12 +103,13 @@ class AlbumService:
                     FROM albums a
                     LEFT JOIN groups g ON g.id = a.group_id
                     LEFT JOIN idols i ON i.id = a.soloist_id
-                    WHERE a.id = %s
+                    WHERE a.id = %s AND a.is_published = TRUE
                 """, (guess_album_id,)
             )
             guessed = cursor.fetchone()
             if not guessed:
-                # Never record an id that isn't an album: guessed_ids feeds history and restore.
+                # Never record an id that isn't a published album: guessed_ids feeds history and restore,
+                # and an unpublished album's name and cover must stay hidden.
                 return {"error": "Album not found"}
 
             # Pixelated never grants collection cards (for Album 1) (gamemode 3); discard card_granted.

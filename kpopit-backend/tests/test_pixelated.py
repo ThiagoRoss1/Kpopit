@@ -694,3 +694,25 @@ def test_guess_nonexistent_album_id_is_rejected_and_not_recorded(client, db_conn
     with db_conn.cursor() as cur:
         cur.execute("SELECT COUNT(*) AS n FROM daily_user_history")
         assert cur.fetchone()["n"] == 0
+
+
+def test_guess_of_an_unpublished_album_is_not_found_and_not_recorded(client, db_conn, make_user, make_group, make_album,
+                                                                     set_daily_pick, today):
+    user_id, token = make_user()
+    gid = make_group("Pixie")
+    correct_aid = make_album("Cosmic Dream", gid)
+    hidden_aid = make_album("Secret Comeback", gid, cover_path="/covers/secret.jpg")
+    with db_conn.cursor() as cur:
+        cur.execute("UPDATE albums SET is_published = FALSE WHERE id = %s", (hidden_aid,))
+    db_conn.commit()
+    set_daily_pick(correct_aid, GM)
+
+    resp = client.post(f"/api/game/pixelated/guess?gamemode_id={GM}",
+                       json={"album_id": hidden_aid, "game_date": today}, headers={"Authorization": token})
+    assert resp.status_code in (400, 404)
+    raw = resp.get_data(as_text=True)
+    assert "Secret Comeback" not in raw and "secret.jpg" not in raw
+    with db_conn.cursor() as cur:
+        cur.execute("SELECT guessed_ids FROM daily_user_history WHERE user_id = %s", (user_id,))
+        row = cur.fetchone()
+    assert row is None or hidden_aid not in (row["guessed_ids"] or [])
