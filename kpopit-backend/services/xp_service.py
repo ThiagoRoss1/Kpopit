@@ -51,10 +51,24 @@ def add_xp(current: float, gained: float) -> float:
     return current + full + (gained - full) * MAX_LEVEL_SHARE
 
 
-def _selected_idol_at(selections: list[dict], when) -> int | None:
-    """The idol selected at `when`, or None. A selection covers [selected_from, selected_to)."""
-    return next((s["idol_id"] for s in selections
-                 if s["selected_from"] <= when and (s["selected_to"] is None or when < s["selected_to"])), None)
+class _SelectionCursor:
+    """The idol selected at a given time, for times asked in increasing order. Selections are sorted
+    and back to back (each one closes when the next opens), so one forward walk serves every game
+    instead of a scan of the whole history per game. A selection covers [selected_from, selected_to)."""
+
+    def __init__(self, selections: list[dict]):
+        self.selections = selections
+        self.index = 0
+
+    def idol_at(self, when) -> int | None:
+        if not self.selections:
+            return None
+        while self.index + 1 < len(self.selections) and self.selections[self.index + 1]["selected_from"] <= when:
+            self.index += 1
+        selection = self.selections[self.index]
+        if selection["selected_from"] <= when and (selection["selected_to"] is None or when < selection["selected_to"]):
+            return selection["idol_id"]
+        return None
 
 
 class XpError(Exception):
@@ -92,15 +106,41 @@ class XpService:
         if not cursor.fetchone():
             raise XpError("Unknown idol")
 
+    def _credited_since(self, cursor, user_id: int, since) -> bool:
+        """True when a won game or a pour landed at or after `since`. Wins without won_at never go to
+        an idol (they fill the potion), so they can't depend on a selection."""
+        cursor.execute(
+            """
+                SELECT EXISTS (SELECT 1 FROM daily_user_history
+                               WHERE user_id = %s AND won = TRUE AND won_at >= %s)
+                    OR EXISTS (SELECT 1 FROM potion_pours WHERE user_id = %s AND poured_at >= %s) AS credited
+            """, (user_id, since, user_id, since),
+        )
+        return cursor.fetchone()["credited"]
+
     def select(self, cursor, user_id: int, idol_id) -> dict | None:
         """Make `idol_id` the current idol: the current selection closes, a new one opens. XP already
-        earned stays with the idol that earned it. The caller commits."""
+        earned stays with the idol that earned it. When nothing was credited since the current
+        selection opened, it is renamed instead, so rows grow with games and pours, not with clicks
+        (the same XP: no game falls inside it). The caller commits."""
         self._require_published_idol(cursor, idol_id)
         # Locks the user's row so two selections at once can't both open a current one.
         cursor.execute("SELECT id FROM users WHERE id = %s FOR UPDATE", (user_id,))
         current = self.current_selection(cursor, user_id)
         if current and current["idol_id"] == idol_id:
             return current
+        if current:
+            cursor.execute(
+                "SELECT selected_from FROM idol_selections WHERE user_id = %s AND selected_to IS NULL",
+                (user_id,),
+            )
+            opened = cursor.fetchone()["selected_from"]
+            if not self._credited_since(cursor, user_id, opened):
+                cursor.execute(
+                    "UPDATE idol_selections SET idol_id = %s WHERE user_id = %s AND selected_to IS NULL",
+                    (idol_id, user_id),
+                )
+                return self.current_selection(cursor, user_id)
         now = utc_now()
         cursor.execute("UPDATE idol_selections SET selected_to = %s WHERE user_id = %s AND selected_to IS NULL",
                        (now, user_id))
@@ -136,7 +176,7 @@ class XpService:
     def compute(self, cursor, user_id: int) -> tuple[dict[int, float], float]:
         """({idol_id: xp}, potion) for the user, replaying games and pours in time order. Games without
         won_at come first; a pour empties part of the potion, so later games can fill it again."""
-        selections = self._selections(cursor, user_id)
+        selections = _SelectionCursor(self._selections(cursor, user_id))
         events = [((game["won_at"] is not None, game["won_at"]), 0, game) for game in self._completed_games(cursor, user_id)]
         events += [((True, pour["poured_at"]), 1, pour) for pour in self._pours(cursor, user_id)]
         events.sort(key=itemgetter(0, 1))
@@ -150,7 +190,7 @@ class XpService:
             xp = game_xp(event)
             idol = None
             if event["won_at"] is not None and event["guesses_origin"] != "backfill":
-                idol = _selected_idol_at(selections, event["won_at"])
+                idol = selections.idol_at(event["won_at"])
             if idol is None:
                 potion = min(potion + xp, POTION_CAP)
             else:
