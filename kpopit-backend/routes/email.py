@@ -507,13 +507,17 @@ def revert_email_change():
         
         # Only undo the change this link was sent for: after a later change or revert, an old
         # link must not take the account back.
-        cursor.execute(
-            """
-                UPDATE users
-                SET email = %s, email_verified = TRUE
-                WHERE id = %s AND LOWER(email) = LOWER(%s)
-            """, (old_email, token_record["user_id"], new_email)
-        )
+        try:
+            cursor.execute(
+                """
+                    UPDATE users
+                    SET email = %s, email_verified = TRUE
+                    WHERE id = %s AND LOWER(email) = LOWER(%s)
+                """, (old_email, token_record["user_id"], new_email)
+            )
+        except psycopg.errors.UniqueViolation:
+            connect.rollback()
+            return jsonify({"error": "Your old email address is now used by another account, so this change can't be reverted. Please contact us."}), 409
 
         if cursor.rowcount == 0:
             connect.rollback()

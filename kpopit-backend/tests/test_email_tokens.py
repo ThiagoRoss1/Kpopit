@@ -100,3 +100,13 @@ def test_password_change_drops_pending_links(app, db_conn, email_outbox):
     assert client.post("/api/auth/email/revert-email-change", json={"token": revert}).status_code == 400
     assert _email_of(db_conn, "owner5") == "a5@example.com"
 
+
+def test_revert_to_an_address_taken_since_is_a_clear_409(app, db_conn, email_outbox):
+    client, headers = _register_and_login(app, "owner6", "v6@example.com")
+    revert = _change_email(client, headers, email_outbox, "v6@example.com", "a6@example.com")
+    _register_and_login(app, "squatter", "v6@example.com")
+
+    res = client.post("/api/auth/email/revert-email-change", json={"token": revert})
+    assert res.status_code == 409
+    assert "another account" in res.get_json()["error"]
+    assert _email_of(db_conn, "owner6") == "a6@example.com"
