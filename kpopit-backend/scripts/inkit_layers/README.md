@@ -35,6 +35,8 @@ Tested with Python 3.14 and torch cu128 (RTX 2060). CUDA is used when available,
 - An optional `overrides.json` in `<input_dir>`
   (`{"<stem>": {"pencil": 1.1, "pen": 0.9}}`) multiplies layer darkness,
   clipped to 1 — for review only.
+- Reads `INKIT_PATH_SECRET` like `prepare_upload.py` and stops without it: the hatching strokes
+  are seeded from an HMAC of the stem with that secret, so a new secret means new layers.
 
 Layer files are 8-bit grayscale PNG, **white = paper**
 (`value = round(255 * (1 - darkness))`). Convert to WebP next with

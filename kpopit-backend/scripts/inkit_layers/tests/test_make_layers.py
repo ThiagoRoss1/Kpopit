@@ -192,3 +192,16 @@ def test_a_broken_photo_is_counted_and_the_run_goes_on(tmp_path, capsys):
     assert "Error building broken:" in out
     assert (out_dir / "a.pen.png").exists()
     assert "Layers built: 1" in out and "Errors encountered: 1" in out
+
+
+def test_stops_before_any_photo_without_the_secret(tmp_path, monkeypatch):
+    import pytest
+
+    in_dir, out_dir = tmp_path / "in", tmp_path / "out"
+    in_dir.mkdir()
+    _save(in_dir / "a.png", _gradient_photo())
+    monkeypatch.delenv("INKIT_PATH_SECRET")
+
+    with pytest.raises(SystemExit, match="INKIT_PATH_SECRET"):
+        make_layers.main([str(in_dir), str(out_dir)], extractor=FakeExtractor())
+    assert not out_dir.exists()

@@ -14,7 +14,7 @@ import numpy as np
 from PIL import Image
 
 import config
-from hatching import form_hatching, multiply
+from hatching import form_hatching, multiply, require_secret
 from layers import build_layers, line_curve
 from light import light_normalized
 
@@ -76,6 +76,12 @@ def main(argv: list[str], extractor=None) -> int:
     parser.add_argument("--calibrate", action="store_true", help="print the hatching density and write nothing")
     args = parser.parse_args(argv)
 
+    # The same loader as prepare_upload.py; checked before any photo so a run never half-builds.
+    from utils import env
+
+    env.load_local_env()
+    require_secret()
+
     input_dir = Path(args.input_dir)
     photos = _photos(input_dir)
 
@@ -130,4 +136,5 @@ def main(argv: list[str], extractor=None) -> int:
 
 
 if __name__ == "__main__":
+    sys.path.append(str(Path(__file__).resolve().parents[2]))
     raise SystemExit(main(sys.argv[1:]))

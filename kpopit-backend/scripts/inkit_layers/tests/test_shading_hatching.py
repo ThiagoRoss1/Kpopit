@@ -1,6 +1,7 @@
 """Tests for the pen shading planes and the pencil form-following hatching."""
 
 import numpy as np
+import pytest
 
 from hatching import form_hatching
 from shading import photo_shadow, shading_planes
@@ -28,6 +29,20 @@ def test_hatching_is_deterministic():
     c = form_hatching(rgb, "tzuyu_i", 0.380)
     assert np.array_equal(a, b)
     assert not np.array_equal(a, c)
+
+
+def test_hatching_strokes_depend_on_the_secret(monkeypatch):
+    rgb = _grey(0.3)
+    a = form_hatching(rgb, "gaeul_i", 0.380)
+    monkeypatch.setenv("INKIT_PATH_SECRET", "another-secret")
+    b = form_hatching(rgb, "gaeul_i", 0.380)
+    assert not np.array_equal(a, b)
+
+
+def test_hatching_stops_without_the_secret(monkeypatch):
+    monkeypatch.delenv("INKIT_PATH_SECRET")
+    with pytest.raises(SystemExit, match="INKIT_PATH_SECRET"):
+        form_hatching(_grey(0.3), "gaeul_i", 0.380)
 
 
 def test_hatching_follows_tone():

@@ -3,8 +3,10 @@ form_hatching). Strokes run along the surfaces, denser where the tone is darker,
 cross-hatching only in the darks. Darkness in [0, 1] at OUTPUT_SIDE.
 """
 
+import hashlib
+import hmac
 import math
-import zlib
+import os
 
 import cv2
 import numpy as np
@@ -23,8 +25,18 @@ def multiply(*layers: np.ndarray) -> np.ndarray:
     return 1.0 - paper
 
 
+def require_secret() -> bytes:
+    """INKIT_PATH_SECRET from the environment; stops the run when it is missing (no stem-only seed)."""
+    secret = os.environ.get("INKIT_PATH_SECRET", "")
+    if not secret:
+        raise SystemExit("Set INKIT_PATH_SECRET in kpopit-backend/.env or the environment first")
+    return secret.encode("utf-8")
+
+
 def _seed_of(stem: str) -> int:
-    return zlib.crc32(stem.encode("utf-8"))
+    # Keyed on the secret: the public stem alone must not reproduce the strokes of a layer.
+    digest = hmac.new(require_secret(), stem.encode("utf-8"), hashlib.sha256).digest()
+    return int.from_bytes(digest[:8], "big")
 
 
 def flow_field(luma: np.ndarray, sigma: float = config.HATCH_FLOW_SIGMA):
@@ -78,7 +90,7 @@ def form_hatching(rgb: np.ndarray, stem: str, density: float = 1.0) -> np.ndarra
     """Strokes along the surfaces (hair along strands, the background along its edges), a
     default diagonal where the image has no direction, denser where the tone is darker,
     cross-hatching only in the darks."""
-    rng = np.random.default_rng(_seed_of(stem) + 1)
+    rng = np.random.default_rng(_seed_of(stem))
     luma = gray(domain_transform(rgb, sigma_s=60, sigma_r=0.3))
     tone = np.clip((0.88 - blur(luma, 3.0)) / 0.78, 0, 1)
     tx, ty, coherence = flow_field(gray(rgb))
