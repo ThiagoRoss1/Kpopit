@@ -189,9 +189,69 @@ def test_game_state_keeps_screen_state_only(client, db_conn, make_user, idol, pi
         "/api/game-state?gamemode_id=1",
         headers={"X-User-Token": token},
         json={"game_state": {"today_guesses_details": [{"forged": True}], "game_won": True,
-                             "hints_revealed": {"hint1": True}, "game_date": "x"}},
+                             "hints_revealed": {"hint1": True}, "game_date": dates.get_today_date_str()}},
     )
-    assert json.loads(day_row(db_conn, user_id)["game_state"]) == {"hints_revealed": {"hint1": True}, "game_date": "x"}
+    assert json.loads(day_row(db_conn, user_id)["game_state"]) == {
+        "hints_revealed": {"hint1": True}, "game_date": dates.get_today_date_str()}
+
+
+def _save_state(client, token, state):
+    return client.post("/api/game-state?gamemode_id=1", headers={"X-User-Token": token}, json={"game_state": state})
+
+
+def test_game_state_drops_wrong_types_and_caps_lists(client, db_conn, make_user, idol, pin):
+    user_id, token = make_user()
+    answer, wrong = idol("Answer"), idol("Wrong")
+    pin(answer)
+    classic_guess(client, token, wrong)
+    res = _save_state(client, token, {
+        "hints_revealed": {"hint1": "x" * 5000, "hint2": True, "extra": True},
+        "show_hints": "x" * 5000,
+        "colorize_hints": {"hint1": False},
+        "animated_idols": list(range(5000)) + ["x" * 100, True],
+        "game_date": "x" * 5000,
+    })
+    assert res.status_code == 200
+    stored = json.loads(day_row(db_conn, user_id)["game_state"])
+    assert stored["hints_revealed"] == {"hint2": True}
+    assert stored["colorize_hints"] == {"hint1": False}
+    assert "show_hints" not in stored and "game_date" not in stored
+    assert stored["animated_idols"] == list(range(1000))
+
+
+def test_game_state_accepts_the_largest_real_save(client, db_conn, make_user, idol, pin):
+    """The client sends every guess with full feedback: about 1.3 KB per guess (measured)."""
+    user_id, token = make_user()
+    answer, wrong = idol("Answer"), idol("Wrong")
+    pin(answer)
+    classic_guess(client, token, wrong)
+    detail = {"guessed_idol_data": {"artist_name": "Name", "idol_id": 1}, "feedback": {"pad": "x" * 1300}}
+    state = {"today_guesses_details": [detail] * 400, "guessed_idols": ["Name"] * 400,
+             "game_complete": False, "game_won": False, "hints_revealed": {"hint1": True, "hint2": False},
+             "show_hints": {"hint1": True, "hint2": False}, "colorize_hints": {"hint1": False, "hint2": False},
+             "animated_idols": list(range(400)), "game_date": dates.get_today_date_str()}
+    assert len(json.dumps({"game_state": state})) > 500_000
+
+    assert _save_state(client, token, state).status_code == 200
+    assert json.loads(day_row(db_conn, user_id)["game_state"])["animated_idols"] == list(range(400))
+
+
+def test_game_state_body_over_the_cap_is_413(client, db_conn, make_user, idol, pin):
+    user_id, token = make_user()
+    answer, wrong = idol("Answer"), idol("Wrong")
+    pin(answer)
+    classic_guess(client, token, wrong)
+    res = _save_state(client, token, {"hints_revealed": {"hint1": True}, "pad": "x" * (1024 * 1024)})
+    assert res.status_code == 413
+    assert res.get_json() == {"error": "Request body is too large"}
+    assert day_row(db_conn, user_id)["game_state"] in (None, "", "{}")
+
+
+def test_game_state_is_rate_limited(client, make_user):
+    _, token = make_user()
+    for _ in range(30):
+        assert _save_state(client, token, {}).status_code == 200
+    assert _save_state(client, token, {}).status_code == 429
 
 
 def test_anonymous_restore_rebuilds_the_day(client, make_user, idol, pin):

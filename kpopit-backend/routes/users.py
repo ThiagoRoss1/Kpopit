@@ -9,7 +9,7 @@ from repositories.user_repository import UserRepository
 from utils.auth_helpers import validate_display_name, validate_username, validate_password, user_token_from_header
 from utils.convert_to_webp import convert_to_webp_bytes
 from utils.r2 import R2Client
-from utils.rate_limiter import limiter
+from utils.rate_limiter import GAME_STATE_LIMIT, limiter
 from services.auth_service import AuthService
 from services.user_service import UserService
 from services.transfer_service import TransferError, TransferService
@@ -75,6 +75,7 @@ def get_user_stats(user_token=None):
 
 @user_bp.route("/game-state", methods=["GET", "POST"])
 @user_bp.route("/game-state/<user_token>", methods=["GET", "POST"])
+@limiter.limit(GAME_STATE_LIMIT)
 def get_game_state(user_token=None):
     """GET: today's game in one mode, rebuilt by the server. POST: store the screen state
     (hints, animations); guesses in the payload are dropped, the server records its own."""

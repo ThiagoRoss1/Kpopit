@@ -18,6 +18,9 @@ limiter = Limiter(
     strategy="fixed-window",
 )
 
+# The client saves its screen state once per guess, a few times a minute at most.
+GAME_STATE_LIMIT = "30 per minute; 600 per hour"
+
 
 def client_network_key() -> str:
     """IPv4 address as is; an IPv6 client counts as its /64, since one host usually holds the
