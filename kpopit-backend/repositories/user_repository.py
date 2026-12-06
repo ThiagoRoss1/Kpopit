@@ -84,13 +84,15 @@ class UserRepository:
         )
 
     def find_reservation_owner(self, cursor, username: str) -> dict | None:
-        """The account an active reservation points to (its current username), or None."""
+        """The account an active reservation points to (its current username), or None. Never an
+        account waiting to be deleted: its profile is hidden, so the redirect must be too."""
         cursor.execute(
             """
                 SELECT u.id, u.username FROM username_reservations r
                 JOIN users u ON u.id = r.user_id
                 WHERE LOWER(r.username) = LOWER(%s) AND r.reserved_until > %s
                   AND u.is_authenticated = TRUE AND u.username IS NOT NULL
+                  AND u.deletion_requested_at IS NULL
                 ORDER BY r.reserved_until DESC
                 LIMIT 1
             """, (username, utc_now())
