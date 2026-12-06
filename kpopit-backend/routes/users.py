@@ -287,6 +287,7 @@ def profile_settings():
 
 @user_bp.route("/user/avatar", methods=["PATCH"])
 @require_auth
+@limiter.limit("3 per minute; 10 per hour")
 def update_avatar():
     """Update the user's avatar URL (Kpopit idol's picture)"""
     data = request.get_json()
@@ -301,7 +302,7 @@ def update_avatar():
     try:
         cursor.execute(
             """
-                SELECT id FROM idols WHERE image_path = %s
+                SELECT id FROM idols WHERE image_path = %s AND is_published = TRUE
             """, (avatar_url,)
         )
         idol = cursor.fetchone()

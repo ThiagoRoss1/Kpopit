@@ -89,3 +89,25 @@ def test_upload_of_a_huge_or_unsupported_image_is_400(client, signed_in, uploads
     assert _upload(client, signed_in, _image_bytes("P", (5000, 8), "PNG")).status_code == 400
     assert _upload(client, signed_in, _image_bytes("RGB", (64, 64), "BMP"), "a.bmp").status_code == 400
     assert uploads == []
+
+
+# --- PATCH: an idol photo as the avatar ----------------------------------------
+
+def _pick(client, headers, path):
+    return client.patch("/api/user/avatar", headers=headers, json={"avatar_url": path})
+
+
+def test_idol_avatar_needs_a_published_idol(client, signed_in, make_idol):
+    make_idol("Shown", image_path="/images/idols/shown.webp")
+    make_idol("Hidden", is_published=False, image_path="/images/idols/hidden.webp")
+
+    assert _pick(client, signed_in, "/images/idols/shown.webp").status_code == 200
+    assert _pick(client, signed_in, "/images/idols/hidden.webp").status_code == 400
+    assert _pick(client, signed_in, "/images/idols/nobody.webp").status_code == 400
+
+
+def test_idol_avatar_is_rate_limited_like_the_upload(client, signed_in, make_idol):
+    make_idol("Shown", image_path="/images/idols/shown.webp")
+    for _ in range(3):
+        assert _pick(client, signed_in, "/images/idols/shown.webp").status_code == 200
+    assert _pick(client, signed_in, "/images/idols/shown.webp").status_code == 429
