@@ -15,7 +15,7 @@ import pytest
 
 from utils.rate_limiter import limiter
 
-from services.inkit_mode import DRAFT_MAX_BYTES, DRAFT_RAW_LENGTH
+from services.inkit_mode import DRAFT_MAX_BYTES, DRAFT_RAW_LENGTH, PHOTO_ROUND
 from utils import dates
 
 MODE = 4
@@ -1247,8 +1247,42 @@ def fallback(client, token=None, game_date=None):
                        headers={"Authorization": token} if token else {})
 
 
-def test_fallback_photo_only_for_own_game(client, game):
+def played(db_conn, user_id, guessed_ids, game_date=None, won=False):
+    """A daily_user_history row for `game_date` (today by default) with these guesses."""
+    with db_conn.cursor() as cur:
+        cur.execute(
+            "INSERT INTO daily_user_history (user_id, date, gamemode_id, guesses_count, won, guessed_ids) "
+            "VALUES (%s, %s, %s, %s, %s, %s)",
+            (user_id, game_date or dates.get_today_date_str(), MODE, len(guessed_ids), won, guessed_ids),
+        )
+    db_conn.commit()
+
+
+def at_photo_round(db_conn, game, game_date=None):
+    played(db_conn, game["user_id"], game["wrong"][:PHOTO_ROUND - 1], game_date)
+
+
+def test_fallback_photo_waits_for_the_photo_round(client, db_conn, game):
+    """Before PHOTO_ROUND the emergency photo would skip the drawing: 404, and no allowance spent."""
+    assert [fallback(client, game["token"]).status_code for _ in range(3)] == [404, 404, 404]
+
+    for wrong in game["wrong"][:PHOTO_ROUND - 2]:
+        assert guess(client, game["token"], wrong).status_code == 200
+    assert fallback(client, game["token"]).status_code == 404  # round PHOTO_ROUND - 1
+
+    assert guess(client, game["token"], game["wrong"][PHOTO_ROUND - 2]).status_code == 200
+    res = fallback(client, game["token"])
+    assert res.status_code == 200 and res.get_json()["photo"] == photo_path(game["answer"])
+
+
+def test_fallback_photo_after_a_win(client, game):
+    assert guess(client, game["token"], game["answer"]).status_code == 200
+    assert fallback(client, game["token"]).status_code == 200
+
+
+def test_fallback_photo_only_for_own_game(client, db_conn, game):
     daily(client)  # draws today's and tomorrow's picks
+    at_photo_round(db_conn, game)
     assert fallback(client).status_code == 400
     assert fallback(client, game["token"], day(-40)).status_code == 404
     assert fallback(client, game["token"], day(1)).status_code == 404  # tomorrow is drawn but never served
@@ -1260,19 +1294,23 @@ def test_fallback_photo_only_for_own_game(client, game):
     assert res.headers["Cache-Control"] == "private, no-store"
 
 
-def test_fallback_photo_limited_per_game(client, game, pin, make_user):
+def test_fallback_photo_limited_per_game(client, db_conn, game, pin, make_user):
     pin(game["wrong"][9], offset=-2)
     today = dates.get_today_date_str()
+    at_photo_round(db_conn, game)
+    at_photo_round(db_conn, game, day(-2))
 
     assert [fallback(client, game["token"], today).status_code for _ in range(3)] == [200, 200, 429]
     other_day = fallback(client, game["token"], day(-2))
     assert other_day.status_code == 200 and other_day.get_json()["photo"] == photo_path(game["wrong"][9])
 
-    _, other_token = make_user()
+    other_id, other_token = make_user()
+    played(db_conn, other_id, game["wrong"][:PHOTO_ROUND - 1])
     assert fallback(client, other_token, today).status_code == 200
 
 
-def test_fallback_photo_log_has_no_id(client, game, caplog):
+def test_fallback_photo_log_has_no_id(client, db_conn, game, caplog):
+    at_photo_round(db_conn, game)
     with caplog.at_level("INFO"):
         assert fallback(client, game["token"]).status_code == 200
 
@@ -1309,9 +1347,11 @@ def test_calendar_day_whose_idol_left_the_mode_is_a_404(client, game, pin, inkit
     assert res.get_json()["error"] == "This day can't be played"
 
 
-def test_fallback_photo_only_for_idols_in_the_mode(client, game, pin, inkit_idol):
+def test_fallback_photo_only_for_idols_in_the_mode(client, db_conn, game, pin, inkit_idol):
     left = inkit_idol("Not In The Mode", active=False)
     pin(left, offset=-2)
+    at_photo_round(db_conn, game)
+    at_photo_round(db_conn, game, day(-2))
 
     assert fallback(client, game["token"], day(-2)).status_code == 404
     assert fallback(client, game["token"]).status_code == 200  # today's answer is in the mode

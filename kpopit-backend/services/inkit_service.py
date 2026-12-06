@@ -100,6 +100,14 @@ class InkItService:
             files["photo"] = row["image_path"]
         return files
 
+    def fallback_photo(self, cursor, user_id: int, day: str, answer_id: int) -> dict | None:
+        """The emergency photo for `day`, only where the round gate already unlocks it (after the
+        win or from PHOTO_ROUND); None otherwise, so it never skips the drawing."""
+        files = self.unlocked_files(cursor, answer_id, *self.round_of(self._history(cursor, user_id, day)))
+        if not files or "photo" not in files:
+            return None
+        return {"image_path": files["photo"], "image_version": files["version"]}
+
     @staticmethod
     def round_of(row: dict | None) -> tuple[int, bool]:
         """(round, won) of a daily_user_history row: the round is the wrong guesses + 1."""

@@ -185,12 +185,14 @@ def _fallback_limit_key() -> str:
 
 
 @inkit_bp.route("/game/inkit/fallback-photo", methods=["POST"])
-@limiter.limit("2 per day", key_func=_fallback_limit_key)
+# Only a served photo spends the allowance: an early-round 404 keeps it for when the gate opens.
+@limiter.limit("2 per day", key_func=_fallback_limit_key, deduct_when=lambda response: response.status_code == 200)
 @optional_auth
 def inkit_fallback_photo():
     """Emergency only: the photo path, so a page whose layers failed to load can build them in the
     browser. For an identified caller and a real challenge day (today, or a past day through the
-    calendar), never tomorrow. Logged without the idol or the path."""
+    calendar), never tomorrow, and only once the round gate unlocks the photo. Logged without the
+    idol or the path."""
     connect = get_db()
     cursor = connect.cursor()
 
@@ -210,7 +212,8 @@ def inkit_fallback_photo():
                 return jsonify({"error": "Not found"}), 404
 
         answer_id = GameService(connect, get_idol_repo()).resolve_answer_id(cursor, INKIT_GAMEMODE_ID, day)
-        photo = InkItService(connect, get_idol_repo()).photo(cursor, answer_id) if answer_id is not None else None
+        service = InkItService(connect, get_idol_repo())
+        photo = service.fallback_photo(cursor, user_id, day, answer_id) if answer_id is not None else None
         if not photo:
             return jsonify({"error": "Not found"}), 404
 
