@@ -11,6 +11,9 @@ const env: Record<string, string | undefined> = process.env.E2E_ISOLATED === "tr
 // Without the flag the route doesn't exist, so the admin code isn't in the build at all.
 const ADMIN_ROUTE = env.VITE_ADMIN_ENABLED === "true" ? env.VITE_ADMIN_ROUTE?.replace(/^\/+/, "") : undefined;
 
+// The dev InkIt catalogue lists every idol by name: dev server only, never in a production build.
+const DEV_TOOLS = process.env.NODE_ENV !== "production";
+
 export default [
   layout("routes/main-layout.tsx", [
     index("routes/home.tsx"),
@@ -45,6 +48,7 @@ export default [
     route("profile/:username", "routes/profile.tsx"),
     route("major-patch", "routes/major-patch.tsx"),
     ...(ADMIN_ROUTE ? [route(ADMIN_ROUTE, "routes/admin.tsx")] : []),
+    ...(DEV_TOOLS ? [route("dev/inkit-catalogue", "routes/dev-inkit-catalogue.tsx")] : []),
     // Unknown paths get the 404 page.
     route("*", "routes/catch-all.tsx"),
   ]),
