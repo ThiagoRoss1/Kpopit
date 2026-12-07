@@ -3,6 +3,7 @@ import binascii
 import logging
 import zlib
 from datetime import date
+from repositories.idol_repository import CURRENT_CAREER_CTE
 from services.game_service import GameService
 from services.inkit_mode import (
     DRAFT_MAX_BYTES, DRAFT_RAW_LENGTH, DRAFT_VERSION, GROUP_HINT_ROUND, INK_HINT_ROUND, INKIT_GAMEMODE_ID,
@@ -276,3 +277,31 @@ class InkItService:
         if not saved:
             raise InkItError("Hint already used", 409)
         return saved["hint_ink_guess"]
+
+    @staticmethod
+    def dev_catalogue(cursor) -> list[dict]:
+        """Development only: every inkit_mode_data row with its idol and current groups, for the page
+        that checks each file loads from the bucket. Names the idols, so never served in production."""
+        cursor.execute(
+            f"""
+                WITH {CURRENT_CAREER_CTE}
+                SELECT
+                    imd.idol_id,
+                    i.artist_name,
+                    STRING_AGG(g.name, ', ' ORDER BY g.name) AS group_name,
+                    COALESCE(i.is_published, FALSE) AS is_published,
+                    imd.is_active,
+                    imd.image_file,
+                    imd.image_path,
+                    imd.pencil_path,
+                    imd.pen_path,
+                    imd.image_version
+                FROM inkit_mode_data AS imd
+                JOIN idols AS i ON i.id = imd.idol_id
+                LEFT JOIN current_career AS cc ON cc.idol_id = imd.idol_id
+                LEFT JOIN groups AS g ON g.id = cc.group_id
+                GROUP BY imd.idol_id, i.artist_name, i.is_published
+                ORDER BY imd.idol_id
+            """
+        )
+        return cursor.fetchall()

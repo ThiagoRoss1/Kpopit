@@ -827,6 +827,44 @@ def test_dev_file_absent_in_production():
     assert result.returncode != 0 or result.stdout.split()[-3:-1] == ["404", "404"], result.stderr[-2000:]
 
 
+
+def test_dev_catalogue_lists_every_row_with_its_idol(client, db_conn, inkit_idol, make_idol, make_group, make_career):
+    grouped = inkit_idol("Grouped Idol")
+    make_career(grouped, make_group("Catalogue Group"))
+    retired = inkit_idol("Retired Idol", active=False)
+    unpublished = make_idol("Hidden Idol", is_published=False)
+    with db_conn.cursor() as cur:
+        cur.execute("INSERT INTO inkit_mode_data (idol_id, image_path, image_file, image_version) "
+                    "VALUES (%s, '/images/inkit/hidden.webp', 'hidden.webp', '3')", (unpublished,))
+    db_conn.commit()
+
+    res = client.get("/api/game/inkit/dev/catalogue")
+    assert res.status_code == 200
+    assert res.headers["Cache-Control"] == "no-store"
+    rows = {row["idol_id"]: row for row in res.get_json()}
+    assert set(rows) == {grouped, retired, unpublished}
+    assert rows[grouped] == {
+        "idol_id": grouped, "artist_name": "Grouped Idol", "group_name": "Catalogue Group",
+        "is_published": True, "is_active": True, "image_file": None,
+        "image_path": photo_path(grouped), "pencil_path": pencil_path(grouped), "pen_path": pen_path(grouped),
+        "image_version": "1",
+    }
+    assert (rows[retired]["is_active"], rows[retired]["group_name"]) == (False, None)
+    assert rows[unpublished] == {
+        "idol_id": unpublished, "artist_name": "Hidden Idol", "group_name": None, "is_published": False,
+        "is_active": True, "image_file": "hidden.webp", "image_path": "/images/inkit/hidden.webp",
+        "pencil_path": None, "pen_path": None, "image_version": "3",
+    }
+
+
+def test_dev_catalogue_absent_in_production():
+    script = ("import app; c = app.app.test_client(); "
+              "print(c.get('/api/game/inkit/dev/catalogue').status_code, c.get('/api/game/inkit/daily').status_code)")
+    result = _run_app(script, FLASK_ENV="production", INKIT_ENABLED="true", FRONTEND_URL="http://localhost:5173",
+                      PYTHON_DOTENV_DISABLED="", FLASK_SKIP_DOTENV="")
+    # Startup refuses a local test DB outside the isolated runners, or serves no dev route at all.
+    assert result.returncode != 0 or result.stdout.split()[-2] == "404", result.stderr[-2000:]
+
 # --- Many days ---------------------------------------------------------------
 
 

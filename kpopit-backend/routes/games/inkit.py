@@ -275,3 +275,17 @@ if FLASK_ENV == "development":
         response = Response(body, mimetype=mimetype)
         response.headers["Cache-Control"] = "private, max-age=3600"
         return response
+
+    @inkit_bp.route("/game/inkit/dev/catalogue", methods=["GET"])
+    def dev_catalogue():
+        """Development only: every InkIt row with its idol, for the page that checks the bucket files."""
+        connect = get_db()
+        cursor = connect.cursor()
+        try:
+            rows = InkItService.dev_catalogue(cursor)
+        finally:
+            cursor.close()
+
+        response = jsonify(rows)
+        response.headers["Cache-Control"] = "no-store"
+        return response
