@@ -1,9 +1,15 @@
 // Facts the How to play page shows. Hint thresholds and levels match the game pages.
-export type HowToMode = "classic" | "blurry" | "pixelated";
-export const MODES: HowToMode[] = ["classic", "blurry", "pixelated"];
+export type HowToMode = "classic" | "blurry" | "pixelated" | "inkit";
+export const MODES: HowToMode[] = ["classic", "blurry", "pixelated", "inkit"];
 
-export const parseMode = (value: string | null): HowToMode =>
-    MODES.includes(value as HowToMode) ? (value as HowToMode) : "classic";
+/** The tab labels, as each mode is written in the game. */
+export const MODE_NAMES: Record<HowToMode, string> = { classic: "Classic", blurry: "Blurry", pixelated: "Pixelated", inkit: "InkIt" };
+
+/** The modes with a tab: InkIt only while its feature flag is on. */
+export const availableModes = (inkitEnabled: boolean): HowToMode[] => MODES.filter((mode) => mode !== "inkit" || inkitEnabled);
+
+export const parseMode = (value: string | null, modes: HowToMode[] = MODES): HowToMode =>
+    modes.includes(value as HowToMode) ? (value as HowToMode) : "classic";
 
 /** Guesses before each hint unlocks (Classic AnswerHintsBox, Blurry ModeOptions, Pixelated hints). */
 export const HINT_AT = { classic: [6, 8], blurryColor: 4, pixelated: [3, 6] } as const;

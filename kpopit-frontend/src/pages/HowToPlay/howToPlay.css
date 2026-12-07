@@ -28,3 +28,27 @@
 .how-to-play-caret {
     animation: howToPlayBlink 1s steps(1) infinite;
 }
+
+/* ==========================================================================
+   InkIt replay: the tool sprite wobbles while it draws, and the sheet's
+   toasts pop in.
+   ========================================================================== */
+
+@keyframes howToPlaySpriteWobble {
+    0%,
+    100% {
+        rotate: -6deg;
+    }
+
+    50% {
+        rotate: 6deg;
+    }
+}
+
+@keyframes howToPlayToastPop {
+    from {
+        opacity: 0;
+        translate: 0 6px;
+        scale: 0.94;
+    }
+}
