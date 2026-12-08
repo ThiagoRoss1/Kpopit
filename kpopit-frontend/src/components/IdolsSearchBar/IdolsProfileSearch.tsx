@@ -107,8 +107,7 @@ const IdolsProfileSearch = ({ idols, currentId }: IdolsProfileSearchProps) => {
                     className={cn(
                         "flex items-center box-border h-12 ml-auto overflow-hidden -skew-x-6 backface-hidden",
                         "bg-(--chip) border-[2.5px] shadow-[4px_5px_0_#1A1418]",
-                        // No transition: cross-fading border and shadow colours left frames with no dark line
-                        // under the bar, and an animated width re-laid the skewed bar every frame as the list opened.
+                        "transition-[width,box-shadow,border-color] duration-450 ease-(--ease-settle)",
                         "focus-within:border-[#1A1418] focus-within:shadow-[4px_5px_0_#FF8AC4]",
                         isListOpen ? "w-full border-[#1A1418]" : "w-[min(100%,420px)] @max-[561px]:w-full border-[#FF8AC4]",
                     )}
