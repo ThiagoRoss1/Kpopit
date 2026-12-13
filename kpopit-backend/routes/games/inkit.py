@@ -15,7 +15,7 @@ from utils.analytics import get_analytics_data, get_country_name
 from utils.auth_decorators import optional_auth
 from utils.auth_helpers import detect_user
 from utils.dates import get_today_date_str
-from utils.rate_limiter import GUESS_LIMIT, limiter
+from utils.rate_limiter import GUESS_LIMIT, INKIT_DRAFT_LIMIT, INKIT_DRAFT_SCOPE, limiter
 
 inkit_bp = Blueprint("inkit", __name__)
 
@@ -87,6 +87,7 @@ def get_daily_inkit():
 
 @inkit_bp.route("/game/inkit/guess", methods=["POST"])
 @limiter.limit(GUESS_LIMIT)
+@limiter.shared_limit(INKIT_DRAFT_LIMIT, scope=INKIT_DRAFT_SCOPE)
 @optional_auth
 def guess_inkit_idol():
     """One guess plus the drawing it was made with; the server owns the answer and the count."""
@@ -129,6 +130,7 @@ def guess_inkit_idol():
 
 
 @inkit_bp.route("/game/inkit/hint", methods=["POST"])
+@limiter.shared_limit(INKIT_DRAFT_LIMIT, scope=INKIT_DRAFT_SCOPE)
 @optional_auth
 def use_inkit_ink_hint():
     """Hint 1 "More ink" for today, or for a past challenge day while the calendar is on."""

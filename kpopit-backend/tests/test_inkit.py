@@ -1393,3 +1393,18 @@ def test_fallback_photo_only_for_idols_in_the_mode(client, db_conn, game, pin, i
 
     assert fallback(client, game["token"], day(-2)).status_code == 404
     assert fallback(client, game["token"]).status_code == 200  # today's answer is in the mode
+
+
+def test_inkit_draft_writes_share_one_rate_limit(client):
+    from utils.rate_limiter import INKIT_DRAFT_LIMIT
+
+    per_minute = int(INKIT_DRAFT_LIMIT.split()[0])
+    network = {"X-Forwarded-For": "203.0.113.30"}
+    paths = ("/api/game/inkit/guess", "/api/game/inkit/hint", "/api/calendar/inkit/2026-01-01/guess")
+    for i in range(per_minute):
+        assert client.post(paths[i % 3], json={}, headers=network).status_code != 429
+    for path in paths:
+        assert client.post(path, json={}, headers=network).status_code == 429
+    # A Classic calendar guess carries no drawing and keeps its own allowance.
+    assert client.post("/api/calendar/classic/2026-01-01/guess", json={}, headers=network).status_code != 429
+    assert client.post(paths[1], json={}, headers={"X-Forwarded-For": "203.0.113.31"}).status_code != 429

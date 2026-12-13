@@ -5,7 +5,7 @@ from services.get_db import get_db, get_idol_repo
 from services.inkit_service import MAX_GUESS_BODY_BYTES
 from utils.analytics import get_analytics_data, get_country_name
 from utils.auth_decorators import optional_auth
-from utils.rate_limiter import CALENDAR_READ_LIMIT, GUESS_LIMIT, limiter
+from utils.rate_limiter import CALENDAR_READ_LIMIT, GUESS_LIMIT, INKIT_DRAFT_LIMIT, INKIT_DRAFT_SCOPE, limiter
 
 calendar_bp = Blueprint("calendar", __name__)
 
@@ -66,6 +66,8 @@ def calendar_day(mode, day):
 
 @calendar_bp.route("/calendar/<mode>/<day>/guess", methods=["POST"])
 @limiter.limit(GUESS_LIMIT)
+# Only an InkIt guess carries a drawing; it shares the live InkIt draft bucket.
+@limiter.shared_limit(INKIT_DRAFT_LIMIT, scope=INKIT_DRAFT_SCOPE, exempt_when=lambda: (request.view_args or {}).get("mode") != "inkit")
 @optional_auth
 def calendar_guess(mode, day):
     """A guess on a challenge day; same response as the mode's live guess route."""

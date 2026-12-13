@@ -61,3 +61,9 @@ GAME_STATE_LIMIT = "30 per minute; 600 per hour"
 # Calendar reads (timeline + one challenge day). Measured: ten quick day clicks make about ten reads
 # and a played day one per guess; this is about 10x a fast session, only to stop scripts.
 CALENDAR_READ_LIMIT = "100 per minute; 1000 per hour"
+
+# Every InkIt request that writes a drawing row (live guess, calendar guess, ink hint), one shared
+# bucket. A game saves once per guess (drawing itself sends nothing) plus one hint: about 10-15
+# writes; this cap is far above a long catch-up session and only stops scripts filling storage.
+INKIT_DRAFT_LIMIT = "20 per minute; 200 per hour; 500 per day"
+INKIT_DRAFT_SCOPE = "inkit-draft"
