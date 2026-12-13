@@ -14,7 +14,7 @@ from services.password_reset_service import PasswordResetService
 from datetime import timedelta
 from utils.dates import utc_now
 from services.auth_service import AuthService
-from utils.rate_limiter import limiter
+from utils.rate_limiter import current_password_limit, limiter
 import logging
 
 email_bp = Blueprint('email', __name__)
@@ -269,6 +269,7 @@ def reset_password():
 @email_bp.route("/auth/email/request-email-change", methods=["PATCH"])
 @require_auth
 @limiter.limit("3 per hour; 5 per day")
+@current_password_limit()
 def request_email_change():
     """Endpoint to request an email change, which sends a confirmation link to the new email address."""
     user_id = g.auth["user_id"]

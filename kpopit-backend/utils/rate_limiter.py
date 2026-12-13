@@ -6,6 +6,8 @@ from flask import g, request
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 
+from utils.auth_helpers import detect_user
+
 logger = logging.getLogger(__name__)
 
 # Temporary check of the key behind the hosting proxy: logs route, raw IP and key once per request.
@@ -67,3 +69,26 @@ CALENDAR_READ_LIMIT = "100 per minute; 1000 per hour"
 # writes; this cap is far above a long catch-up session and only stops scripts filling storage.
 INKIT_DRAFT_LIMIT = "20 per minute; 200 per hour; 500 per day"
 INKIT_DRAFT_SCOPE = "inkit-draft"
+
+# Wrong current-password answers (403) on the routes that check it, one bucket per signed-in
+# account from any network; the routes keep their per-network limits on top.
+CURRENT_PASSWORD_LIMIT = "5 per 15 minutes"
+CURRENT_PASSWORD_SCOPE = "current-password"
+
+
+def account_key() -> str:
+    """The signed-in account; the network key when the request has no valid access token."""
+    auth = detect_user(request)
+    if auth["source"] == "jwt" and auth.get("user_id") is not None:
+        return f"user:{auth['user_id']}"
+    return client_network_key()
+
+
+def current_password_limit():
+    """Decorator for a route that verifies the current password; counts only its 403 answers."""
+    return limiter.shared_limit(
+        CURRENT_PASSWORD_LIMIT,
+        scope=CURRENT_PASSWORD_SCOPE,
+        key_func=account_key,
+        deduct_when=lambda response: response.status_code == 403,
+    )

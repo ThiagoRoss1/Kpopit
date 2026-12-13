@@ -9,7 +9,7 @@ from repositories.user_repository import UserRepository
 from utils.auth_helpers import validate_display_name, validate_username, validate_password, user_token_from_header
 from utils.convert_to_webp import AvatarImageError, convert_to_webp_bytes
 from utils.r2 import R2Client
-from utils.rate_limiter import GAME_STATE_LIMIT, limiter
+from utils.rate_limiter import GAME_STATE_LIMIT, current_password_limit, limiter
 from services.auth_service import AuthService
 from services.user_service import UserService
 from services.transfer_service import TransferError, TransferService
@@ -174,6 +174,7 @@ def get_active_transfer_code(user_token=None):
 @user_bp.route("/user/profile", methods=["PATCH"])
 @require_auth
 @limiter.limit("10 per minute; 30 per hour")
+@current_password_limit()
 def update_display_name():
     """Update the user's display name and/or username.
 
@@ -377,6 +378,7 @@ def update_avatar_webp():
 @user_bp.route("/user/change-password", methods=["PATCH"])
 @require_auth
 @limiter.limit("5 per hour")
+@current_password_limit()
 def change_password():
     """Change the authenticated user's password (current password required).
     Revokes the user's other refresh sessions and keeps the one this access token came from (`sid`);
@@ -428,6 +430,7 @@ def change_password():
 @user_bp.route("/user/delete-account", methods=["POST"])
 @require_auth
 @limiter.limit("5 per hour")
+@current_password_limit()
 def request_account_deletion():
     """Schedule the caller's account for deletion in 15 days (current password required).
     Ends every session; logging in again within the 15 days cancels the request."""
