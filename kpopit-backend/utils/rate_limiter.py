@@ -1,7 +1,41 @@
 import ipaddress
+import logging
+import os
 
+from flask import g, request
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
+
+logger = logging.getLogger(__name__)
+
+# Temporary check of the key behind the hosting proxy: logs route, raw IP and key once per request.
+# Never in production: only with FLASK_ENV=development or a Railway environment not named "production".
+RATE_LIMIT_DEBUG_KEYS = (
+    os.getenv("RATE_LIMIT_DEBUG_KEYS", "") == "1"
+    and (
+        os.getenv("FLASK_ENV", "production").lower() == "development"
+        or os.getenv("RAILWAY_ENVIRONMENT_NAME", "production").lower() != "production"
+    )
+)
+
+
+def client_network_key() -> str:
+    """IPv4 address as is; an IPv6 client counts as its /64, since one host usually holds the
+    whole /64 and could otherwise rotate addresses to get a fresh bucket on every request."""
+    address = get_remote_address()
+    key = address
+    try:
+        ip = ipaddress.ip_address(address)
+    except ValueError:
+        ip = None
+    if ip is not None and ip.version == 6:
+        key = str(ip.ipv4_mapped) if ip.ipv4_mapped else str(ipaddress.ip_network(f"{ip}/64", strict=False))
+
+    if RATE_LIMIT_DEBUG_KEYS and not g.get("_rate_limit_key_logged"):
+        g._rate_limit_key_logged = True
+        logger.info("rate-limit key: route=%s raw_ip=%s key=%s", request.path, address, key)
+    return key
+
 
 # Shared Flask-Limiter instance. Initialized with init_app(app) in app.py.
 #
@@ -13,7 +47,7 @@ from flask_limiter.util import get_remote_address
 # client IP (X-Forwarded-For) rather than the platform proxy's address —
 # otherwise every request behind the proxy shares one bucket.
 limiter = Limiter(
-    key_func=get_remote_address,
+    key_func=client_network_key,
     storage_uri="memory://",
     strategy="fixed-window",
 )
@@ -23,18 +57,3 @@ limiter = Limiter(
 # per mode page per day, so these leave several tabs and fast calendar runs far below the cap.
 GUESS_LIMIT = "30 per minute; 600 per hour"
 GAME_STATE_LIMIT = "30 per minute; 600 per hour"
-
-
-def client_network_key() -> str:
-    """IPv4 address as is; an IPv6 client counts as its /64, since one host usually holds the
-    whole /64 and could otherwise rotate addresses to get a fresh bucket on every request."""
-    address = get_remote_address()
-    try:
-        ip = ipaddress.ip_address(address)
-    except ValueError:
-        return address
-    if ip.version == 6:
-        if ip.ipv4_mapped:
-            return str(ip.ipv4_mapped)
-        return str(ipaddress.ip_network(f"{ip}/64", strict=False))
-    return address

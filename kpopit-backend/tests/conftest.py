@@ -62,6 +62,8 @@ os.environ["PUBLIC_PROFILE_ENABLED"] = "true"
 os.environ["CALENDAR_ENABLED"] = "true"
 os.environ["IDOL_XP_ENABLED"] = "true"
 os.environ["INKIT_ENABLED"] = "true"
+# The limiter key debug log stays off in tests.
+os.environ["RATE_LIMIT_DEBUG_KEYS"] = ""
 # HMAC key for the InkIt per-file hashed paths (owner's machine and test runners only).
 os.environ["INKIT_PATH_SECRET"] = "test-inkit-path-secret"
 # No test may reach Resend: emails go to a per-test outbox (see the email_outbox fixture).
