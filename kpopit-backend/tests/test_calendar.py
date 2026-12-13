@@ -305,3 +305,15 @@ def test_only_todays_day_says_it_is_today(client, make_user, week):
     flags = [client.get(f"/api/calendar/classic/{day(offset)}", headers={"Authorization": token}).get_json()["is_today"]
              for offset in (0, -1)]
     assert flags == [True, False]
+
+
+def test_calendar_reads_are_rate_limited_per_network(client):
+    from utils.rate_limiter import CALENDAR_READ_LIMIT
+
+    per_minute = int(CALENDAR_READ_LIMIT.split()[0])
+    first = {"X-Forwarded-For": "203.0.113.20"}
+    for path in ("/api/calendar/timeline", f"/api/calendar/classic/{day(-1)}"):
+        for _ in range(per_minute):
+            assert client.get(path, headers=first).status_code != 429
+        assert client.get(path, headers=first).status_code == 429
+        assert client.get(path, headers={"X-Forwarded-For": "203.0.113.21"}).status_code != 429

@@ -57,3 +57,7 @@ limiter = Limiter(
 # per mode page per day, so these leave several tabs and fast calendar runs far below the cap.
 GUESS_LIMIT = "30 per minute; 600 per hour"
 GAME_STATE_LIMIT = "30 per minute; 600 per hour"
+
+# Calendar reads (timeline + one challenge day). Measured: ten quick day clicks make about ten reads
+# and a played day one per guess; this is about 10x a fast session, only to stop scripts.
+CALENDAR_READ_LIMIT = "100 per minute; 1000 per hour"
