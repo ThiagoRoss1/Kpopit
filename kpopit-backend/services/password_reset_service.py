@@ -12,6 +12,8 @@ from utils.dates import utc_now
 # so nobody can flood an inbox or drain the sending quota by rotating addresses.
 RESET_COOLDOWN = timedelta(minutes=2)
 RESET_DAILY_CAP = 5
+# The daily cap counts rows created in this window; the daily cleanup keeps every row this young.
+RESET_CAP_WINDOW = "1 day"
 
 
 class PasswordResetService:
@@ -28,7 +30,7 @@ class PasswordResetService:
             cursor.execute("SELECT id FROM users WHERE id = %s FOR UPDATE", (user["id"],))
             cursor.execute(
                 "SELECT MAX(created_at) AS last_sent, "
-                "COUNT(*) FILTER (WHERE created_at > NOW() - INTERVAL '1 day') AS sent_today "
+                f"COUNT(*) FILTER (WHERE created_at > NOW() - INTERVAL '{RESET_CAP_WINDOW}') AS sent_today "
                 "FROM email_tokens WHERE user_id = %s AND token_type = 'password_reset'",
                 (user["id"],),
             )

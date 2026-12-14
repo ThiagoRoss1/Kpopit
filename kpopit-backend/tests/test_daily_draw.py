@@ -293,3 +293,27 @@ def test_tomorrow_draw_failure_keeps_today(db_conn, make_idol, monkeypatch, capl
     assert _pick(db_conn, today + timedelta(days=1), 1) is None
     assert "future-answer-secret-8675309" not in caplog.text
     assert "Could not draw tomorrow" in caplog.text
+
+
+def test_new_day_deletes_only_old_used_or_expired_email_tokens(db_conn, make_idol, make_user):
+    make_idol("A")
+    make_idol("B")
+    user_id, _ = make_user()
+    rows = {
+        "old_expired": ("password_reset", "NOW() - INTERVAL '2 days'", "NOW() - INTERVAL '25 hours'", "NULL"),
+        "old_used": ("verify_email", "NOW() - INTERVAL '1 day'", "NOW() - INTERVAL '25 hours'", "NOW() - INTERVAL '24 hours'"),
+        "new_expired": ("password_reset", "NOW() - INTERVAL '1 minute'", "NOW() - INTERVAL '23 hours'", "NULL"),
+        "old_active": ("email_revert", "NOW() + INTERVAL '10 days'", "NOW() - INTERVAL '4 days'", "NULL"),
+    }
+    with db_conn.cursor() as cur:
+        for name, (kind, expires, created, used) in rows.items():
+            cur.execute(
+                f"INSERT INTO email_tokens (user_id, token_hash, token_type, expires_at, created_at, used_at) "
+                f"VALUES (%s, %s, %s, {expires}, {created}, {used})",
+                (user_id, name, kind),
+            )
+        ensure_daily_picks(cur, 1)
+        cur.execute("SELECT token_hash FROM email_tokens")
+        left = {r["token_hash"] for r in cur.fetchall()}
+    db_conn.commit()
+    assert left == {"new_expired", "old_active"}

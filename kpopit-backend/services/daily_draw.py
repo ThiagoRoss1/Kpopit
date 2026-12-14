@@ -11,6 +11,7 @@ from datetime import date, timedelta
 
 from services import inkit_assets
 from services.inkit_mode import DRAFT_KEEP_DAYS, INKIT_GAMEMODE_ID
+from services.password_reset_service import RESET_CAP_WINDOW
 from utils.dates import get_today_date
 
 logger = logging.getLogger(__name__)
@@ -39,6 +40,13 @@ _MODES = {
     1: {
         "column": "idol_id",
         "eligible": "SELECT i.id, i.release_date AS entry_date FROM idols i WHERE i.is_published = TRUE",
+        # Account housekeeping rides Classic, the mode that is always on: used or expired email links
+        # go once older than the reset cap's window, so the cap still counts every row it needs.
+        "new_day": f"""
+            DELETE FROM email_tokens
+            WHERE (used_at IS NOT NULL OR expires_at <= NOW())
+              AND created_at < NOW() - INTERVAL '{RESET_CAP_WINDOW}'
+        """,
     },
     2: {
         "column": "idol_id",
