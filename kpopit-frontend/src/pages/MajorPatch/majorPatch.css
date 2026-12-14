@@ -1,0 +1,194 @@
+/* Major Patch page (Ink the Stage) */
+
+/* ---------- Day / Night tokens ---------- */
+
+.mp-root {
+    --mp-rd-bg: #1E1C1F;
+}
+
+[data-theme="night"] .mp-root {
+    --mp-rd-bg: #262226;
+}
+
+/* Chapter bands: ground, accent and the lead / summary colours. */
+.mp-band {
+    --mp-sub: #1A1418;
+    --mp-sub2: #4A3F45;
+}
+
+[data-theme="night"] .mp-band {
+    --mp-sub: var(--mp-acc);
+    --mp-sub2: #E6DCE1;
+}
+
+.mp-band[data-band="0"] {
+    --mp-band: #FFD1E8;
+    --mp-acc: #FF8AC4;
+}
+
+.mp-band[data-band="1"] {
+    --mp-band: #FFF1C2;
+    --mp-acc: #FFD64F;
+}
+
+.mp-band[data-band="2"] {
+    --mp-band: #D9F7E8;
+    --mp-acc: #5EE8AA;
+}
+
+.mp-band[data-band="3"] {
+    --mp-band: #FFE0D2;
+    --mp-acc: #FF926B;
+}
+
+[data-theme="night"] .mp-band[data-band="0"] {
+    --mp-band: #3A2430;
+}
+
+[data-theme="night"] .mp-band[data-band="1"] {
+    --mp-band: #38321F;
+}
+
+[data-theme="night"] .mp-band[data-band="2"] {
+    --mp-band: #1F3529;
+}
+
+[data-theme="night"] .mp-band[data-band="3"] {
+    --mp-band: #3A2822;
+}
+
+/* ---------- Puffy lettering ---------- */
+
+/* Hero title: ink outline, a pink side and an ink back. */
+.mp-h1 {
+    text-shadow:
+        -3.2px -3.2px 0 var(--ink),
+        3.2px -3.2px 0 var(--ink),
+        -3.2px 3.2px 0 var(--ink),
+        3.2px 3.2px 0 var(--ink),
+        0px 3.2px 0 var(--ink),
+        0px -3.2px 0 var(--ink),
+        3.2px 0px 0 var(--ink),
+        -3.2px 0px 0 var(--ink),
+        2.00px 2.67px 0 #FF8AC4,
+        4.00px 5.33px 0 #FF8AC4,
+        6.00px 8.00px 0 #FF8AC4,
+        2.8px 4.8px 0 var(--ink),
+        9.2px 4.8px 0 var(--ink),
+        2.8px 11.2px 0 var(--ink),
+        9.2px 11.2px 0 var(--ink),
+        6px 11.2px 0 var(--ink),
+        6px 4.8px 0 var(--ink),
+        9.2px 8px 0 var(--ink),
+        2.8px 8px 0 var(--ink);
+}
+
+/* Chapter titles: the side takes the band's accent. */
+.mp-sign {
+    text-shadow:
+        -3px -3px 0 var(--ink),
+        3px -3px 0 var(--ink),
+        -3px 3px 0 var(--ink),
+        3px 3px 0 var(--ink),
+        0px 3px 0 var(--ink),
+        0px -3px 0 var(--ink),
+        3px 0px 0 var(--ink),
+        -3px 0px 0 var(--ink),
+        1.67px 2.33px 0 var(--mp-acc),
+        3.33px 4.67px 0 var(--mp-acc),
+        5.00px 7.00px 0 var(--mp-acc),
+        2px 4px 0 var(--ink),
+        8px 4px 0 var(--ink),
+        2px 10px 0 var(--ink),
+        8px 10px 0 var(--ink),
+        5px 10px 0 var(--ink),
+        5px 4px 0 var(--ink),
+        8px 7px 0 var(--ink),
+        2px 7px 0 var(--ink);
+}
+
+/* Redesign title: the band is graphite in both themes. */
+.mp-rd-title {
+    text-shadow:
+        -3px -3px 0 #0A0A0A,
+        3px -3px 0 #0A0A0A,
+        -3px 3px 0 #0A0A0A,
+        3px 3px 0 #0A0A0A,
+        0px 3px 0 #0A0A0A,
+        0px -3px 0 #0A0A0A,
+        3px 0px 0 #0A0A0A,
+        -3px 0px 0 #0A0A0A,
+        1.67px 2.33px 0 #FF8AC4,
+        3.33px 4.67px 0 #FF8AC4,
+        5.00px 7.00px 0 #FF8AC4,
+        2px 4px 0 #0A0A0A,
+        8px 4px 0 #0A0A0A,
+        2px 10px 0 #0A0A0A,
+        8px 10px 0 #0A0A0A,
+        5px 10px 0 #0A0A0A,
+        5px 4px 0 #0A0A0A,
+        8px 7px 0 #0A0A0A,
+        2px 7px 0 #0A0A0A;
+}
+
+/* ---------- Section chips ---------- */
+
+.mp-chips {
+    scrollbar-width: none;
+}
+
+.mp-chips::-webkit-scrollbar {
+    display: none;
+}
+
+/* A permanent layer and whole-pixel moves keep the borders from flickering in Chromium. */
+.mp-chip {
+    will-change: transform;
+    transition:
+        translate 0.38s var(--ease-pop),
+        background-color 0.3s ease,
+        box-shadow 0.3s ease;
+}
+
+@media (hover: hover) {
+    .mp-chip:not([aria-current]):hover {
+        translate: 0 -2px;
+        background-color: var(--chip-hover);
+    }
+}
+
+.mp-chip:active:active:active:active {
+    translate: 2px 3px;
+    box-shadow: none;
+    transition-duration: 0.15s;
+}
+
+/* ---------- Scroll reveal ---------- */
+
+@keyframes mpIn {
+    from {
+        opacity: 0;
+        translate: 0 26px;
+    }
+
+    to {
+        opacity: 1;
+        translate: 0 0;
+    }
+}
+
+/* Browsers without scroll timelines just show the content. */
+@supports (animation-timeline: view()) {
+    .mp-rv {
+        animation: mpIn linear backwards;
+        animation-timeline: view();
+        animation-range: entry 0% entry 40%;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .mp-root * {
+        animation: none !important;
+        transition-duration: 0s !important;
+    }
+}
