@@ -44,7 +44,6 @@ function backendEnv() {
     CALENDAR_ENABLED: 'false',
     IDOL_XP_ENABLED: 'false',
     INKIT_ENABLED: 'false',
-    RATE_LIMIT_DEBUG_KEYS: '',
     PUBLIC_PROFILE_ENABLED: 'false',
     ADMIN_ENABLED: 'false',
     RESEND_API_KEY: '',
