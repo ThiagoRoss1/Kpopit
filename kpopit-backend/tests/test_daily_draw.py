@@ -312,8 +312,35 @@ def test_new_day_deletes_only_old_used_or_expired_email_tokens(db_conn, make_ido
                 f"VALUES (%s, %s, %s, {expires}, {created}, {used})",
                 (user_id, name, kind),
             )
-        ensure_daily_picks(cur, 1)
+        steps = []
+        ensure_daily_picks(cur, 1, after_commit=steps)
+    db_conn.commit()
+    assert steps == ["email_tokens_cleanup"]
+    daily_draw.run_after_commit(db_conn, steps)
+    with db_conn.cursor() as cur:
         cur.execute("SELECT token_hash FROM email_tokens")
         left = {r["token_hash"] for r in cur.fetchall()}
-    db_conn.commit()
     assert left == {"new_expired", "old_active"}
+
+
+def test_a_failing_cleanup_never_touches_any_pick(
+    client, db_conn, make_idol, make_group, make_album, monkeypatch, caplog
+):
+    make_idol("A")
+    make_idol("B")
+    group_id = make_group()
+    make_album("X", group_id)
+    make_album("Y", group_id)
+    monkeypatch.setitem(daily_draw._AFTER_COMMIT_STEPS, "email_tokens_cleanup", "SELECT 1 / 0")
+    tomorrow = get_today_date() + timedelta(days=1)
+
+    client.get("/api/game/classic/daily-idol")
+    assert "Daily step email_tokens_cleanup failed (DivisionByZero)" in caplog.text
+    assert _pick(db_conn, get_today_date(), 1) is not None
+    assert _pick(db_conn, tomorrow, 1) is not None
+
+    # The connection is usable again and the other modes still draw.
+    with db_conn.cursor() as cur:
+        assert ensure_daily_picks(cur, 3) is not None
+    db_conn.commit()
+    assert _pick(db_conn, tomorrow, 3) is not None
