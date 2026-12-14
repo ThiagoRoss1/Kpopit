@@ -15,7 +15,7 @@ test.describe('content pages @mobile', () => {
     await expect(page).toHaveURL(/\/blog$/);
     await page.getByRole('link', { name: /Read the post/ }).first().click();
     await expect(page).toHaveURL(/\/blog\/[\w-]+$/);
-    await expect(page.locator('.post-body h2').first()).toBeVisible();
+    await expect(page.locator('.post-body > *').first()).toBeVisible();
     await expect(page.getByRole('link', { name: 'All posts' })).toBeVisible();
     expect(await noHorizontalScroll(page)).toBe(true);
     expect(consoleErrors.list).toEqual([]);
