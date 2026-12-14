@@ -8,7 +8,7 @@ const escapeXml = (value: string) =>
 const changefreq = (path: string) => (["/", "/classic", "/blurry", "/pixelated", "/inkit"].includes(path) ? "daily" : "weekly");
 
 // Private, per-player or placeholder pages never go in the sitemap, even if a path list holds them.
-const NEVER = ["/idol-xp", "/profile", "/login", "/register", "/major-patch", "/admin", "/forgot-password", "/reset-password", "/verify-email", "/confirm-email-change", "/revert-email-change"];
+const NEVER = ["/idol-xp", "/profile", "/login", "/register", "/admin", "/forgot-password", "/reset-password", "/verify-email", "/confirm-email-change", "/revert-email-change"];
 const excluded = (path: string) => NEVER.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
 
 // No <lastmod>: the only date at hand is the build date, which would mark every page as changed on each deploy.

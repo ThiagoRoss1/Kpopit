@@ -42,12 +42,12 @@ export interface NavRow {
     wip?: boolean;
 }
 
-// Placeholder until the patch has its page and real name; show:false removes the card.
+// The current major patch: the About menu card ("<name> is here") and the /major-patch page.
 export const MAJOR_PATCH = {
-    show: false,
+    show: true,
     version: "2.0",
-    name: "Patch 2.0",
-    tagline: "Calendar, profiles and Idol XP",
+    name: "Ink the Stage",
+    tagline: "Major Patch 2.0: InkIt, a new look and Idol XP",
     href: "/major-patch",
 };
 

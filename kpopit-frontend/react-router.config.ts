@@ -8,7 +8,7 @@ import { blogPaths } from "./app/blog-paths";
 
 const STATIC_PATHS = [
   "/", "/classic", "/blurry", "/pixelated", "/idols", "/privacy-policy", "/contact",
-  "/about", "/how-to-play", "/faq", "/blog", "/changelog",
+  "/about", "/how-to-play", "/faq", "/blog", "/changelog", "/major-patch",
 ];
 
 requirePrerenderApi();
