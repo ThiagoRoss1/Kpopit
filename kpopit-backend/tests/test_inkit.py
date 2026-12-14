@@ -1408,3 +1408,14 @@ def test_inkit_draft_writes_share_one_rate_limit(client):
     # A Classic calendar guess carries no drawing and keeps its own allowance.
     assert client.post("/api/calendar/classic/2026-01-01/guess", json={}, headers=network).status_code != 429
     assert client.post(paths[1], json={}, headers={"X-Forwarded-For": "203.0.113.31"}).status_code != 429
+
+
+def test_game_limit_daily_caps_never_bind_before_the_hourly_cap():
+    from limits import parse_many
+
+    from utils import rate_limiter
+
+    for name in ("GUESS_LIMIT", "GAME_STATE_LIMIT", "CALENDAR_READ_LIMIT", "INKIT_DRAFT_LIMIT"):
+        caps = {item.GRANULARITY.name: item.amount for item in parse_many(getattr(rate_limiter, name))}
+        if "day" in caps:
+            assert caps["day"] == 24 * caps["hour"], name

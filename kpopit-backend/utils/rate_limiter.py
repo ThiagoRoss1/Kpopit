@@ -33,8 +33,9 @@ CALENDAR_READ_LIMIT = "100 per minute; 1000 per hour"
 
 # Every InkIt request that writes a drawing row (live guess, calendar guess, ink hint), one shared
 # bucket. A game saves once per guess (drawing itself sends nothing) plus one hint: about 10-15
-# writes. Per minute it matches GUESS_LIMIT (no guess lost); the hour and day caps stop scripts.
-INKIT_DRAFT_LIMIT = "30 per minute; 200 per hour; 500 per day"
+# writes. Per minute it matches GUESS_LIMIT (no guess lost); the hour cap stops scripts and the day
+# cap is 24x the hour, so a player on many calendar days never hits it before the hour cap.
+INKIT_DRAFT_LIMIT = "30 per minute; 200 per hour; 4800 per day"
 INKIT_DRAFT_SCOPE = "inkit-draft"
 
 # Wrong current-password answers (403) on the routes that check it, one bucket per signed-in
