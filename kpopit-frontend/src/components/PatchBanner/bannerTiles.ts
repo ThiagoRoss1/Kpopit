@@ -1,11 +1,14 @@
-// The hero banner's tiles and their decorations (outlined numbers, rings, bars, tag pills). Sizes are
-// in banner-width units (1/12.8 cqw = 1px on the 1280px design), so the art scales with the banner.
+// The patch banner's tiles and their decorations (outlined numbers, rings, bars, ruled lines). Every
+// length is a share of the tile's own width (each tile is a container), so the art keeps its
+// proportion to the photo at any size.
 import type { CSSProperties } from "react";
 
 const PAPER = "#FFFDFA";
 const PINK = "#FF8AC4";
 
-const unit = (px: number) => `${(px / 12.8).toFixed(2)}cqw`;
+/** The design's corner tile is 368px wide: `unit(px)` is that many design pixels, scaled with the tile. */
+const TILE_WIDTH = 368;
+const unit = (px: number) => `${((px / TILE_WIDTH) * 100).toFixed(2)}cqw`;
 
 interface Deco {
     x?: string;
@@ -56,7 +59,7 @@ const deco = (d: Deco): BannerDeco => {
 };
 
 const outlined = (x: string, l: string, t: string, size: number, r: number, op: number) =>
-    deco({ x, l, t, s: unit(size), r, op, st: `2px ${PAPER}` });
+    deco({ x, l, t, s: unit(size), r, op, st: `${unit(2)} ${PAPER}` });
 const handwritten = (x: string, l: string, t: string, size: number, r: number, op: number) =>
     deco({ x, l, t, s: unit(size), r, op, f: "caveat", c: PAPER });
 
@@ -76,28 +79,29 @@ const CALENDAR_FRONT = ([
 ] as const).map(([x, l, t, size, r, op]) => handwritten(x, l, t, size * 0.9, r, op * 0.7));
 
 const PROFILE_BACK = [
-    deco({ l: "15.44%", t: "6.84%", w: unit(128), h: unit(128), bd: `7px solid ${PAPER}`, op: 0.4 }),
+    deco({ l: "15.44%", t: "6.84%", w: unit(128), h: unit(128), bd: `${unit(7)} solid ${PAPER}`, op: 0.4 }),
     ...[34, 56, 44, 78, 64].map((height, i) =>
-        deco({ l: `calc(65.8% + ${unit(i * 21)})`, t: `calc(70% - ${unit(height)})`, w: unit(13), h: unit(height), bd: `2.5px solid ${PAPER}`, rad: "5px", op: 0.36 })),
-    deco({ l: "63.79%", t: "69.99%", w: unit(118), h: "0", bd: `2.5px solid ${PAPER}`, rad: "0", op: 0.36 }),
+        deco({ l: `calc(65.8% + ${unit(i * 21)})`, t: `calc(70% - ${unit(height)})`, w: unit(13), h: unit(height), bd: `${unit(2.5)} solid ${PAPER}`, rad: unit(5), op: 0.36 })),
+    deco({ l: "63.79%", t: "69.99%", w: unit(118), h: "0", bd: `${unit(2.5)} solid ${PAPER}`, rad: "0", op: 0.36 }),
 ];
 const PROFILE_FRONT = [outlined("73%", "24.40%", "23.14%", 32, -6, 0.55), handwritten("this month", "74.70%", "75.32%", 22, -3, 0.6)];
 
 const SQUIGGLE = `url("data:image/svg+xml,${encodeURIComponent(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 20" fill="none" stroke="${PINK}" stroke-width="4" stroke-linecap="round"><path d="M4 12 Q 20 2 36 12 T 68 12 T 100 12 T 132 12 T 164 12 T 196 12"/></svg>`,
 )}") center/contain no-repeat`;
-const BLOG_BACK = [deco({ x: "”", l: "58.5%", t: "-5.49%", s: unit(250), r: -6, op: 0.32, st: `2px ${PAPER}` })];
+const BLOG_BACK = [deco({ x: "”", l: "58.5%", t: "-5.49%", s: unit(250), r: -6, op: 0.32, st: `${unit(2)} ${PAPER}` })];
 const BLOG_FRONT = [
     handwritten("read the post →", "9.37%", "65.83%", 34, -3, 0.62),
     deco({ l: "11.35%", t: "79.94%", w: unit(170), h: unit(16), rad: "0", bg: SQUIGGLE, op: 0.75 }),
 ];
-const RULED_LINES = "repeating-linear-gradient(180deg,transparent 0 34px,rgba(255,253,250,.16) 34px 36px)";
+const RULED_LINES = `repeating-linear-gradient(180deg,transparent 0 ${unit(34)},rgba(255,253,250,.16) ${unit(34)} ${unit(36)})`;
 
 export interface BannerTile {
-    area: "a" | "b" | "d" | "e";
+    /** Its place in the grid: "c" is the big centre tile. */
+    area: "a" | "b" | "c" | "d" | "e";
     src: string;
     label: string;
-    tag: "NEW" | "REVAMP";
+    tag: "NEW" | "NEW MODE" | "REVAMP";
     tilt: string;
     back: BannerDeco[];
     front: BannerDeco[];
@@ -106,8 +110,8 @@ export interface BannerTile {
     over?: string;
 }
 
-/** The four corner tiles around InkIt (the centre tile is drawn by the page). */
 export const BANNER_TILES: BannerTile[] = [
+    { area: "c", src: "/images/idols/jiyu.webp", label: "InkIt", tag: "NEW MODE", tilt: "-2deg", back: [], front: [] },
     { area: "a", src: "/images/idols/zzone.webp", label: "Idol XP", tag: "NEW", tilt: "-3deg", back: [], front: XP_FRONT },
     { area: "b", src: "/images/idols/juun.webp", label: "Calendar", tag: "NEW", tilt: "3deg", back: [], front: CALENDAR_FRONT },
     { area: "d", src: "/images/idols/haruna.webp", label: "Profile", tag: "REVAMP", tilt: "2deg", back: PROFILE_BACK, front: PROFILE_FRONT, cut: "/major-patch/cut-haruna.webp" },

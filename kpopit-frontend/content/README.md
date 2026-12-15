@@ -19,9 +19,13 @@ pinned: false
 ---
 ```
 
-All fields are required except `pinned` (default `false`) and `ko` (a Korean sticker under the post's title). `tag` is one of `Update`, `Dev log`, `Thoughts`,
+All fields are required except `pinned` (default `false`), `ko` (a Korean sticker under the post's title) and `cover`. `tag` is one of `Update`, `Dev log`, `Thoughts`,
 `News`. `pinned: true` puts the post in the blog's Pinned block (the latest post is always the big card).
 Read time is computed from the body (words / 200, rounded up).
+
+`cover` swaps the thumbnail for a cover drawn by a component, by its key (`POST_COVERS` in
+`src/utils/posts.ts`, drawn in `src/pages/Blog/CoverArt.tsx`). `patch-banner` is the Major Patch page's own
+banner, so it changes with the page. `image` is still required: link previews can only show a file.
 
 `image` is the thumbnail and the post's `og:image` (made absolute with
 `SITE_URL`). Lines starting with `#` in the frontmatter are comments.

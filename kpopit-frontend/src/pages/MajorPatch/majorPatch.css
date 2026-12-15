@@ -59,30 +59,6 @@
 
 /* ---------- Puffy lettering ---------- */
 
-/* Hero title: ink outline, a pink side and an ink back. */
-.mp-h1 {
-    text-shadow:
-        -3.2px -3.2px 0 var(--ink),
-        3.2px -3.2px 0 var(--ink),
-        -3.2px 3.2px 0 var(--ink),
-        3.2px 3.2px 0 var(--ink),
-        0px 3.2px 0 var(--ink),
-        0px -3.2px 0 var(--ink),
-        3.2px 0px 0 var(--ink),
-        -3.2px 0px 0 var(--ink),
-        2.00px 2.67px 0 #FF8AC4,
-        4.00px 5.33px 0 #FF8AC4,
-        6.00px 8.00px 0 #FF8AC4,
-        2.8px 4.8px 0 var(--ink),
-        9.2px 4.8px 0 var(--ink),
-        2.8px 11.2px 0 var(--ink),
-        9.2px 11.2px 0 var(--ink),
-        6px 11.2px 0 var(--ink),
-        6px 4.8px 0 var(--ink),
-        9.2px 8px 0 var(--ink),
-        2.8px 8px 0 var(--ink);
-}
-
 /* Chapter titles: the side takes the band's accent. */
 .mp-sign {
     text-shadow:

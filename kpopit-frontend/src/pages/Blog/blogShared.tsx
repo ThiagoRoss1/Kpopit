@@ -1,5 +1,6 @@
 import { cn } from "../../lib/utils";
 import type { Post, PostTag } from "../../utils/posts";
+import CoverArt from "./CoverArt";
 import { COVER_ZOOM, TAG_GROUND } from "./blogLooks";
 
 export const TagChip = ({ tag, className }: { tag: PostTag; className?: string }) => {
@@ -37,7 +38,7 @@ export const Sticker = ({ children, tone, className }: { children: string; tone:
 export const Cover = ({ post, className, ratio = "aspect-16/10" }: { post: Post; className?: string; ratio?: string }) => {
     return (
         <div className={cn("isolate overflow-hidden border-2 border-[#1A1418] bg-[#1A1418] transform-gpu", ratio, className)}>
-            <img draggable={false} src={post.image} alt="" loading="lazy" className={cn("block size-full object-cover backface-hidden", COVER_ZOOM)} />
+            <CoverArt post={post} className={cn("backface-hidden", COVER_ZOOM)} />
         </div>
     );
 };

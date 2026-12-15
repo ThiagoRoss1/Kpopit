@@ -79,7 +79,8 @@ const CompareSlider = ({ row }: { row: RedesignRow }) => {
                 style={{ aspectRatio: row.ar, "--x": `${position}%` } as CSSProperties}
                 className={cn(
                     "mp-compare group/cmp relative overflow-hidden touch-pan-y cursor-ew-resize select-none",
-                    "border-[2.5px] border-[#FAF6F0] bg-[#DCD6D2] shadow-[6px_6px_0_0_#FF8AC4] transform-gpu",
+                    // The ink of this band's lettering: the usual #1A1418 disappears on the graphite ground.
+                    "border-[2.5px] border-[#FAF6F0] bg-[#DCD6D2] shadow-[5px_5px_0_0_#FF8AC4,5px_5px_0_2px_#0A0A0A] transform-gpu",
                     row.wide ? "rounded-[14px]" : "rounded-[18px]",
                     "focus-visible:outline-3 focus-visible:outline-[#FF3399] focus-visible:outline-offset-3",
                 )}

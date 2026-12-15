@@ -2,7 +2,7 @@
 // Raw HTML in a post is escaped; links must be https or site paths; images must come from the
 // site (/...) or the image bucket. Anything else is shown as plain text.
 import { Marked, type Tokens } from "marked";
-import { newestFirst, POST_TAGS, type Post, type PostFrontmatter, type PostTag } from "./posts.ts";
+import { newestFirst, POST_COVERS, POST_TAGS, type Post, type PostCover, type PostFrontmatter, type PostTag } from "./posts.ts";
 
 export interface RenderOptions {
     /** Image bucket origin (VITE_IMAGE_BUCKET_URL's), the only allowed absolute image source. */
@@ -54,6 +54,9 @@ export function parseFrontmatter(source: string, options: RenderOptions = {}): {
         throw new Error(`Post image must be a site path (/blog/...) or on the image bucket: ${fields.image}`);
     }
     if (!POST_TAGS.includes(fields.tag as PostTag)) throw new Error(`Post tag must be one of ${POST_TAGS.join(", ")}: ${fields.tag}`);
+    if (fields.cover !== undefined && !POST_COVERS.includes(fields.cover as PostCover)) {
+        throw new Error(`Post cover must be one of ${POST_COVERS.join(", ")}: ${fields.cover}`);
+    }
     if (fields.pinned !== undefined && fields.pinned !== "true" && fields.pinned !== "false") {
         throw new Error(`Post pinned must be true or false: ${fields.pinned}`);
     }
@@ -61,6 +64,7 @@ export function parseFrontmatter(source: string, options: RenderOptions = {}): {
         ...Object.fromEntries(REQUIRED.map((key) => [key, fields[key]])),
         pinned: fields.pinned === "true",
         ...(fields.ko ? { ko: fields.ko } : {}),
+        ...(fields.cover ? { cover: fields.cover } : {}),
     } as unknown as PostFrontmatter;
     return { data, body: match[2] };
 }

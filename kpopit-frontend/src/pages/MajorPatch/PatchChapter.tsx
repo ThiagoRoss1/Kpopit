@@ -1,12 +1,51 @@
 import { cn } from "../../lib/utils";
 import type { Chapter } from "./patchData";
 import { patchImage } from "./patchImage";
+import { SECTION_HEAD } from "./patchLooks";
 
 const Icon = ({ path, className }: { path: string; className?: string }) => {
     return (
         <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <path d={path} />
         </svg>
+    );
+};
+
+/** The chapter's number under its icon; false leaves the icon alone in the circle. */
+const SHOW_ICON_NUMBER = true;
+
+interface ChapterIconProps {
+    path: string;
+    number: number;
+    className: string;
+    numberClassName: string;
+}
+
+/** The big round icon next to a section's title. */
+export const ChapterIcon = ({ path, number, className, numberClassName }: ChapterIconProps) => {
+    return (
+        <div
+            className={cn(
+                "flex flex-none flex-col items-center justify-center gap-2 size-33 rounded-full -rotate-4 border-3",
+                "@max-[641px]:gap-1 @max-[641px]:size-24",
+                className,
+            )}
+        >
+            <Icon path={path} className={SHOW_ICON_NUMBER ? "size-11 @max-[641px]:size-8" : "size-14 @max-[641px]:size-10"} />
+
+            {SHOW_ICON_NUMBER && (
+                <span
+                    aria-hidden
+                    className={cn(
+                        "grid place-items-center size-10 rounded-full border-[2.5px] border-[#1A1418] @max-[641px]:size-8 @max-[641px]:border-2",
+                        "font-bold text-[15px] @max-[641px]:text-xs leading-none text-[#1A1418]",
+                        numberClassName,
+                    )}
+                >
+                    {String(number).padStart(2, "0")}
+                </span>
+            )}
+        </div>
     );
 };
 
@@ -48,25 +87,13 @@ const PatchChapter = ({ chapter, number, showNext }: PatchChapterProps) => {
             <BandNumber number={number} className="bg-(--mp-acc) shadow-[inset_0_3px_0_rgba(255,255,255,.55),3px_4px_0_#1A1418]" />
 
             <div className="relative z-1 mx-auto flex max-w-280 flex-col gap-12">
-                <div className="mp-rv flex items-center gap-8 @max-[641px]:flex-col @max-[641px]:items-start">
-                    <div
-                        className={cn(
-                            "flex flex-none flex-col items-center justify-center gap-2 size-33 @max-[641px]:size-24 rounded-full -rotate-4",
-                            "border-3 border-[#1A1418] bg-(--face) shadow-[6px_6px_0_0_var(--mp-acc),6px_6px_0_3px_#1A1418]",
-                        )}
-                    >
-                        <Icon path={chapter.icon} className="size-10 @max-[641px]:size-8" />
-                        <span aria-hidden className="flex items-center">
-                            {chapter.stops.map((stop, index) => (
-                                <span key={stop.t} className="flex items-center">
-                                    {index > 0 && <span className="w-2.5 border-t-2 border-dashed border-current" />}
-                                    <span className="grid place-items-center size-5 rounded-full border-2 border-[#1A1418] bg-(--mp-acc) font-bold text-[10px] leading-none text-[#1A1418]">
-                                        {index + 1}
-                                    </span>
-                                </span>
-                            ))}
-                        </span>
-                    </div>
+                <div className={SECTION_HEAD}>
+                    <ChapterIcon
+                        path={chapter.icon}
+                        number={number}
+                        className="border-[#1A1418] bg-(--face) shadow-[6px_6px_0_0_var(--mp-acc),6px_6px_0_3px_#1A1418]"
+                        numberClassName="bg-(--mp-acc) shadow-[inset_0_2px_0_rgba(255,255,255,.55),2px_3px_0_#1A1418]"
+                    />
 
                     <div className="flex min-w-0 flex-col gap-2.5">
                         <span className="flex flex-wrap items-center gap-2.5">
@@ -92,8 +119,8 @@ const PatchChapter = ({ chapter, number, showNext }: PatchChapterProps) => {
                     </div>
                 </div>
 
-                <div className="relative flex flex-col gap-14">
-                    <span aria-hidden className="absolute inset-y-2.5 left-1/2 -ml-0.5 border-l-3 border-dashed border-current opacity-45 @max-[641px]:left-5" />
+                <div className="relative flex flex-col gap-14 @max-[521px]:gap-12">
+                    <span aria-hidden className="absolute inset-y-2.5 left-1/2 -ml-0.5 border-l-3 border-dashed border-current opacity-45 @max-[521px]:left-5" />
 
                     {chapter.stops.map((stop, index) => {
                         const left = index % 2 === 0;
@@ -102,26 +129,27 @@ const PatchChapter = ({ chapter, number, showNext }: PatchChapterProps) => {
                             <div
                                 key={stop.t}
                                 className={cn(
-                                    "mp-rv relative grid grid-cols-[minmax(0,1fr)_72px_minmax(0,1fr)] items-center gap-x-2",
+                                    "mp-rv relative grid grid-cols-[minmax(0,1fr)_72px_minmax(0,1fr)] items-center gap-x-2 @max-[641px]:grid-cols-[minmax(0,1fr)_48px_minmax(0,1fr)] @max-[641px]:gap-x-0",
                                     left ? "[grid-template-areas:'txt_node_shot']" : "[grid-template-areas:'shot_node_txt']",
-                                    "@max-[641px]:grid-cols-[40px_minmax(0,1fr)] @max-[641px]:[grid-template-areas:'node_shot'_'node_txt']",
-                                    "@max-[641px]:items-start @max-[641px]:gap-x-3 @max-[641px]:gap-y-3.5",
+                                    // One column only where two no longer fit: the shot, then its text, beside the dashed line.
+                                    "@max-[521px]:grid-cols-[40px_minmax(0,1fr)] @max-[521px]:[grid-template-areas:'node_shot'_'node_txt']",
+                                    "@max-[521px]:items-start @max-[521px]:gap-x-3 @max-[521px]:gap-y-7",
                                 )}
                             >
                                 <div
                                     className={cn(
                                         "flex flex-col gap-2.5 px-2.5 [grid-area:txt]",
-                                        left && "items-end text-right @max-[641px]:items-start @max-[641px]:text-left",
+                                        left && "items-end text-right @max-[521px]:items-start @max-[521px]:text-left",
                                     )}
                                 >
                                     <span className="grid place-items-center size-9.5 rounded-xl border-2 border-[#1A1418] bg-(--face) shadow-[2px_3px_0_#1A1418]">
                                         <Icon path={stop.icon} className="size-5" />
                                     </span>
-                                    <h3 className="m-0 font-bold text-[28px] leading-[1.1] text-balance">{stop.t}</h3>
+                                    <h3 className="m-0 font-bold text-[28px] @max-[641px]:text-2xl leading-[1.1] text-balance">{stop.t}</h3>
                                     <p className="m-0 max-w-100 font-medium text-[15.5px] leading-[1.55] text-pretty text-(--mp-sub2)">{stop.p}</p>
                                 </div>
 
-                                <div className="grid place-items-center [grid-area:node] @max-[641px]:self-start">
+                                <div className="grid place-items-center [grid-area:node] @max-[521px]:self-start">
                                     <span
                                         aria-hidden
                                         className={cn(
@@ -134,7 +162,7 @@ const PatchChapter = ({ chapter, number, showNext }: PatchChapterProps) => {
                                     </span>
                                 </div>
 
-                                <div className="px-2.5 [grid-area:shot]">
+                                <div className="px-2.5 @max-[521px]:w-full @max-[521px]:max-w-95 [grid-area:shot]">
                                     <div
                                         className={cn(
                                             "p-2 rounded-[20px] border-[2.5px] border-[#1A1418] bg-(--face)",
@@ -162,7 +190,7 @@ const PatchChapter = ({ chapter, number, showNext }: PatchChapterProps) => {
                     {chapter.callout && (
                         <div
                             className={cn(
-                                "mp-rv relative self-center max-w-130 mt-1.5 rotate-1 @max-[641px]:ml-13",
+                                "mp-rv relative self-center max-w-130 mt-1.5 rotate-1 @max-[521px]:ml-13",
                                 "pt-7.5 px-6.5 pb-5.5 rounded-[23px] border-[2.5px] border-[#1A1418] bg-(--face)",
                                 "shadow-[5px_6px_0_0_var(--mp-acc),5px_6px_0_2.5px_#1A1418]",
                             )}

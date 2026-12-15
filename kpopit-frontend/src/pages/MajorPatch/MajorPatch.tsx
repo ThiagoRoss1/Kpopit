@@ -2,11 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PageMeta from "../../components/Seo/PageMeta";
 import { PressLink } from "../../components/buttons/PressButton";
 import { MAJOR_PATCH } from "../../components/NavBar/navigation";
+import PatchBanner from "../../components/PatchBanner/PatchBanner";
 import { cn } from "../../lib/utils";
 import CompareSlider from "./CompareSlider";
-import PatchChapter, { BandNumber } from "./PatchChapter";
+import PatchChapter, { BandNumber, ChapterIcon } from "./PatchChapter";
 import { patchImage } from "./patchImage";
-import { BANNER_TILES, type BannerDeco } from "./patchBanner";
+import { SECTION_HEAD } from "./patchLooks";
 import { ICONS, NOTE_TAG_COLORS, REDESIGN, patchSections, visiblePatch } from "./patchData";
 import "./majorPatch.css";
 
@@ -52,139 +53,6 @@ const useSectionSpy = (ids: string[]) => {
     }, [key]);
 
     return active;
-};
-
-const Deco = ({ deco }: { deco: BannerDeco }) => {
-    return (
-        <span aria-hidden style={deco.style} className="absolute box-border font-bold leading-none whitespace-nowrap pointer-events-none">
-            {deco.text}
-        </span>
-    );
-};
-
-const TILE_PHOTO = "absolute inset-0 block size-full object-cover object-[50%_22%] transition-[scale] duration-800 ease-(--ease-pop) group-hover/tile:scale-105";
-const TILE_GRADE = "saturate-[.88] contrast-[1.04]";
-
-const TileTag = ({ label, tag, tilt, large }: { label: string; tag: string; tilt: string; large?: boolean }) => {
-    return (
-        <span
-            style={{ rotate: tilt }}
-            className={cn(
-                "absolute left-1/2 top-[5%] z-2 -translate-x-1/2 flex items-center whitespace-nowrap",
-                "rounded-full border-[#1A1418] bg-[#FFFDFA] font-bold leading-none text-[#1A1418] @max-[641px]:top-[7%]",
-                large
-                    ? "gap-2 pt-2 pb-2.25 px-4 border-[2.5px] text-[clamp(14px,1.7cqw,22px)] shadow-[3px_4px_0_#1A1418]"
-                    : "gap-1.5 pt-1.5 pb-1.75 px-3 border-2 text-[clamp(12px,1.25cqw,16px)] shadow-[2px_3px_0_#1A1418] @max-[641px]:text-xs",
-            )}
-        >
-            {label}
-            <span
-                className={cn(
-                    "border-[1.5px] border-[#1A1418] font-bold leading-none tracking-widest",
-                    large ? "px-1.75 py-1 rounded-[7px] text-[.55em]" : "px-1.5 py-0.75 rounded-md text-[.62em]",
-                    tag === "REVAMP" ? "bg-[#FFD64F]" : "bg-[#FF3399]",
-                )}
-            >
-                {tag}
-            </span>
-        </span>
-    );
-};
-
-const HeroBanner = () => {
-    return (
-        <div
-            className={cn(
-                "@container relative w-full max-w-320 overflow-hidden text-left aspect-1280/560",
-                "rounded-[28px] border-3 border-[#1A1418] bg-[#1A1418] shadow-[8px_9px_0_0_#FF8AC4,8px_9px_0_3px_#1A1418]",
-                "@max-[641px]:flex @max-[641px]:flex-col @max-[641px]:aspect-auto",
-            )}
-        >
-            <div
-                className={cn(
-                    "absolute inset-0 grid grid-cols-[1fr_1.45fr_1fr] grid-rows-2 gap-[2.5px] bg-[#1A1418] [grid-template-areas:'a_c_b'_'d_c_e']",
-                    "@max-[641px]:relative @max-[641px]:inset-auto @max-[641px]:grid-cols-2 @max-[641px]:grid-rows-none",
-                    "@max-[641px]:[grid-template-areas:'c_c'_'a_b'_'d_e'] @max-[641px]:border-b-[2.5px] @max-[641px]:border-[#1A1418]",
-                )}
-            >
-                {BANNER_TILES.map((tile) => (
-                    <div
-                        key={tile.area}
-                        style={{ gridArea: tile.area }}
-                        className="group/tile relative overflow-hidden bg-[#1A1418] @max-[641px]:aspect-square"
-                    >
-                        <img
-                            src={patchImage(tile.src)}
-                            alt=""
-                            width={500}
-                            height={500}
-                            decoding="async"
-                            className={cn(TILE_PHOTO, TILE_GRADE)}
-                        />
-                        <span aria-hidden className="absolute inset-0 pointer-events-none mix-blend-soft-light bg-[linear-gradient(200deg,rgba(255,138,196,.35),rgba(255,214,79,.12))]" />
-                        {tile.over && <span aria-hidden style={{ background: tile.over }} className="absolute inset-0 pointer-events-none" />}
-                        {tile.back.map((deco, index) => <Deco key={index} deco={deco} />)}
-                        {tile.cut && (
-                            <img
-                                src={tile.cut}
-                                alt=""
-                                width={500}
-                                height={500}
-                                decoding="async"
-                                className={cn(TILE_PHOTO, TILE_GRADE, "pointer-events-none")}
-                            />
-                        )}
-                        {tile.front.map((deco, index) => <Deco key={index} deco={deco} />)}
-                        <TileTag label={tile.label} tag={tile.tag} tilt={tile.tilt} />
-                    </div>
-                ))}
-
-                <div className="group/tile relative overflow-hidden bg-[#1A1418] [grid-area:c] @max-[641px]:aspect-16/11">
-                    <img
-                        src={patchImage("/images/idols/jiyu.webp")}
-                        alt=""
-                        width={500}
-                        height={500}
-                        fetchPriority="high"
-                        className={cn(TILE_PHOTO, "object-[50%_18%] grayscale contrast-125 brightness-108")}
-                    />
-                    <span aria-hidden className="absolute inset-0 pointer-events-none mix-blend-multiply bg-[linear-gradient(115deg,transparent_52%,rgba(255,138,196,.6)_52%_100%)]" />
-                    <TileTag label="InkIt" tag="NEW MODE" tilt="-2deg" large />
-                </div>
-            </div>
-
-            <span aria-hidden className="absolute inset-0 pointer-events-none mix-blend-overlay bg-[radial-gradient(circle,rgba(255,255,255,.16)_1.3px,transparent_1.8px)] bg-size-[9px_9px]" />
-            <span aria-hidden className="absolute inset-0 pointer-events-none bg-[linear-gradient(180deg,rgba(26,20,24,0)_48%,rgba(26,20,24,.88)_92%)] @max-[641px]:hidden" />
-
-            <div
-                className={cn(
-                    "absolute inset-x-0 bottom-[5.4%] flex flex-col items-center gap-2.5 text-center pointer-events-none",
-                    "@max-[641px]:relative @max-[641px]:inset-auto @max-[641px]:px-4 @max-[641px]:pt-4.5 @max-[641px]:pb-5.5",
-                )}
-            >
-                <span
-                    className={cn(
-                        "px-3.25 py-1.5 rounded-full border-2 border-[#1A1418] bg-[#FF8AC4] shadow-[inset_0_2px_0_rgba(255,255,255,.55),2px_3px_0_#1A1418]",
-                        "font-bold text-[clamp(11px,1.05cqw,13px)] leading-none tracking-[.12em] text-[#1A1418]",
-                    )}
-                >
-                    {`MAJOR PATCH ${MAJOR_PATCH.version}`}
-                </span>
-                <h1
-                    className={cn(
-                        "mp-h1 puff-ink m-0 pr-2.5 pb-3 pl-0.5 -rotate-2 whitespace-nowrap",
-                        "font-bold text-[clamp(46px,8.75cqw,112px)] leading-[.95] text-white",
-                        "@max-[641px]:whitespace-normal @max-[641px]:text-[clamp(46px,15cqw,64px)]",
-                    )}
-                >
-                    {MAJOR_PATCH.name}
-                </h1>
-                <span className="font-caveat font-bold text-[clamp(22px,2.35cqw,30px)] leading-[1.1] text-balance text-[#FFFDFA]">
-                    A new mode, a new look and your own idol to level up
-                </span>
-            </div>
-        </div>
-    );
 };
 
 const SectionNav = ({ sections, active, onJump }: { sections: { id: string; label: string }[]; active: string | null; onJump: (id: string) => void }) => {
@@ -254,8 +122,8 @@ const MajorPatch = () => {
             <PageMeta title={PATCH_TITLE} description={PATCH_DESCRIPTION} path={MAJOR_PATCH.href} />
 
             <div className="mp-root @container relative isolate flex-1 overflow-x-clip text-(--text)">
-                <header className={cn("relative flex flex-col items-center gap-7.5 pt-7 pb-10 text-center", SECTION_PAD)}>
-                    <HeroBanner />
+                <header className={cn("relative flex flex-col items-center gap-7.5 pt-12 pb-10 text-center @max-[641px]:pt-7", SECTION_PAD)}>
+                    <PatchBanner variant="hero" eager />
                     <p className="m-0 mt-1.5 max-w-225 font-bold text-[clamp(24px,3.4cqi,40px)] leading-[1.15] text-balance">
                         New ways to play, new ways to grow.
                         <br />
@@ -283,13 +151,14 @@ const MajorPatch = () => {
                 >
                     <BandNumber number={patch.chapters.length + 1} className="bg-[#FF3399] shadow-[inset_0_3px_0_rgba(255,255,255,.55),3px_4px_0_#FF8AC4]" />
 
-                    <div className="mx-auto flex max-w-280 flex-col gap-16">
-                        <div className="mp-rv flex items-center gap-8 @max-[641px]:flex-col @max-[641px]:items-start">
-                            <div className="grid flex-none place-items-center size-33 @max-[641px]:size-24 rounded-full -rotate-4 border-3 border-[#FAF6F0] bg-[#2F2B2F] shadow-[6px_6px_0_0_#FF8AC4]">
-                                <svg className="size-11 @max-[641px]:size-9" viewBox="0 0 24 24" fill="none" stroke="#FF8AC4" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                                    <path d={ICONS.columns} />
-                                </svg>
-                            </div>
+                    <div className="mx-auto flex max-w-280 flex-col gap-16 @max-[561px]:gap-14">
+                        <div className={SECTION_HEAD}>
+                            <ChapterIcon
+                                path={ICONS.columns}
+                                number={patch.chapters.length + 1}
+                                className="border-[#FAF6F0] bg-[#2F2B2F] text-[#FF8AC4] shadow-[6px_6px_0_0_#FF8AC4]"
+                                numberClassName="bg-[#FF8AC4] shadow-[inset_0_2px_0_rgba(255,255,255,.55),2px_3px_0_#FAF6F0]"
+                            />
 
                             <div className="flex min-w-0 flex-col gap-2.5">
                                 <span className="flex flex-wrap items-center gap-2.5">
@@ -324,10 +193,11 @@ const MajorPatch = () => {
                                             : right
                                                 ? "grid-cols-[minmax(0,1.22fr)_minmax(0,.78fr)] gap-11"
                                                 : "grid-cols-[minmax(0,.78fr)_minmax(0,1.22fr)] gap-11",
-                                        "@max-[641px]:grid-cols-1 @max-[641px]:gap-5",
+                                        // A caption that no longer fits beside its screenshots goes below them.
+                                        "@max-[769px]:gap-7 @max-[561px]:grid-cols-1 @max-[561px]:gap-5",
                                     )}
                                 >
-                                    <div className={cn("flex flex-col gap-2.5", right && !row.wide && "order-2 @max-[641px]:order-0")}>
+                                    <div className={cn("flex flex-col gap-2.5", right && !row.wide && "order-2", "@max-[561px]:order-2")}>
                                         <span className="flex items-center gap-2.5">
                                             <span className="grid place-items-center size-10 rounded-full border-[2.5px] border-[#1A1418] bg-[#FF8AC4] shadow-[inset_0_2px_0_rgba(255,255,255,.55),2px_3px_0_#FAF6F0] font-bold text-[15px] leading-none text-[#1A1418]">
                                                 {String(index + 1).padStart(2, "0")}
@@ -366,7 +236,7 @@ const MajorPatch = () => {
                                 <span lang="ko" className="font-korean font-bold text-[13px] leading-none text-(--muted)">{section.ko}</span>
                             </div>
 
-                            <div className="grid grid-cols-3 gap-6 @max-[641px]:grid-cols-1">
+                            <div className="grid grid-cols-3 gap-6 @max-[769px]:gap-4 @max-[561px]:grid-cols-1 @max-[561px]:gap-7">
                                 {section.cards.map((card, index) => (
                                     <article
                                         key={card.t}
@@ -374,13 +244,15 @@ const MajorPatch = () => {
                                             "mp-rv flex flex-col gap-3.5 pt-3 px-3 pb-5 rounded-[23px]",
                                             "border-2 border-(--ink) bg-(--face) text-(--face-ink) shadow-[5px_5px_0_0_#FF8AC4,5px_5px_0_2px_var(--ink)]",
                                             "will-change-transform transition-[translate,rotate] duration-420 ease-(--ease-pop) hover:-translate-y-1 hover:rotate-0",
+                                            // Stacked, a card keeps about its desktop size instead of filling the row.
+                                            "@max-[561px]:w-full @max-[561px]:max-w-75 @max-[561px]:mx-auto",
                                             index % 2 === 0 ? "rotate-[-.6deg]" : "rotate-[.6deg]",
                                         )}
                                     >
                                         <div className="aspect-4/3 overflow-hidden rounded-[15px] border-2 border-[#1A1418] bg-[#DCD6D2]">
                                             <img src={patchImage(card.img)} alt="" width={500} height={375} loading="lazy" decoding="async" className="block size-full object-cover" />
                                         </div>
-                                        <h3 className="m-0 px-1.5 font-bold text-[22px] leading-[1.15]">{card.t}</h3>
+                                        <h3 className="m-0 px-1.5 font-bold text-[22px] @max-[769px]:text-[19px] @max-[561px]:text-[22px] leading-[1.15]">{card.t}</h3>
                                         <p className="m-0 px-1.5 font-medium text-[15px] leading-[1.55] text-pretty text-(--muted)">{card.p}</p>
                                     </article>
                                 ))}
@@ -394,7 +266,7 @@ const MajorPatch = () => {
                         <div className="mx-auto flex max-w-280 flex-col gap-11">
                             <div
                                 className={cn(
-                                    "mp-rv grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] items-center gap-7 p-7 rounded-[28px] rotate-[-.6deg] @max-[641px]:grid-cols-1",
+                                    "mp-rv grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] items-center gap-7 p-7 rounded-[28px] rotate-[-.6deg] @max-[561px]:grid-cols-1 @max-[561px]:p-5",
                                     "border-[2.5px] border-[#1A1418] bg-(--face) text-(--face-ink) shadow-[7px_7px_0_0_#FF8AC4,7px_7px_0_2.5px_#1A1418]",
                                 )}
                             >
@@ -418,7 +290,7 @@ const MajorPatch = () => {
                                         <h3 className="m-0 font-bold text-2xl leading-none">{group.t}</h3>
                                         <span lang="ko" className="font-korean font-bold text-[13px] leading-none text-(--group)">{group.ko}</span>
                                     </div>
-                                    <div className="grid grid-cols-3 gap-x-7 gap-y-5.5 @max-[641px]:grid-cols-1">
+                                    <div className="grid grid-cols-3 gap-x-7 gap-y-5.5 @max-[641px]:gap-x-5 @max-[521px]:grid-cols-1">
                                         {group.items.map((item) => (
                                             <div key={item.t} className="flex flex-col gap-1.5">
                                                 <span className="font-bold text-[17px] leading-tight">{item.t}</span>

@@ -4,6 +4,7 @@ date: 2026-12-13
 description: The biggest update yet: InkIt, a new look for every page and Idol XP.
 image: cdn:/images/idols/winter.webp
 imageAlt: Winter of aespa
+cover: patch-banner
 tag: Update
 pinned: true
 ko: 잉크

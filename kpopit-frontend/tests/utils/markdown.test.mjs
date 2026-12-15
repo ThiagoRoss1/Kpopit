@@ -37,6 +37,13 @@ test('a post without a required field, with a bad date or a foreign thumbnail is
     assert.equal(parseFrontmatter(post({ ...FIELDS, image: `${BUCKET}/x.png` }), { imageOrigin: BUCKET }).data.image, `${BUCKET}/x.png`);
 });
 
+test('a post can name a drawn cover and still keeps its image for link previews', () => {
+    const { data } = parseFrontmatter(post({ ...FIELDS, cover: 'patch-banner' }));
+    assert.equal(data.cover, 'patch-banner');
+    assert.equal(data.image, '/blog/hello/thumb.png');
+    assert.throws(() => parseFrontmatter(post({ ...FIELDS, cover: 'nope' })), /cover must be one of/);
+});
+
 test('tag must be a known one and pinned must be true or false (default false)', () => {
     for (const tag of ['Update', 'Dev log', 'Thoughts', 'News']) assert.equal(parseFrontmatter(post({ ...FIELDS, tag })).data.tag, tag);
     assert.throws(() => parseFrontmatter(post({ ...FIELDS, tag: 'update' })), /tag must be one of/);

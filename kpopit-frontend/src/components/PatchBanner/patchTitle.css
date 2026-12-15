@@ -1,0 +1,24 @@
+/* Patch banner title: ink outline, a pink side and an ink back, all in multiples of --line (the
+   outline's width, set in em next to the font size), so the lettering scales as one piece. */
+.patch-title {
+    text-shadow:
+        calc(var(--line) * -1) calc(var(--line) * -1) 0 var(--ink),
+        calc(var(--line) * 1) calc(var(--line) * -1) 0 var(--ink),
+        calc(var(--line) * -1) calc(var(--line) * 1) 0 var(--ink),
+        calc(var(--line) * 1) calc(var(--line) * 1) 0 var(--ink),
+        0 calc(var(--line) * 1) 0 var(--ink),
+        0 calc(var(--line) * -1) 0 var(--ink),
+        calc(var(--line) * 1) 0 0 var(--ink),
+        calc(var(--line) * -1) 0 0 var(--ink),
+        calc(var(--line) * 0.625) calc(var(--line) * 0.834) 0 #FF8AC4,
+        calc(var(--line) * 1.25) calc(var(--line) * 1.666) 0 #FF8AC4,
+        calc(var(--line) * 1.875) calc(var(--line) * 2.5) 0 #FF8AC4,
+        calc(var(--line) * 0.875) calc(var(--line) * 1.5) 0 var(--ink),
+        calc(var(--line) * 2.875) calc(var(--line) * 1.5) 0 var(--ink),
+        calc(var(--line) * 0.875) calc(var(--line) * 3.5) 0 var(--ink),
+        calc(var(--line) * 2.875) calc(var(--line) * 3.5) 0 var(--ink),
+        calc(var(--line) * 1.875) calc(var(--line) * 3.5) 0 var(--ink),
+        calc(var(--line) * 1.875) calc(var(--line) * 1.5) 0 var(--ink),
+        calc(var(--line) * 2.875) calc(var(--line) * 2.5) 0 var(--ink),
+        calc(var(--line) * 0.875) calc(var(--line) * 2.5) 0 var(--ink);
+}
