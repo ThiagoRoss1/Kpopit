@@ -52,6 +52,7 @@ const FileImage = ({ url, idolId, kind, report }: FileViewProps) => {
 
     return (
         <img
+            draggable={false}
             key={withCors ? "cors" : "plain"}
             src={url}
             alt=""

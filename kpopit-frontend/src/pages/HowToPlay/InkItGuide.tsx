@@ -80,7 +80,7 @@ const InkItGuide = () => {
                                         card.tilt,
                                     )}
                                 >
-                                    <img src={spriteUrl(card.tool)} alt="" className="size-8 [image-rendering:pixelated]" />
+                                    <img draggable={false} src={spriteUrl(card.tool)} alt="" className="size-8 [image-rendering:pixelated]" />
                                 </span>
                             </div>
 

@@ -250,7 +250,7 @@ const MajorPatch = () => {
                                         )}
                                     >
                                         <div className="aspect-4/3 overflow-hidden rounded-[15px] border-2 border-[#1A1418] bg-[#DCD6D2]">
-                                            <img src={patchImage(card.img)} alt="" width={500} height={375} loading="lazy" decoding="async" className="block size-full object-cover" />
+                                            <img draggable={false} src={patchImage(card.img)} alt="" width={500} height={375} loading="lazy" decoding="async" className="block size-full object-cover" />
                                         </div>
                                         <h3 className="m-0 px-1.5 font-bold text-[22px] @max-[769px]:text-[19px] @max-[561px]:text-[22px] leading-[1.15]">{card.t}</h3>
                                         <p className="m-0 px-1.5 font-medium text-[15px] leading-[1.55] text-pretty text-(--muted)">{card.p}</p>
@@ -280,7 +280,7 @@ const MajorPatch = () => {
                                     <p className="m-0 font-medium text-base leading-[1.55] text-(--muted)">Smaller changes that make every day a little better.</p>
                                 </div>
                                 <div className="aspect-16/10 overflow-hidden rounded-[18px] rotate-2 border-2 border-[#1A1418] bg-[#DCD6D2] shadow-[4px_5px_0_#1A1418]">
-                                    <img src={patchImage("/images/idols/joy.webp")} alt="" width={500} height={312} loading="lazy" decoding="async" className="block size-full object-cover" />
+                                    <img draggable={false} src={patchImage("/images/idols/joy.webp")} alt="" width={500} height={312} loading="lazy" decoding="async" className="block size-full object-cover" />
                                 </div>
                             </div>
 

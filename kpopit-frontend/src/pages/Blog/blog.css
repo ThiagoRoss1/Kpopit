@@ -192,6 +192,7 @@
 
 .post-body .post-cta a svg {
     transition: translate 0.4s var(--ease-settle);
+    will-change: transform;
 }
 
 @media (hover: hover) {

@@ -251,7 +251,7 @@ const IdolPage = ({ data, idols }: IdolPageProps) => {
                                         src={cdnImage ?? ""}
                                         alt={`${artistName} photo`}
                                         draggable={false}
-                                        className="idol-photo-image block size-full object-cover transition-[scale] duration-800 ease-(--ease-settle) group-hover:scale-104"
+                                        className="idol-photo-image block size-full object-cover transition-[scale] duration-800 ease-(--ease-settle) transform-gpu group-hover:scale-104"
                                     />
 
                                     {/* A light sweep across the photo on hover */}

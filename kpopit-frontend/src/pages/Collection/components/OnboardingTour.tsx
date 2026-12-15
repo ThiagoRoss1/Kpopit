@@ -352,7 +352,7 @@ export default function OnboardingTour({ night, onClose, onShowSticker }: Onboar
                             type="button"
                             onClick={goNext}
                             className={`collections-press h-8 w-20 cursor-pointer rounded-lg border-2 text-[11px] font-bold uppercase tracking-[0.04em] 
-                            transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon-pink active:translate-x-0.5 active:translate-y-0.5 ${
+                            transition-all duration-150 transform-gpu focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon-pink active:translate-x-0.5 active:translate-y-0.5 ${
                                 night
                                     ? 'border-neon-pink bg-neon-pink text-white shadow-[2px_2px_0px_rgba(255,51,153,0.5)] active:shadow-none'
                                     : 'border-ink bg-neon-pink text-white shadow-[2px_2px_0px_#0a0a0a] active:shadow-none'

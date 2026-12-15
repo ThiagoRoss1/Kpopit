@@ -253,7 +253,7 @@ const PixelatedVictory = (props: PixelatedVictoryProps) => {
                                             rounded-lg border-2 border-ink bg-[#1f1f1f] px-3 py-1.5
                                             text-sm font-semibold text-cream whitespace-normal wrap-break-word leading-snug
                                             shadow-[3px_3px_0_var(--color-neon-pink)] firefox:shadow-none firefox:drop-shadow-[3px_3px_0_var(--neon-pink)]
-                                            opacity-0 -translate-y-1 transition-all duration-150
+                                            opacity-0 -translate-y-1 transition-all duration-150 transform-gpu
                                             group-hover/yname:opacity-100 group-hover/yname:translate-y-0 
                                             ${showYesterdayName ? "opacity-100 translate-y-0" : ""}`}
                                         >
@@ -280,7 +280,7 @@ const PixelatedVictory = (props: PixelatedVictoryProps) => {
             <div className="flex w-full max-xxs:gap-1.5 gap-2 mb-8">
                 <div 
                     className="flex flex-1 flex-col justify-start items-center text-center max-xxs:py-2.5 max-xxs:px-1 py-3 px-2 gap-1 bg-linear-to-r from-[#1f1f1f] to-[#1f1f1f]/90 rounded-3xl
-                    shadow-[3px_3px_0_var(--color-neon-pink)] text-cream hover:translate-y-1 hover:translate-x-1 hover:shadow-[0px_1px_0_var(--color-neon-pink)] transition-all duration-300"
+                    shadow-[3px_3px_0_var(--color-neon-pink)] text-cream transform-gpu hover:translate-y-1 hover:translate-x-1 hover:shadow-[0px_1px_0_var(--color-neon-pink)] transition-all duration-300"
                 >
                     <Img src={TargetAttempt} alt="Attempts Icon" className="size-4 sm:size-6" draggable={false} />
 
@@ -292,7 +292,7 @@ const PixelatedVictory = (props: PixelatedVictoryProps) => {
                     </div>
                 <div 
                     className="flex flex-1 flex-col justify-start items-center text-center max-xxs:py-2.5 max-xxs:px-1 py-3 px-2 gap-1 bg-linear-to-r from-[#1f1f1f] to-[#1f1f1f]/90 rounded-3xl
-                    shadow-[3px_3px_0_var(--color-neon-pink)] text-cream hover:translate-y-1 hover:translate-x-1 hover:shadow-[0px_1px_0_var(--color-neon-pink)] transition-all duration-300"
+                    shadow-[3px_3px_0_var(--color-neon-pink)] text-cream transform-gpu hover:translate-y-1 hover:translate-x-1 hover:shadow-[0px_1px_0_var(--color-neon-pink)] transition-all duration-300"
                 >
                     {calendarDay ? (
                         <CalendarDays className="size-4 sm:size-6" strokeWidth={2.4} aria-hidden />
@@ -307,7 +307,7 @@ const PixelatedVictory = (props: PixelatedVictoryProps) => {
 
                 <div 
                     className="flex flex-1 flex-col justify-start items-center text-center max-xxs:py-2.5 max-xxs:px-1 py-3 px-2 gap-1 bg-linear-to-r from-[#1f1f1f] to-[#1f1f1f]/90 rounded-3xl
-                    shadow-[3px_3px_0_var(--color-neon-pink)] text-cream hover:translate-y-1 hover:translate-x-1 hover:shadow-[0px_1px_0_var(--color-neon-pink)] transition-all duration-300"
+                    shadow-[3px_3px_0_var(--color-neon-pink)] text-cream transform-gpu hover:translate-y-1 hover:translate-x-1 hover:shadow-[0px_1px_0_var(--color-neon-pink)] transition-all duration-300"
                 >
                     <Img src={PositionTrend} alt="Position Icon" className="size-4 sm:size-6" draggable={false} />
 

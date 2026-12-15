@@ -117,13 +117,13 @@ const HintCard = ({ label, guessesLeft, used, disabled, reducedMotion, tilt, tes
 
             {shown === "erase" && (
                 <span aria-hidden className="absolute top-1/2 left-0 z-3 transform-gpu animate-[ikMove_.7s_linear_forwards]">
-                    <img src={spriteUrl("eraser")} alt="" className="inkit-sprite absolute size-11.5 max-w-none transform-gpu animate-[ikWig_.18s_ease-in-out_infinite]" />
+                    <img draggable={false} src={spriteUrl("eraser")} alt="" className="inkit-sprite absolute size-11.5 max-w-none transform-gpu animate-[ikWig_.18s_ease-in-out_infinite]" />
                 </span>
             )}
 
             {shown === "write" && (
                 <span aria-hidden className="absolute top-[44%] left-0 z-3 transform-gpu animate-[ikMove_.9s_linear_forwards]">
-                    <img src={spriteUrl("pen")} alt="" className="inkit-sprite absolute size-11.5 max-w-none translate-x-[-10%] translate-y-[-90%] -rotate-6" />
+                    <img draggable={false} src={spriteUrl("pen")} alt="" className="inkit-sprite absolute size-11.5 max-w-none translate-x-[-10%] translate-y-[-90%] -rotate-6" />
                 </span>
             )}
 

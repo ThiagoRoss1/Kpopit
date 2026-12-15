@@ -70,7 +70,7 @@ const BiasModal = ({ kind, isOpen, onClose, onBack }: { kind: "idol" | "group"; 
                             >
                                 {kind === "idol" && (
                                     <span className="size-9 shrink-0 rounded-lg overflow-hidden bg-[#1a1a1a]">
-                                        {option.image && <img src={option.image} alt="" loading="lazy" className="size-full object-cover" />}
+                                        {option.image && <img draggable={false} src={option.image} alt="" loading="lazy" className="size-full object-cover" />}
                                     </span>
                                 )}
                                 <span className="flex flex-col min-w-0 flex-1">

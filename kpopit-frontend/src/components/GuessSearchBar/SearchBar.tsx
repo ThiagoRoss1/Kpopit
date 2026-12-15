@@ -162,7 +162,7 @@ const SearchBar = (props: SearchBarProps) => {
             onMouseLeave={() => setIsButtonHovered(false)}
               className={`shrink-0 w-10 h-10 text-white font-semibold rounded-full 
                   bg-linear-to-br from-[#b43777]/80 to-[#ce757a]/80 shadow-lg
-                  border border-white/80 transform transition-all ${!isClicked ? "duration-300" : ""} hover:brightness-125 hover:scale-108 
+                  border border-white/80 transform-gpu transition-all ${!isClicked ? "duration-300" : ""} hover:brightness-125 hover:scale-108
                   hover:border-white hover:cursor-pointer hover:bg-linear-to-br hover:from-[#b43777] hover:to-[#ce757a] hover:rotate-15`}
               onClick={() => {
                 
@@ -285,6 +285,7 @@ const SearchBar = (props: SearchBarProps) => {
                 >
                   {suggestion.image_path && (
                     <motion.img 
+                    draggable={false}
                     src={`${import.meta.env.VITE_IMAGE_BUCKET_URL}${suggestion.image_path}?v=${suggestion.image_version}`}
                     alt={"Idol image"}
                     className="size-11 object-cover rounded-full border border-white"

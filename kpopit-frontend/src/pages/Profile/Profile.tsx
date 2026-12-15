@@ -188,7 +188,7 @@ const ProfileView = ({ profile, viewerKey }: { profile: VisibleProfile; viewerKe
                                     className={cn(
                                         "pp-focus box-border flex flex-none @max-[581px]:flex-1 items-center justify-center gap-1.75",
                                         "min-w-31 @max-[581px]:min-w-0 h-10 px-4.5 @max-[581px]:px-2 rounded-full border-2 font-bold text-sm cursor-pointer",
-                                        "transition-[background-color,border-color,color] duration-300 active:translate-y-px",
+                                        "transition-[background-color,border-color,color] duration-300 transform-gpu active:translate-y-px",
                                         isOn
                                             ? "border-(--ink) bg-(--side) text-[#1A1418] shadow-(--in-pink)"
                                             : "border-transparent bg-transparent text-(--chip-ink) hover:bg-(--chip-hover)",
@@ -277,7 +277,7 @@ const IdolXpButton = ({ hero, isOwner }: { hero: ProfileHeroXp; isOwner: boolean
             <span
                 aria-hidden
                 className={cn(
-                    "relative box-border flex-none w-7 h-7.5 overflow-hidden rounded-[9px_9px_11px_11px] origin-[50%_90%]",
+                    "relative box-border flex-none w-7 h-7.5 overflow-hidden rounded-[9px_9px_11px_11px] origin-[50%_90%] transform-gpu",
                     "border-2 border-[#1A1418] bg-[#FFFDFA]",
                     "group-hover/xp:animate-[profileJarWobble_.8s_var(--ease-pop)_both]",
                 )}
@@ -285,7 +285,7 @@ const IdolXpButton = ({ hero, isOwner }: { hero: ProfileHeroXp; isOwner: boolean
                 <span
                     className={cn(
                         "absolute inset-x-0 bottom-0 h-[58%] origin-bottom border-t-2 border-[#1A1418] bg-[#FF8AC4]",
-                        "transition-[scale] duration-600 ease-[cubic-bezier(.34,1.4,.64,1)] group-hover/xp:scale-y-125",
+                        "transition-[scale] duration-600 ease-[cubic-bezier(.34,1.4,.64,1)] transform-gpu group-hover/xp:scale-y-125",
                     )}
                 />
                 <span className="profile-bubble absolute left-1.5 bottom-1 size-1 rounded-[9px] bg-[#FFFDFA]" />
@@ -300,7 +300,7 @@ const IdolXpButton = ({ hero, isOwner }: { hero: ProfileHeroXp; isOwner: boolean
 
                 <span className="box-border w-30 h-1.75 overflow-hidden rounded-full border-[1.5px] border-(--ink) bg-(--panel)">
                     <span
-                        className="block h-full origin-left bg-neon-pink transition-[scale] duration-700 ease-(--ease-settle) group-hover/xp:scale-x-112"
+                        className="block h-full origin-left bg-neon-pink transition-[scale] duration-700 ease-(--ease-settle) transform-gpu group-hover/xp:scale-x-112"
                         style={{ width: `${Math.round(Math.min(1, progress) * 100)}%` }}
                     />
                 </span>

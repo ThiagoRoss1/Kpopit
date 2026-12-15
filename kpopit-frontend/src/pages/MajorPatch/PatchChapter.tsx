@@ -172,6 +172,7 @@ const PatchChapter = ({ chapter, number, showNext }: PatchChapterProps) => {
                                     >
                                         <div className="aspect-16/10 overflow-hidden rounded-[13px] border-2 border-[#1A1418] bg-[#DCD6D2]">
                                             <img
+                                                draggable={false}
                                                 src={patchImage(stop.img)}
                                                 alt=""
                                                 width={640}

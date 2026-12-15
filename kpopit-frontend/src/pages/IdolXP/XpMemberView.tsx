@@ -298,7 +298,7 @@ const XpMemberView = ({ state, stateKey, idols: idolList, username }: MemberView
                         <Search
                             size={18}
                             strokeWidth={2.6}
-                            className="shrink-0 transition-[rotate,scale] duration-450 ease-(--ease-pop) group-focus-within/search:-rotate-12 group-focus-within/search:scale-110"
+                            className="shrink-0 transition-[rotate,scale] duration-450 ease-(--ease-pop) transform-gpu group-focus-within/search:-rotate-12 group-focus-within/search:scale-110"
                         />
 
                         <input

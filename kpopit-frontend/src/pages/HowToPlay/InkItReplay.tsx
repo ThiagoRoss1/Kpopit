@@ -230,6 +230,7 @@ const InkItReplay = ({ exact }: { exact: boolean }) => {
 
                 <span ref={spriteRef} data-on="0" aria-hidden className="group/sprite pointer-events-none absolute top-0 left-0 z-3 size-0 will-change-transform">
                     <img
+                        draggable={false}
                         ref={spriteImageRef}
                         src={spriteUrl("pencil")}
                         alt=""
@@ -266,7 +267,7 @@ const InkItReplay = ({ exact }: { exact: boolean }) => {
                             )}
                         >
                             <span className="grid place-items-center size-8.5 rounded-full border-2 border-[#1A1418] bg-[#FFFDFA]">
-                                <img src={spriteUrl("pencil")} alt="" className="size-6.5 [image-rendering:pixelated]" />
+                                <img draggable={false} src={spriteUrl("pencil")} alt="" className="size-6.5 [image-rendering:pixelated]" />
                             </span>
                             Start drawing
                         </button>
@@ -292,7 +293,7 @@ const InkItReplay = ({ exact }: { exact: boolean }) => {
                                 !isActive && (isLocked ? "bg-(--chip-hover) text-(--muted)" : "bg-(--chip) text-(--chip-ink)"),
                             )}
                         >
-                            <img src={spriteUrl(tool)} alt="" className={cn("size-6.5 [image-rendering:pixelated]", isLocked && "opacity-40")} />
+                            <img draggable={false} src={spriteUrl(tool)} alt="" className={cn("size-6.5 [image-rendering:pixelated]", isLocked && "opacity-40")} />
                             {TOOL_INFO[tool].name}
 
                             {isLocked && (

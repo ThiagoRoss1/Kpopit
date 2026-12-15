@@ -84,7 +84,7 @@ export function CollectionCard({ collection, night }: { collection: CollectionLi
                     : 'border-ink bg-white shadow-[6px_6px_0px_#0a0a0a]'
             }`}
         >
-            <IntentLink to={albumHref} onIntent={prefetchAlbum} className="relative flex-none transition-transform duration-150 active:scale-95">
+            <IntentLink to={albumHref} onIntent={prefetchAlbum} className="relative flex-none transition-transform duration-150 transform-gpu active:scale-95">
                 <AlbumCoverThumb />
             </IntentLink>
 
