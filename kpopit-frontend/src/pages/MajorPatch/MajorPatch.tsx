@@ -114,7 +114,7 @@ const HeroBanner = () => {
                         className="group/tile relative overflow-hidden bg-[#1A1418] @max-[641px]:aspect-square"
                     >
                         <img
-                            src={tile.cdn ? patchImage(tile.src) : tile.src}
+                            src={patchImage(tile.src)}
                             alt=""
                             width={500}
                             height={500}

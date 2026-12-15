@@ -92,8 +92,10 @@ export const ICONS = {
 
 /** Idol photos on the image bucket (resolved with resolveCdnUrl). */
 const idol = (name: string) => `/images/idols/${name}.webp`;
-/** The page's own images, copied from the design handoff into public/. */
+/** Art that exists only for this page (the before/after screenshots), in public/. */
 const own = (name: string) => `/major-patch/${name}.webp`;
+/** A layer of the How to play demo drawing (patchImage holds the files). */
+const inkitDemo = (layer: "photo" | "pen" | "pencil") => `inkit-demo:${layer}`;
 
 const PEN_ROUND = BALANCE.tools.pen.unlockRound;
 const PAINT_ROUND = BALANCE.tools.paint.unlockRound;
@@ -103,9 +105,9 @@ export const CHAPTERS: Chapter[] = [
         id: "inkit", nav: "InkIt", tag: "NEW MODE", ko: "잉킷", lead: "Say hello to", title: "InkIt", icon: ICONS.brush, band: 0, ship: "yes",
         sum: "A new daily mode where you draw to reveal the idol, and guess when you recognise them.",
         stops: [
-            { t: "Draw to reveal", p: "The photo hides under a blank sheet. Your strokes uncover it.", icon: ICONS.brush, img: own("ahyeon-pencil"), ship: "yes" },
-            { t: "New tools as you guess", p: `Start with a rough pencil. The pen unlocks at round ${PEN_ROUND} and paint at round ${PAINT_ROUND}.`, icon: ICONS.pen, img: own("ahyeon-pen"), ship: "yes" },
-            { t: "Same idol for everyone", p: "One answer a day, like every KpopIt mode.", icon: ICONS.users, img: own("ahyeon"), ship: "yes" },
+            { t: "Draw to reveal", p: "The photo hides under a blank sheet. Your strokes uncover it.", icon: ICONS.brush, img: inkitDemo("pencil"), ship: "yes" },
+            { t: "New tools as you guess", p: `Start with a rough pencil. The pen unlocks at round ${PEN_ROUND} and paint at round ${PAINT_ROUND}.`, icon: ICONS.pen, img: inkitDemo("pen"), ship: "yes" },
+            { t: "Same idol for everyone", p: "One answer a day, like every KpopIt mode.", icon: ICONS.users, img: inkitDemo("photo"), ship: "yes" },
         ],
         callout: { sticker: "INTRODUCING THE INK", text: "Calm, steady strokes stretch your ink further.", note: true },
         next: "Now level them up...",
@@ -152,7 +154,7 @@ export const MEDIUM: Medium[] = [
     {
         id: "follows", nav: "Follows you", lead: "Pick up where you left off", title: "Your game follows you", ko: "어디서나 이어서", ship: "yes",
         cards: [
-            { t: "Resume anywhere", p: "With an account, start on your phone and finish on your laptop.", img: own("karina"), ship: "yes" },
+            { t: "Resume anywhere", p: "With an account, start on your phone and finish on your laptop.", img: idol("karina"), ship: "yes" },
             { t: "Saved as you play", p: "Every guess is saved the moment you make it. Refreshing never loses one.", img: idol("ako"), ship: "yes" },
             { t: "Counted fairly", p: "Attempts are counted on our side, so scores and one-shots are always right.", img: idol("jia"), ship: "yes" },
         ],
@@ -160,9 +162,9 @@ export const MEDIUM: Medium[] = [
     {
         id: "pages", nav: "New pages", lead: "Somewhere to read", title: "New pages", ko: "새 페이지", ship: "yes",
         cards: [
-            { t: "How to play", p: "The rules of every mode, with live examples.", img: own("kazuha"), ship: "yes" },
-            { t: "Changelog and Blog", p: "Every update in one place, and longer posts.", img: own("yunjin"), ship: "yes" },
-            { t: "About and FAQ", p: "The story behind KpopIt, and quick answers.", img: own("chaewon"), ship: "yes" },
+            { t: "How to play", p: "The rules of every mode, with live examples.", img: idol("kazuha"), ship: "yes" },
+            { t: "Changelog and Blog", p: "Every update in one place, and longer posts.", img: idol("yunjin"), ship: "yes" },
+            { t: "About and FAQ", p: "The story behind KpopIt, and quick answers.", img: idol("chaewon"), ship: "yes" },
         ],
     },
 ];

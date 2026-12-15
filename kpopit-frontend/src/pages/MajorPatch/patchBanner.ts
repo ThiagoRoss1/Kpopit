@@ -96,8 +96,6 @@ const RULED_LINES = "repeating-linear-gradient(180deg,transparent 0 34px,rgba(25
 export interface BannerTile {
     area: "a" | "b" | "d" | "e";
     src: string;
-    /** Photo on the image bucket (true) or one of the page's own files. */
-    cdn: boolean;
     label: string;
     tag: "NEW" | "REVAMP";
     tilt: string;
@@ -110,8 +108,8 @@ export interface BannerTile {
 
 /** The four corner tiles around InkIt (the centre tile is drawn by the page). */
 export const BANNER_TILES: BannerTile[] = [
-    { area: "a", src: "/images/idols/zzone.webp", cdn: true, label: "Idol XP", tag: "NEW", tilt: "-3deg", back: [], front: XP_FRONT },
-    { area: "b", src: "/images/idols/juun.webp", cdn: true, label: "Calendar", tag: "NEW", tilt: "3deg", back: [], front: CALENDAR_FRONT },
-    { area: "d", src: "/major-patch/haruna.webp", cdn: false, label: "Profile", tag: "REVAMP", tilt: "2deg", back: PROFILE_BACK, front: PROFILE_FRONT, cut: "/major-patch/cut-haruna.webp" },
-    { area: "e", src: "/major-patch/gehlee.webp", cdn: false, label: "Blog", tag: "NEW", tilt: "-2deg", back: BLOG_BACK, front: BLOG_FRONT, cut: "/major-patch/cut-gehlee.webp", over: RULED_LINES },
+    { area: "a", src: "/images/idols/zzone.webp", label: "Idol XP", tag: "NEW", tilt: "-3deg", back: [], front: XP_FRONT },
+    { area: "b", src: "/images/idols/juun.webp", label: "Calendar", tag: "NEW", tilt: "3deg", back: [], front: CALENDAR_FRONT },
+    { area: "d", src: "/images/idols/haruna.webp", label: "Profile", tag: "REVAMP", tilt: "2deg", back: PROFILE_BACK, front: PROFILE_FRONT, cut: "/major-patch/cut-haruna.webp" },
+    { area: "e", src: "/images/idols/gehlee.webp", label: "Blog", tag: "NEW", tilt: "-2deg", back: BLOG_BACK, front: BLOG_FRONT, cut: "/major-patch/cut-gehlee.webp", over: RULED_LINES },
 ];
