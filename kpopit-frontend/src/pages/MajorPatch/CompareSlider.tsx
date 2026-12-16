@@ -54,7 +54,7 @@ const CompareSlider = ({ row }: { row: RedesignRow }) => {
     return (
         <div className="flex flex-col gap-2.5">
             <div aria-hidden className="flex justify-between gap-2.5">
-                <span className="px-2.75 py-1.25 rounded-lg border-2 border-[#FAF6F0] bg-[#2F2B2F] -rotate-3 font-bold text-[11px] leading-none tracking-[.12em] text-[#FAF6F0]">
+                <span className="px-2.75 py-1.25 rounded-lg border-2 border-cream bg-[#2F2B2F] -rotate-3 font-bold text-[11px] leading-none tracking-[.12em] text-cream">
                     BEFORE
                 </span>
                 <span className="px-2.75 py-1.25 rounded-lg border-2 border-[#1A1418] bg-[#FF8AC4] shadow-[2px_2.5px_0_#FAF6F0] rotate-3 font-bold text-[11px] leading-none tracking-[.12em] text-[#1A1418]">
@@ -80,9 +80,9 @@ const CompareSlider = ({ row }: { row: RedesignRow }) => {
                 className={cn(
                     "mp-compare group/cmp relative overflow-hidden touch-pan-y cursor-ew-resize select-none",
                     // The ink of this band's lettering: the usual #1A1418 disappears on the graphite ground.
-                    "border-[2.5px] border-[#FAF6F0] bg-[#DCD6D2] shadow-[5px_5px_0_0_#FF8AC4,5px_5px_0_2px_#0A0A0A] transform-gpu",
+                    "border-[2.5px] border-cream bg-[#DCD6D2] shadow-[5px_5px_0_0_#FF8AC4,5px_5px_0_2px_#0A0A0A] transform-gpu",
                     row.wide ? "rounded-[14px]" : "rounded-[18px]",
-                    "focus-visible:outline-3 focus-visible:outline-[#FF3399] focus-visible:outline-offset-3",
+                    "focus-visible:outline-3 focus-visible:outline-neon-pink focus-visible:outline-offset-3",
                 )}
             >
                 <img

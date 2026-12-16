@@ -235,7 +235,7 @@ const InkItReplay = ({ exact }: { exact: boolean }) => {
                         src={spriteUrl("pencil")}
                         alt=""
                         className={cn(
-                            "block size-11 max-w-none [image-rendering:pixelated] origin-[12%_88%] -translate-x-[12%] -translate-y-[88%]",
+                            "block size-11 max-w-none [image-rendering:pixelated] origin-[12%_88%] translate-x-[-12%] translate-y-[-88%]",
                             "transition-opacity duration-250 group-data-[on=0]/sprite:opacity-0",
                             "group-data-[on=1]/sprite:animate-[howToPlaySpriteWobble_0.42s_ease-in-out_infinite]",
                         )}
@@ -307,7 +307,7 @@ const InkItReplay = ({ exact }: { exact: boolean }) => {
             </div>
 
             <div className="flex items-center gap-2.5 w-full">
-                <span className="font-bold text-xs tracking-[.1em]">INK</span>
+                <span className="font-bold text-xs tracking-widest">INK</span>
 
                 <div className="flex-1 h-3.5 overflow-hidden rounded-full border-2 border-(--ink) bg-(--chip-hover)">
                     <div ref={inkFillRef} className="h-full origin-left bg-[#FF70B8] transition-[scale] ease-out will-change-transform" />

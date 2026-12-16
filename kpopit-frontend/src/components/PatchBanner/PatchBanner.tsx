@@ -48,7 +48,7 @@ const TileTag = ({ tile, variant }: { tile: BannerTile; variant: BannerVariant }
                 className={cn(
                     "px-[.6em] py-[.32em] rounded-[.6em] border-[.14em] border-[#1A1418]",
                     "font-bold text-[.6em] leading-none tracking-widest",
-                    tile.tag === "REVAMP" ? "bg-[#FFD64F]" : "bg-[#FF3399]",
+                    tile.tag === "REVAMP" ? "bg-[#FFD64F]" : "bg-neon-pink",
                 )}
             >
                 {tile.tag}
@@ -214,7 +214,7 @@ const PatchBanner = ({ variant, eager = false }: PatchBannerProps) => {
     if (!isHero) return <div aria-hidden className="@container/banner size-full">{stage}</div>;
 
     return (
-        <div className="@container/banner w-full max-w-320">
+        <div className="@container/banner w-full max-w-7xl">
             <div
                 className={cn(
                     "relative aspect-1280/560 overflow-hidden rounded-[28px] border-3 border-[#1A1418] bg-[#1A1418] text-left",

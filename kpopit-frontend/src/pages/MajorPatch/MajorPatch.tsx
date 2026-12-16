@@ -144,25 +144,25 @@ const MajorPatch = () => {
                     id="redesign"
                     aria-labelledby="redesign-title"
                     className={cn(
-                        "mp-redesign relative scroll-mt-32 border-t-3 border-[#1A1418] pt-21.5 pb-24 text-[#FAF6F0]",
+                        "mp-redesign relative scroll-mt-32 border-t-3 border-[#1A1418] pt-21.5 pb-24 text-cream",
                         "bg-(--mp-rd-bg) bg-[radial-gradient(rgba(255,255,255,.05)_1.2px,transparent_1.6px)] bg-size-[19px_19px]",
                         SECTION_PAD,
                     )}
                 >
-                    <BandNumber number={patch.chapters.length + 1} className="bg-[#FF3399] shadow-[inset_0_3px_0_rgba(255,255,255,.55),3px_4px_0_#FF8AC4]" />
+                    <BandNumber number={patch.chapters.length + 1} className="bg-neon-pink shadow-[inset_0_3px_0_rgba(255,255,255,.55),3px_4px_0_#FF8AC4]" />
 
                     <div className="mx-auto flex max-w-280 flex-col gap-16 @max-[561px]:gap-14">
                         <div className={SECTION_HEAD}>
                             <ChapterIcon
                                 path={ICONS.columns}
                                 number={patch.chapters.length + 1}
-                                className="border-[#FAF6F0] bg-[#2F2B2F] text-[#FF8AC4] shadow-[6px_6px_0_0_#FF8AC4]"
+                                className="border-cream bg-[#2F2B2F] text-[#FF8AC4] shadow-[6px_6px_0_0_#FF8AC4]"
                                 numberClassName="bg-[#FF8AC4] shadow-[inset_0_2px_0_rgba(255,255,255,.55),2px_3px_0_#FAF6F0]"
                             />
 
                             <div className="flex min-w-0 flex-col gap-2.5">
                                 <span className="flex flex-wrap items-center gap-2.5">
-                                    <span className="px-2.75 py-1.25 rounded-lg border-2 border-[#FAF6F0] bg-[#FF3399] -rotate-2 font-bold text-xs leading-none tracking-[.12em] text-[#1A1418]">
+                                    <span className="px-2.75 py-1.25 rounded-lg border-2 border-cream bg-neon-pink -rotate-2 font-bold text-xs leading-none tracking-[.12em] text-[#1A1418]">
                                         REDESIGN
                                     </span>
                                     <span lang="ko" className="font-korean font-bold text-[13px] leading-none text-[#FF8AC4]">리디자인</span>

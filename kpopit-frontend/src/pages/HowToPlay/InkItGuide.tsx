@@ -114,7 +114,7 @@ const InkItGuide = () => {
                                 style={{ left: `${(BOOST_START * 100).toFixed(2)}%` }}
                                 className="absolute top-0 right-0 flex flex-col items-center gap-1 @max-[641px]:hidden"
                             >
-                                <span className="px-2.25 py-1 rounded-full border-2 border-[#1A1418] bg-[#FF3399] shadow-[2px_2px_0_#1A1418] font-bold text-[11px] leading-none text-[#1A1418] whitespace-nowrap -rotate-3">
+                                <span className="px-2.25 py-1 rounded-full border-2 border-[#1A1418] bg-neon-pink shadow-[2px_2px_0_#1A1418] font-bold text-[11px] leading-none text-[#1A1418] whitespace-nowrap -rotate-3">
                                     {boostLabel(exact)}
                                 </span>
                                 <span className="self-stretch h-2 mx-1.5 rounded-t-md border-2 border-b-0 border-(--ink)" />
@@ -129,7 +129,7 @@ const InkItGuide = () => {
                                         style={{ height: bar.height }}
                                         className={cn(
                                             "w-full rounded-[7px_7px_3px_3px] border-2 border-(--ink)",
-                                            bar.isCap ? "border-dashed bg-[repeating-linear-gradient(45deg,#FF3399_0_6px,#FF8AC4_6px_12px)]" : bar.boosted ? "bg-[#FF3399]" : "bg-[#FF8AC4]",
+                                            bar.isCap ? "border-dashed bg-[repeating-linear-gradient(45deg,#FF3399_0_6px,#FF8AC4_6px_12px)]" : bar.boosted ? "bg-neon-pink" : "bg-[#FF8AC4]",
                                         )}
                                     />
                                     <span className="font-bold text-[11px]">{bar.label}</span>
