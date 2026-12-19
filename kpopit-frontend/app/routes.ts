@@ -46,7 +46,7 @@ export default [
     route("calendar", "routes/calendar.tsx"),
     route("idol-xp", "routes/idol-xp.tsx"),
     route("profile/:username", "routes/profile.tsx"),
-    route("major-patch", "routes/major-patch.tsx"),
+    route("ink-the-stage", "routes/ink-the-stage.tsx"),
     ...(ADMIN_ROUTE ? [route(ADMIN_ROUTE, "routes/admin.tsx")] : []),
     ...(DEV_TOOLS ? [route("dev/inkit-catalogue", "routes/dev-inkit-catalogue.tsx")] : []),
     // Unknown paths get the 404 page.

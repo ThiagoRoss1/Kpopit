@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { BALANCE } from '../../src/features/inkit/config.ts';
-import { CHAPTERS, NOTES, patchSections, visiblePatch } from '../../src/pages/MajorPatch/patchData.ts';
+import { CHAPTERS, NOTES, patchSections, visiblePatch } from '../../src/pages/MajorPatches/InkTheStage/inkTheStageData.ts';
 import { CHANGELOG } from '../../src/content/changelog.ts';
 
 const ANSWER_LINE = "Today's answer can no longer be read from the site's network traffic.";
@@ -41,7 +41,7 @@ test('the section nav lists every chapter, the redesign, More and the notes once
 });
 
 test('the 2.0 changelog entry links to the patch page and to an existing post', () => {
-    const entry = CHANGELOG.find((item) => item.page?.to === '/major-patch');
+    const entry = CHANGELOG.find((item) => item.page?.to === '/ink-the-stage');
     assert.ok(entry);
     assert.ok(fs.existsSync(new URL(`../../content/blog/${entry.post}.md`, import.meta.url)));
 });

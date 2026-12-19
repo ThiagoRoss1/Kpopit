@@ -1,6 +1,6 @@
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { cn } from "../../lib/utils";
-import type { RedesignRow } from "./patchData";
+import type { RedesignRow } from "./patchTypes";
 
 const STEP = 2;
 const clamp = (value: number) => Math.min(100, Math.max(0, value));

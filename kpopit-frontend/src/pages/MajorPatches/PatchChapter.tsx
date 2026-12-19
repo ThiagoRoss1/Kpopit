@@ -1,5 +1,5 @@
 import { cn } from "../../lib/utils";
-import type { Chapter } from "./patchData";
+import type { Chapter } from "./patchTypes";
 import { patchImage } from "./patchImage";
 import { SECTION_HEAD } from "./patchLooks";
 

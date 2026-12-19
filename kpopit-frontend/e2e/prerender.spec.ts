@@ -119,7 +119,7 @@ test.describe('prerendered pages without JavaScript', () => {
     // The E2E backend runs with INKIT_ENABLED off: no /inkit page in the build or the sitemap.
     expect(locs).not.toContain('https://kpopit.net/inkit');
     expect(fs.existsSync(path.join(FRONTEND, 'build/client/inkit/index.html'))).toBe(false);
-    const pages = ['/', '/classic', '/blurry', '/pixelated', '/idols', '/privacy-policy', '/contact', '/about', '/how-to-play', '/faq', '/blog', '/changelog', '/major-patch', ...BLOG_POSTS, '/albums'];
+    const pages = ['/', '/classic', '/blurry', '/pixelated', '/idols', '/privacy-policy', '/contact', '/about', '/how-to-play', '/faq', '/blog', '/changelog', '/ink-the-stage', ...BLOG_POSTS, '/albums'];
     for (const p of pages) expect(locs).toContain(`https://kpopit.net${p}`);
     expect(locs).toContain(`https://kpopit.net/idols/${idol.id}/${slug(idol)}`);
     const albums = (await (await fetch('http://127.0.0.1:5000/api/albums-page')).json()) as { id: number; name: string; artist_name: string }[];
@@ -136,7 +136,7 @@ test.describe('prerendered pages without JavaScript', () => {
     const text = async (p: string) => (await request.get(`${PREVIEW}${p}`)).text();
     expect(await text('/faq')).toContain('Is KpopIt free to play?');
     expect(await text('/changelog')).toContain('New game mode: Pixelated');
-    const patch = await text('/major-patch');
+    const patch = await text('/ink-the-stage');
     expect(patch).toContain('<title>Ink the Stage · Major Patch 2.0 | KpopIt</title>');
     expect(patch).toContain('Additional update notes');
     expect(patch).not.toContain('noindex');

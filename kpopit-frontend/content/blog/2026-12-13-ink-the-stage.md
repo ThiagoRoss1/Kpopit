@@ -18,4 +18,4 @@ Major Patch 2.0 is here, and it has a name: Ink the Stage. It's the biggest upda
 
 Everything that changed is on the Ink the Stage page, chapter by chapter, with the full patch notes.
 
-[See everything in Ink the Stage](/major-patch)
+[See everything in Ink the Stage](/ink-the-stage)

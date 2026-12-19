@@ -1,77 +1,7 @@
 // Major Patch 2.0 (Ink the Stage): every line of the page as typed data. `ship: "planned"` keeps an
 // item in the data but off the page until it is true for every mode on release day.
-import { BALANCE } from "../../features/inkit/config.ts";
-
-export type Ship = "yes" | "planned";
-export type NoteTag = "NEW" | "CHANGE" | "FIX";
-
-export interface Stop {
-    t: string;
-    p: string;
-    icon: string;
-    img: string;
-    ship: Ship;
-}
-
-export interface Chapter {
-    id: string;
-    nav: string;
-    tag: string;
-    ko: string;
-    lead: string;
-    title: string;
-    icon: string;
-    /** Index into BANDS. */
-    band: number;
-    ship: Ship;
-    sum: string;
-    stops: Stop[];
-    callout?: { sticker: string; text: string; note: boolean };
-    next?: string;
-}
-
-export interface MediumCard {
-    t: string;
-    p: string;
-    img: string;
-    ship: Ship;
-}
-
-export interface Medium {
-    id: string;
-    nav: string;
-    lead: string;
-    title: string;
-    ko: string;
-    ship: Ship;
-    cards: MediumCard[];
-}
-
-export interface MoreGroup {
-    t: string;
-    ko: string;
-    items: { t: string; p: string; ship: Ship }[];
-}
-
-export interface NoteGroup {
-    t: string;
-    ko: string;
-    lines: { tag: NoteTag; txt: string; ship: Ship; bold?: boolean }[];
-}
-
-export interface RedesignRow {
-    k: string;
-    ko: string;
-    p: string;
-    before: string;
-    after: string;
-    /** The screenshot's own aspect ratio (width / height). */
-    ar: string;
-    /** The old screenshot's fit and backing colour when its ratio differs. */
-    beforeFit?: "cover" | "contain";
-    beforeBg?: string;
-    wide?: boolean;
-}
+import { BALANCE } from "../../../features/inkit/config.ts";
+import type { Chapter, Medium, MoreGroup, NoteGroup, NoteTag, RedesignRow, Ship } from "../patchTypes.ts";
 
 /** Lucide-style 24×24 stroke paths. */
 export const ICONS = {

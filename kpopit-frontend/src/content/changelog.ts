@@ -20,7 +20,7 @@ export const CHANGELOG: ChangelogEntry[] = [
         date: "2026-12-13",
         title: "Major Patch 2.0: Ink the Stage",
         post: "2026-12-13-ink-the-stage",
-        page: { to: "/major-patch", label: "See Ink the Stage" },
+        page: { to: "/ink-the-stage", label: "See Ink the Stage" },
         items: [
             { type: "new", text: "InkIt, a new daily mode where you draw to reveal the idol." },
             { type: "new", text: "Idol XP, the calendar for past days and public profiles." },

@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import PageMeta from "../../components/Seo/PageMeta";
-import { PressLink } from "../../components/buttons/PressButton";
-import { MAJOR_PATCH } from "../../components/NavBar/navigation";
-import PatchBanner from "../../components/PatchBanner/PatchBanner";
-import { cn } from "../../lib/utils";
-import CompareSlider from "./CompareSlider";
-import PatchChapter, { BandNumber, ChapterIcon } from "./PatchChapter";
-import { patchImage } from "./patchImage";
-import { SECTION_HEAD } from "./patchLooks";
-import { ICONS, NOTE_TAG_COLORS, REDESIGN, patchSections, visiblePatch } from "./patchData";
-import "./majorPatch.css";
+import PageMeta from "../../../components/Seo/PageMeta";
+import { PressLink } from "../../../components/buttons/PressButton";
+import { MAJOR_PATCH } from "../../../components/NavBar/navigation";
+import PatchBanner from "../../../components/PatchBanner/PatchBanner";
+import { cn } from "../../../lib/utils";
+import CompareSlider from "../CompareSlider";
+import PatchChapter, { BandNumber, ChapterIcon } from "../PatchChapter";
+import { patchImage } from "../patchImage";
+import { SECTION_HEAD } from "../patchLooks";
+import { ICONS, NOTE_TAG_COLORS, REDESIGN, patchSections, visiblePatch } from "./inkTheStageData";
+import "../majorPatch.css";
 
 export const PATCH_TITLE = `${MAJOR_PATCH.name} · Major Patch ${MAJOR_PATCH.version} | KpopIt`;
 export const PATCH_DESCRIPTION = `Major Patch ${MAJOR_PATCH.version}, ${MAJOR_PATCH.name}: InkIt, a new draw-to-reveal mode, a new look for every page and Idol XP.`;
@@ -105,7 +105,7 @@ const SectionNav = ({ sections, active, onJump }: { sections: { id: string; labe
 const SECTION_PAD = "px-12 @max-[901px]:px-7 @max-[641px]:px-4";
 const H2_SIZE = "text-[56px] @max-[901px]:text-[44px] @max-[641px]:text-[34px]";
 
-const MajorPatch = () => {
+const InkTheStage = () => {
     const patch = useMemo(() => visiblePatch(), []);
     const sections = useMemo(() => patchSections(patch), [patch]);
     const active = useSectionSpy(sections.map((section) => section.id));
@@ -370,4 +370,4 @@ const MajorPatch = () => {
     );
 };
 
-export default MajorPatch;
+export default InkTheStage;

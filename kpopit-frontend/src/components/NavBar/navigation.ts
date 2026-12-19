@@ -42,13 +42,13 @@ export interface NavRow {
     wip?: boolean;
 }
 
-// The current major patch: the About menu card ("<name> is here") and the /major-patch page.
+// The current major patch: the About menu card ("<name> is here") and its page.
 export const MAJOR_PATCH = {
     show: true,
     version: "2.0",
     name: "Ink the Stage",
     tagline: "Major Patch 2.0: InkIt, a new look and Idol XP",
-    href: "/major-patch",
+    href: "/ink-the-stage",
 };
 
 export const GAME_ROWS: NavRow[] = [
