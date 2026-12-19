@@ -125,12 +125,10 @@ const InkTheStage = () => {
                 <header className={cn("relative flex flex-col items-center gap-7.5 pt-12 pb-10 text-center @max-[641px]:pt-7", SECTION_PAD)}>
                     <PatchBanner variant="hero" eager />
                     <p className="m-0 mt-1.5 max-w-225 font-bold text-[clamp(24px,3.4cqi,40px)] leading-[1.15] text-balance">
-                        New ways to play, new ways to grow.
-                        <br />
-                        Same idol at midnight.
+                        Grab some ink, the canvas is waiting
                     </p>
                     <p className="m-0 max-w-160 font-medium text-base leading-[1.6] text-pretty text-(--muted)">
-                        {`Major Patch ${MAJOR_PATCH.version}, ${MAJOR_PATCH.name}, is the biggest KpopIt update yet. Your game now follows you between devices, the new pages have a whole new look, and there's more to collect, track and level up every day.`}
+                        {`Draw to reveal an idol, catch up on the days you missed, and level up your bias with every game you finish. Here's everything new in Major Patch ${MAJOR_PATCH.version}.`}
                     </p>
                 </header>
 
