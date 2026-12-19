@@ -22,3 +22,29 @@
         calc(var(--line) * 2.875) calc(var(--line) * 2.5) 0 var(--ink),
         calc(var(--line) * 0.875) calc(var(--line) * 2.5) 0 var(--ink);
 }
+
+/* ---------- Entrance (the page's banner only) ---------- */
+
+/* Slides only, never scales: a scale resizes each photo's layer on its own, and the lines between
+   the tiles flickered. */
+@keyframes patchSlideUp {
+    from {
+        translate: 0 24px;
+        opacity: 0;
+    }
+
+    60% {
+        opacity: 1;
+    }
+}
+
+@keyframes patchRise {
+    from {
+        translate: 0 20px;
+        opacity: 0;
+    }
+
+    60% {
+        opacity: 1;
+    }
+}

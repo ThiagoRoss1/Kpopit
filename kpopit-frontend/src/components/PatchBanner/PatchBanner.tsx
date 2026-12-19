@@ -2,7 +2,7 @@ import { cn } from "../../lib/utils";
 import { resolveCdnUrl } from "../../utils/imageUrl";
 import { MAJOR_PATCH } from "../NavBar/navigation";
 import { BANNER_TILES, type BannerDeco, type BannerTile } from "./bannerTiles";
-import "./patchTitle.css";
+import "./patchBanner.css";
 
 /** "hero" is the patch page's header; "cover" fills a blog cover's frame (decorative, no tagline). */
 type BannerVariant = "hero" | "cover";
@@ -13,6 +13,16 @@ const TILE_PHOTO = "absolute inset-0 block size-full object-cover transition-[sc
 const TILE_ZOOM: Record<BannerVariant, string> = {
     hero: "duration-800 group-hover/tile:scale-105",
     cover: "duration-500 group-hover/card:scale-105",
+};
+
+// The entrance, on the page only: the banner slides up and fades in, then its texts rise. Each keeps
+// its own layer, or its edges shift by a fraction of a pixel when the animation ends.
+const ENTER_EASE = "[--enter-ease:cubic-bezier(.25,.7,.25,1)]";
+const ENTER_FRAME = "transform-gpu animate-[patchSlideUp_.6s_var(--ease-arrive)_backwards]";
+const ENTER_TEXT = {
+    badge: "transform-gpu animate-[patchRise_.7s_var(--enter-ease)_.12s_backwards]",
+    title: "transform-gpu animate-[patchRise_.7s_var(--enter-ease)_.2s_backwards]",
+    tagline: "transform-gpu animate-[patchRise_.7s_var(--enter-ease)_.3s_backwards]",
 };
 
 const Deco = ({ deco }: { deco: BannerDeco }) => {
@@ -32,6 +42,8 @@ const TileTag = ({ tile, variant }: { tile: BannerTile; variant: BannerVariant }
             style={{ rotate: tile.tilt }}
             className={cn(
                 "absolute left-1/2 top-[5%] z-2 -translate-x-1/2 flex items-center gap-[.37em] pt-[.37em] pb-[.43em] px-[.74em]",
+                // Its own layer: without one the tilted sticker is redrawn, and jumps, when the photo starts or stops moving.
+                "transform-gpu",
                 "rounded-full border-[.12em] border-[#1A1418] bg-[#FFFDFA] shadow-[.13em_.18em_0_#1A1418]",
                 "font-bold whitespace-nowrap text-[#1A1418]",
                 // The page's stickers stop shrinking where they would be too small to read.
@@ -138,8 +150,10 @@ const PatchBanner = ({ variant, eager = false }: PatchBannerProps) => {
     const stage = (
         <div
             className={cn(
-                "@container grid size-full grid-cols-[1fr_1.45fr_1fr] grid-rows-2 bg-[#1A1418] [grid-template-areas:'a_c_b'_'d_c_e']",
-                isHero ? "gap-0.5" : "gap-[max(1px,.2cqw)]",
+                // isolate: the photos and the shade over them are clipped once, together; clipped one by one,
+                // the photo showed past the shade as a light line along the rounded corner.
+                "@container isolate grid size-full grid-cols-[1fr_1.45fr_1fr] grid-rows-2 bg-[#1A1418] [grid-template-areas:'a_c_b'_'d_c_e']",
+                isHero ? "gap-0.5 pb-px" : "gap-[max(1px,.2cqw)]",
                 isHero && "@max-[601px]/banner:grid-cols-2 @max-[601px]/banner:grid-rows-none @max-[601px]/banner:[grid-template-areas:'c_c'_'a_b'_'d_e']",
             )}
         >
@@ -158,7 +172,8 @@ const PatchBanner = ({ variant, eager = false }: PatchBannerProps) => {
                 className={cn(
                     TITLE_PLACE,
                     isHero && TITLE_PLACE_STACKED,
-                    "relative pointer-events-none bg-[linear-gradient(180deg,rgba(26,20,24,0)_48%,rgba(26,20,24,.88)_92%)]",
+                    // Ends 1px below the photos: sharing their edge left a light line there while the banner slid in.
+                    "relative -mb-px pointer-events-none bg-[linear-gradient(180deg,rgba(26,20,24,0)_48%,rgba(26,20,24,.88)_92%)]",
                 )}
             />
 
@@ -174,6 +189,7 @@ const PatchBanner = ({ variant, eager = false }: PatchBannerProps) => {
                     className={cn(
                         "rounded-full border-2 border-[#1A1418] bg-[#FF8AC4] font-bold tracking-[.12em] text-[#1A1418]",
                         "shadow-[inset_0_2px_0_rgba(255,255,255,.55),2px_3px_0_#1A1418]",
+                        isHero && ENTER_TEXT.badge,
                         isHero
                             ? "px-3.25 py-1.5 text-[clamp(11px,1.05cqw,13px)]"
                             : "px-[1em] py-[.45em] text-[2.1cqw] @max-[420px]/banner:hidden",
@@ -187,6 +203,7 @@ const PatchBanner = ({ variant, eager = false }: PatchBannerProps) => {
                     className={cn(
                         "patch-title puff-ink m-0 pr-[.09em] pb-[.11em] pl-[.02em] -rotate-2",
                         "font-bold whitespace-nowrap text-white",
+                        isHero && ENTER_TEXT.title,
                         isHero
                             ? "text-[8.75cqw] [--line:.0286em] @max-[601px]/banner:text-[13cqw] @max-[601px]/banner:[--line:.045em]"
                             : "text-[11cqw] [--line:.04em]",
@@ -202,6 +219,7 @@ const PatchBanner = ({ variant, eager = false }: PatchBannerProps) => {
                             "px-3 font-caveat font-bold text-[clamp(20px,2.35cqw,30px)] text-balance text-[#FFFDFA]",
                             "@max-[601px]/banner:text-[clamp(18px,5.6cqw,24px)]",
                             "leading-[1.1]",
+                            ENTER_TEXT.tagline,
                         )}
                     >
                         A new mode, a new look and your own idol to level up
@@ -217,7 +235,9 @@ const PatchBanner = ({ variant, eager = false }: PatchBannerProps) => {
         <div className="@container/banner w-full max-w-7xl">
             <div
                 className={cn(
-                    "relative aspect-1280/560 overflow-hidden rounded-[28px] border-3 border-[#1A1418] bg-[#1A1418] text-left",
+                    ENTER_EASE,
+                    ENTER_FRAME,
+                    "relative aspect-1280/560 overflow-hidden rounded-[28px] border-3 border-b-2 border-[#1A1418] bg-[#1A1418] text-left",
                     "shadow-[8px_9px_0_0_#FF8AC4,8px_9px_0_3px_#1A1418]",
                     "@max-[601px]/banner:aspect-auto @max-[601px]/banner:max-w-110 @max-[601px]/banner:mx-auto",
                 )}

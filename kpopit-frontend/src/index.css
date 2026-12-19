@@ -80,6 +80,8 @@
   --tag-text: -0.8px -0.8px 0 #1A1418,0.8px -0.8px 0 #1A1418,-0.8px 0.8px 0 #1A1418,0.8px 0.8px 0 #1A1418,0px 0.8px 0 #1A1418,0px -0.8px 0 #1A1418,0.8px 0px 0 #1A1418,-0.8px 0px 0 #1A1418;
   --cta-text: -1px -1px 0 #1A1418, 1px -1px 0 #1A1418, -1px 1px 0 #1A1418, 1px 1px 0 #1A1418, 0 1px 0 #1A1418, 0 -1px 0 #1A1418, 1px 0 0 #1A1418, -1px 0 0 #1A1418, 0 2px 0 #1A1418, 1px 2px 0 #1A1418, -1px 2px 0 #1A1418;
   --ease-settle: cubic-bezier(.22, 1, .36, 1);
+  /* Entrances of outlined boxes: a short last pixel, where a slow crawl makes the outlines shimmer. */
+  --ease-arrive: cubic-bezier(.25, .6, .6, 1);
   --ease-pop: cubic-bezier(.34, 1.56, .64, 1);
   --ease-bounce: cubic-bezier(.34, 1.3, .64, 1);
 }
