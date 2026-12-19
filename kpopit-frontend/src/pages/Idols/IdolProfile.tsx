@@ -637,7 +637,7 @@ const RelatedIdols = ({ idols }: { idols: IdolsPageData[] }) => {
                         </span>
 
                         <span className="flex flex-col gap-1.25 min-w-0 px-1">
-                            <span className="block pr-1 pb-1.25 puff-ink font-bold text-2xl leading-none text-white text-shadow-(--puff-value) truncate">
+                            <span className="block -mt-1.25 -mb-1.75 -ml-0.5 pt-1.25 pr-1.5 pb-3 pl-0.5 puff-ink font-bold text-2xl leading-none text-white text-shadow-(--puff-value) truncate">
                                 {idol.artist_name}
                             </span>
 

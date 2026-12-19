@@ -214,7 +214,7 @@ const DayPanel = ({ day, mode }: { day: CalendarDay; mode: CalendarMode }) => {
 
                         <div className="flex flex-col flex-1 gap-0.75 min-w-0">
                             <span className="font-semibold text-xs text-(--group)">{`${dayLabel} · ${formatShort(day.date)}`}</span>
-                            <span className="puff-ink pr-1.5 pb-1.5 pl-0.5 font-bold text-[22px] leading-[1.05] text-white text-shadow-(--puff-value) truncate">
+                            <span className="puff-ink -mt-1.25 -mb-0.75 pt-1.25 pr-1.5 pb-2.25 pl-0.5 font-bold text-[22px] leading-[1.05] text-white text-shadow-(--puff-value) truncate">
                                 {isGuessed ? name : hiddenNote}
                             </span>
                             <span className="font-medium text-xs leading-[1.35] text-(--muted)">{status}</span>
