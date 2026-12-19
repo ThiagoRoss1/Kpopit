@@ -248,7 +248,7 @@ const InkTheStage = () => {
                                         className={cn(
                                             "mp-rv flex flex-col gap-3.5 pt-3 px-3 pb-5 rounded-[23px]",
                                             "border-2 border-(--ink) bg-(--face) text-(--face-ink) shadow-[5px_5px_0_0_#FF8AC4,5px_5px_0_2px_var(--ink)]",
-                                            "will-change-transform transition-[translate,rotate] duration-420 ease-(--ease-pop) hover:-translate-y-1 hover:rotate-0",
+                                            "will-change-transform transition-[translate,rotate] duration-420 ease-(--ease-settle) hover:-translate-y-1 hover:rotate-0",
                                             // Stacked, a card keeps about its desktop size instead of filling the row.
                                             "@max-[561px]:w-full @max-[561px]:max-w-75 @max-[561px]:mx-auto",
                                             index % 2 === 0 ? "rotate-[-.6deg]" : "rotate-[.6deg]",

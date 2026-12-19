@@ -27,7 +27,7 @@ const ListCard = ({ to, label, index, animate = true, stagger = true, onIntent, 
 
     return (
         <div
-            className={cn("group", enters && "animate-[puffIn_0.78s_var(--ease-settle)_backwards]")}
+            className={cn("group", enters && "animate-[puffIn_0.5s_var(--ease-arrive)_backwards]")}
             style={enters ? { animationDelay: stagger ? `${Math.min(260 + index * 45, 900)}ms` : "0ms" } : undefined}
         >
             <div
