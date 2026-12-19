@@ -48,6 +48,12 @@ test('flagged FAQ questions only show while their feature is on', () => {
     assert.equal(new Set(FAQ.flatMap((g) => g.items.map((i) => i.question))).size, FAQ.flatMap((g) => g.items).length, 'no duplicate questions');
 });
 
+test('the FAQ names InkIt among the modes only while its flag is on', () => {
+    const modes = (features) => visibleFaq(features).flatMap((g) => g.items).find((i) => i.question === 'What game modes does KpopIt have?').answer;
+    assert.match(modes(ALL_ON), /InkIt/);
+    assert.doesNotMatch(modes(ALL_OFF), /InkIt/);
+});
+
 test('the privacy policy has a date and every section has its short line and body', () => {
     assert.ok(UPDATED.length > 0);
     assert.equal(new Set(PRIVACY.map((s) => s.id)).size, PRIVACY.length);
