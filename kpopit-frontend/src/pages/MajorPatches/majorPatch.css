@@ -4,10 +4,12 @@
 
 .mp-root {
     --mp-rd-bg: #1E1C1F;
+    --mp-ink-stroke: #FF8AC4;
 }
 
 [data-theme="night"] .mp-root {
     --mp-rd-bg: #262226;
+    --mp-ink-stroke: #D42C7F;
 }
 
 /* Chapter bands: ground, accent and the lead / summary colours. */
@@ -159,6 +161,33 @@
         animation: mpIn linear backwards;
         animation-timeline: view();
         animation-range: entry 0% entry 40%;
+    }
+}
+
+/* The headline's ink stroke: the window slides in while the stroke slides back by the same amount,
+   so the ink stays still and only its edge moves, sideways. */
+@keyframes mpInkWindow {
+    from {
+        translate: -100% 0;
+    }
+}
+
+@keyframes mpInkHold {
+    from {
+        translate: 100% 0;
+    }
+}
+
+/* The drops leave the end of the stroke, up and to the right. */
+@keyframes mpInkFlick {
+    from {
+        translate: -0.5em 0.3em;
+        scale: 0.3;
+        opacity: 0;
+    }
+
+    30% {
+        opacity: 1;
     }
 }
 

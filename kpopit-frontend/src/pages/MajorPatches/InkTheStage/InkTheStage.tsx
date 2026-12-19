@@ -8,6 +8,7 @@ import CompareSlider from "../CompareSlider";
 import PatchChapter, { BandNumber, ChapterIcon } from "../PatchChapter";
 import { patchImage } from "../patchImage";
 import { SECTION_HEAD } from "../patchLooks";
+import InkHeadline from "./InkHeadline";
 import { ICONS, NOTE_TAG_COLORS, REDESIGN, patchSections, visiblePatch } from "./inkTheStageData";
 import "../majorPatch.css";
 
@@ -124,9 +125,7 @@ const InkTheStage = () => {
             <div className="mp-root @container relative isolate flex-1 overflow-x-clip text-(--text)">
                 <header className={cn("relative flex flex-col items-center gap-7.5 pt-12 pb-10 text-center @max-[641px]:pt-7", SECTION_PAD)}>
                     <PatchBanner variant="hero" eager />
-                    <p className="m-0 mt-1.5 max-w-225 font-bold text-[clamp(24px,3.4cqi,40px)] leading-[1.15] text-balance">
-                        Grab some ink, the canvas is waiting
-                    </p>
+                    <InkHeadline />
                     <p className="m-0 max-w-160 font-medium text-base leading-[1.6] text-pretty text-(--muted)">
                         {`Draw to reveal an idol, catch up on the days you missed, and level up your bias with every game you finish. Here's everything new in Major Patch ${MAJOR_PATCH.version}.`}
                     </p>
