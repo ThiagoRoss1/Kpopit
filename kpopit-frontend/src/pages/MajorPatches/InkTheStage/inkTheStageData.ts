@@ -17,6 +17,7 @@ export const ICONS = {
     grid: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
     heart: "M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 12 5a5.5 5.5 0 0 0-10 3.5c0 2.3 1.5 4 3 5.5l7 7z",
     pen: "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z",
+    drop: "M12 2.7s6.5 6.6 6.5 11.3a6.5 6.5 0 0 1-13 0C5.5 9.3 12 2.7 12 2.7z",
     columns: "M12 3v18M3 6h6M3 12h6M3 18h6M15 6h6M15 12h6M15 18h6",
 };
 
@@ -37,14 +38,14 @@ export const CHAPTERS: Chapter[] = [
         stops: [
             { t: "Draw to reveal", p: "The photo hides under a blank sheet. Your strokes uncover it.", icon: ICONS.brush, img: inkitDemo("pencil"), ship: "yes" },
             { t: "New tools as you guess", p: `Start with a rough pencil. The pen unlocks at round ${PEN_ROUND} and paint at round ${PAINT_ROUND}.`, icon: ICONS.pen, img: inkitDemo("pen"), ship: "yes" },
-            { t: "Same idol for everyone", p: "One answer a day, like every KpopIt mode.", icon: ICONS.users, img: inkitDemo("photo"), ship: "yes" },
+            { t: "Mind your ink", p: "Ink runs out as you draw. A wrong guess refills it, and hints unlock along the way.", icon: ICONS.drop, img: inkitDemo("photo"), ship: "yes" },
         ],
         callout: { sticker: "INTRODUCING THE INK", text: "Calm, steady strokes stretch your ink further.", note: true },
         next: "Now level them up...",
     },
     {
         id: "xp", nav: "Idol XP", tag: "NEW FEATURE", ko: "아이돌 레벨", lead: "Raise your own", title: "Idol XP", icon: ICONS.up, band: 1, ship: "yes",
-        sum: "Pick an idol and every game you finish helps them level up.",
+        sum: "Pick an idol, and every game you finish levels them up.",
         stops: [
             { t: "Pick an idol", p: "Any idol in the game. Switch anytime, XP stays with each one.", icon: ICONS.heart, img: idol("may"), ship: "yes" },
             { t: "Win to level up", p: "10 levels. 10 XP per finished game, +3 for a one-shot, +1 for 3 tries or fewer, 5 for a calendar game.", icon: ICONS.up, img: idol("nagyung"), ship: "yes" },
@@ -58,8 +59,8 @@ export const CHAPTERS: Chapter[] = [
         next: "Missed a day? No problem...",
     },
     {
-        id: "calendar", nav: "Calendar", tag: "NEW PAGE", ko: "캘린더", lead: "Never miss a day with", title: "Calendar", icon: ICONS.cal, band: 2, ship: "yes",
-        sum: "Every past day of every mode, in one place. No account needed: guests can play past days too.",
+        id: "calendar", nav: "Calendar", tag: "NEW FEATURE", ko: "캘린더", lead: "Never miss a day with", title: "Calendar", icon: ICONS.cal, band: 2, ship: "yes",
+        sum: "Every past day of every mode, in one place. Everyone can play them, with or without an account.",
         stops: [
             { t: "Every past day", p: "Play any day back to each mode's first one.", icon: ICONS.cal, img: idol("yunha"), ship: "yes" },
             { t: "Your marks", p: "See the days you won, started or haven't played yet.", icon: ICONS.check, img: idol("kotoko"), ship: "yes" },
@@ -82,6 +83,14 @@ export const CHAPTERS: Chapter[] = [
 
 export const MEDIUM: Medium[] = [
     {
+        id: "draw", nav: "Daily draw", lead: "Who comes out next?", title: "A fairer daily draw", ko: "새로운 추첨", ship: "yes",
+        cards: [
+            { t: "New idols show up sooner", p: "Newly added idols and albums get extra chances until their first day. Before, they could wait behind everyone else.", img: idol("haum"), ship: "yes" },
+            { t: "Nobody gets forgotten", p: "Anyone who has waited about a year goes to the front of the line.", img: idol("stella"), ship: "yes" },
+            { t: "Harder to predict", p: "The old draw mostly picked whoever had waited longest. Now the odds are spread across the whole catalogue.", img: idol("yunha"), ship: "yes" },
+        ],
+    },
+    {
         id: "follows", nav: "Follows you", lead: "Pick up where you left off", title: "Your game follows you", ko: "어디서나 이어서", ship: "yes",
         cards: [
             { t: "Resume anywhere", p: "With an account, start on your phone and finish on your laptop.", img: idol("karina"), ship: "yes" },
@@ -94,6 +103,7 @@ export const MEDIUM: Medium[] = [
         cards: [
             { t: "How to play", p: "The rules of every mode, with live examples.", img: idol("kazuha"), ship: "yes" },
             { t: "Changelog and Blog", p: "Every update in one place, and longer posts.", img: idol("yunjin"), ship: "yes" },
+            { t: "Albums", p: "Every album in the game, with search and filters, and a page for each one.", img: idol("sakura"), ship: "yes" },
             { t: "About and FAQ", p: "The story behind KpopIt, and quick answers.", img: idol("chaewon"), ship: "yes" },
         ],
     },
@@ -109,12 +119,9 @@ export const MORE: MoreGroup[] = [
     },
     {
         t: "Collections", ko: "컬렉션", items: [
-            { t: "Every card, every win", p: "Each win gives its card exactly once.", ship: "yes" },
             { t: "Nothing lost", p: "A card that failed to arrive is added automatically.", ship: "yes" },
             { t: "Calendar cards", p: "Calendar wins give Album 1 cards too.", ship: "yes" },
             { t: "The sticker album", p: "Classic, Blurry and InkIt wins fill a flip-book album, page by group. Win again to level a card up: gold, then holo.", ship: "yes" },
-            { t: "Focus mode and zoom", p: "Read the album one page at a time on your phone, and tap a card to see it up close.", ship: "yes" },
-            { t: "Graphics settings", p: "High, Medium or Low effects for the album, or Auto to match your device.", ship: "yes" },
         ],
     },
     {
@@ -129,6 +136,8 @@ export const MORE: MoreGroup[] = [
 export const NOTES: NoteGroup[] = [
     {
         t: "Highlights", ko: "하이라이트", lines: [
+            { tag: "NEW", txt: "InkIt, a new daily mode.", ship: "yes", bold: true },
+            { tag: "CHANGE", txt: "A new daily draw: fairer odds for every idol and album, in every mode.", ship: "yes", bold: true },
             { tag: "CHANGE", txt: "Guesses are saved as you play and restored on any device.", ship: "yes", bold: true },
             { tag: "NEW", txt: "Play any past day in the calendar.", ship: "yes", bold: true },
             { tag: "NEW", txt: "Idol XP and the potion.", ship: "yes", bold: true },
@@ -139,17 +148,19 @@ export const NOTES: NoteGroup[] = [
         t: "Gameplay", ko: "게임", lines: [
             { tag: "CHANGE", txt: "Attempts are counted on our side.", ship: "yes" },
             { tag: "CHANGE", txt: "Yesterday's answer is shown only if you finished that day; otherwise you get a link to play it in the calendar.", ship: "yes" },
-            { tag: "FIX", txt: "Past days keep working when an idol changes group or profile; their info always shows today's data.", ship: "yes" },
-            { tag: "FIX", txt: "Idols without a group work in every mode.", ship: "yes" },
-            { tag: "NEW", txt: "New flags: United Kingdom, Indonesia and the Philippines.", ship: "yes" },
+            { tag: "CHANGE", txt: "At midnight the new day loads by itself, without a page reload.", ship: "yes" },
+            { tag: "FIX", txt: "Transfer codes work once, and move your game in every mode.", ship: "yes" },
         ],
     },
     {
         t: "Site", ko: "사이트", lines: [
             { tag: "NEW", txt: "About, How to play, FAQ, Changelog and Blog are now their own pages.", ship: "yes" },
+            { tag: "NEW", txt: "An Albums page, and a page for every album.", ship: "yes" },
             { tag: "CHANGE", txt: "New top bar with an About menu.", ship: "yes" },
             { tag: "NEW", txt: "A friendly 404 page.", ship: "yes" },
             { tag: "CHANGE", txt: "Motion respects your reduced-motion setting.", ship: "yes" },
+            { tag: "FIX", txt: "A bad connection no longer logs you out.", ship: "yes" },
+            { tag: "FIX", txt: "Better keyboard and screen reader support.", ship: "yes" },
         ],
     },
     {
@@ -159,11 +170,9 @@ export const NOTES: NoteGroup[] = [
             { tag: "FIX", txt: "Old email-change links can't undo a newer change to your account.", ship: "yes" },
             { tag: "CHANGE", txt: "Profile pictures are checked more strictly when you upload them.", ship: "yes" },
             { tag: "FIX", txt: "Unreleased idols and albums stay hidden.", ship: "yes" },
-            { tag: "FIX", txt: "Public profiles no longer give away answers to calendar days you haven't played.", ship: "yes" },
             { tag: "CHANGE", txt: "Password reset emails can't be sent over and over to the same inbox.", ship: "yes" },
             { tag: "CHANGE", txt: "Changing your password, email or username, or deleting your account, now limits wrong password tries.", ship: "yes" },
             { tag: "NEW", txt: "New limits against automated abuse. Normal play isn't affected.", ship: "yes" },
-            { tag: "FIX", txt: "Deleting your account also removes your avatar.", ship: "yes" },
             // Only InkIt keeps today's answer out of the client; Classic, Blurry and Pixelated still send it.
             { tag: "CHANGE", txt: "Today's answer can no longer be read from the site's network traffic.", ship: "planned" },
         ],

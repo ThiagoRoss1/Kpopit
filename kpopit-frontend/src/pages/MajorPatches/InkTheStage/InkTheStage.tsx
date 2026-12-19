@@ -236,7 +236,12 @@ const InkTheStage = () => {
                                 <span lang="ko" className="font-korean font-bold text-[13px] leading-none text-(--muted)">{section.ko}</span>
                             </div>
 
-                            <div className="grid grid-cols-3 gap-6 @max-[769px]:gap-4 @max-[561px]:grid-cols-1 @max-[561px]:gap-7">
+                            <div
+                                className={cn(
+                                    "grid gap-6 @max-[769px]:gap-4 @max-[561px]:grid-cols-1 @max-[561px]:gap-7",
+                                    section.cards.length === 4 ? "grid-cols-4 @max-[901px]:grid-cols-2" : "grid-cols-3",
+                                )}
+                            >
                                 {section.cards.map((card, index) => (
                                     <article
                                         key={card.t}

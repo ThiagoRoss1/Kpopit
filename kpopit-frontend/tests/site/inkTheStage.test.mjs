@@ -36,7 +36,7 @@ test('the section nav lists every chapter, the redesign, More and the notes once
     const sections = patchSections(visiblePatch());
     const ids = sections.map((section) => section.id);
     assert.equal(new Set(ids).size, ids.length);
-    for (const id of ['inkit', 'xp', 'calendar', 'profile', 'redesign', 'follows', 'pages', 'more', 'notes']) assert.ok(ids.includes(id), id);
+    for (const id of ['inkit', 'xp', 'calendar', 'profile', 'redesign', 'draw', 'follows', 'pages', 'more', 'notes']) assert.ok(ids.includes(id), id);
     assert.equal(ids.at(-1), 'notes');
 });
 
