@@ -17,6 +17,7 @@ export type NavPage =
     | "howto"
     | "changelog"
     | "blog"
+    | "patch"
     | "faq"
     | "contact"
     | "privacy"
@@ -91,6 +92,7 @@ const PAGE_PATHS: [string, NavPage][] = [
     ["/how-to-play", "howto"],
     ["/changelog", "changelog"],
     ["/blog", "blog"],
+    [MAJOR_PATCH.href, "patch"],
     ["/faq", "faq"],
     ["/contact", "contact"],
     ["/privacy-policy", "privacy"],
@@ -120,6 +122,7 @@ export const PAGE_LABEL: Record<NavPage, string> = {
     howto: "how to play",
     changelog: "changelog",
     blog: "blog",
+    patch: MAJOR_PATCH.name.toLowerCase(),
     faq: "faq",
     contact: "contact",
     privacy: "privacy",
@@ -127,14 +130,14 @@ export const PAGE_LABEL: Record<NavPage, string> = {
     profile: "profile",
 };
 
-/** Which top-level entry is the current section (Contact and Privacy belong to About). */
+/** Which top-level entry is the current section (the patch page and Privacy belong to About). */
 export function menuOf(page: NavPage | null): NavMenu | "calendar" | "collections" | null {
     if (!page) return null;
 
     if (GAME_ROWS.some((row) => row.id === page)) return "games";
     if (IDOL_ROWS.some((row) => row.id === page)) return "idols";
     if (page === "calendar" || page === "collections") return page;
-    if (ABOUT_ROWS.some((row) => row.id === page) || page === "privacy") return "about";
+    if (ABOUT_ROWS.some((row) => row.id === page) || page === "patch" || page === "privacy") return "about";
 
     return null;
 }
