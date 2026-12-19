@@ -159,7 +159,8 @@ const IdolsProfileSearch = ({ idols, currentId }: IdolsProfileSearchProps) => {
                         "pp-scroll absolute z-40 top-[calc(100%+14px)] left-0 @max-[561px]:-left-15.5 right-0",
                         "flex flex-col gap-0.5 max-h-72.5 overflow-y-auto overflow-x-hidden p-1.5",
                         "bg-(--menu-bg) border-2 border-[#1A1418] shadow-[5px_5px_0_#FF8AC4,0_18px_40px_rgba(26,20,24,.18)]",
-                        "origin-top animate-[puffMenu_0.34s_cubic-bezier(.34,1.4,.64,1)_backwards]",
+                        // No bounce: past its place, the list hung between two pixels and its bottom line thinned, then snapped.
+                        "transform-gpu animate-[puffMenu_0.34s_var(--ease-settle)_backwards]",
                     )}
                 >
                     {results.map((idol, index) => {
