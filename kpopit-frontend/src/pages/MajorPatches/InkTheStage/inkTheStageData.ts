@@ -85,9 +85,9 @@ export const MEDIUM: Medium[] = [
     {
         id: "draw", nav: "Daily draw", lead: "Who comes out next?", title: "A fairer daily draw", ko: "새로운 추첨", ship: "yes",
         cards: [
-            { t: "New idols show up sooner", p: "Newly added idols and albums get extra chances until their first day. Before, they could wait behind everyone else.", img: idol("haum"), ship: "yes" },
-            { t: "Nobody gets forgotten", p: "Anyone who has waited about a year goes to the front of the line.", img: idol("stella"), ship: "yes" },
-            { t: "Harder to predict", p: "The old draw mostly picked whoever had waited longest. Now the odds are spread across the whole catalogue.", img: idol("yunha"), ship: "yes" },
+            { t: "New idols show up sooner", p: "Newly added idols and albums get extra chances until their first day. Before, they could wait behind everyone else.", img: idol("chuu"), ship: "yes" },
+            { t: "Nobody gets forgotten", p: "Anyone who has waited about a year goes to the front of the line.", img: idol("seulgi"), ship: "yes" },
+            { t: "Harder to predict", p: "The old draw mostly picked whoever had waited longest. Now the odds are spread across the whole catalogue.", img: idol("seoi"), ship: "yes" },
         ],
     },
     {
