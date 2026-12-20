@@ -26,6 +26,10 @@ const BANNER_DISMISS_KEY = "emailVerifiedBannerDismissed";
 
 type VisibleProfile = Extract<PublicProfile, { is_private: false }>;
 
+// As tall as the loader it replaces: a short tab, or one still loading, would drop the scrollbar and
+// shift the whole page sideways.
+const PAGE_HEIGHT = "min-h-screen";
+
 // The Idol XP button: a press control with a pink depth, its jar wobbling and filling on hover.
 const IDOL_XP_BUTTON = cn(
     "pp-focus group/xp inline-flex items-center gap-2.75 box-border h-13 pl-2.5 pr-4 rounded-full no-underline text-left whitespace-nowrap",
@@ -76,7 +80,7 @@ const ProfileMeta = ({ username, name }: { username: string; name: string }) => 
 
 const PrivateProfile = ({ username }: { username: string }) => {
     return (
-        <PageShell width="max-w-260">
+        <PageShell width="max-w-260" className={PAGE_HEIGHT}>
             <ProfileMeta username={username} name={username} />
 
             <div
@@ -130,7 +134,7 @@ const ProfileView = ({ profile, viewerKey }: { profile: VisibleProfile; viewerKe
     }, { replace: true, preventScrollReset: true });
 
     return (
-        <PageShell width="max-w-260" className="profile-page">
+        <PageShell width="max-w-260" className={cn("profile-page", PAGE_HEIGHT)}>
             <ProfileMeta username={profile.username} name={name} />
 
             <div className="@container flex flex-col gap-7 pt-4.5">
