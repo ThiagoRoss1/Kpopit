@@ -164,17 +164,11 @@
     }
 }
 
-/* The headline's ink stroke: the window slides in while the stroke slides back by the same amount,
-   so the ink stays still and only its edge moves, sideways. */
-@keyframes mpInkWindow {
+/* The headline's ink stroke, drawn from its left end. One animation: the two that used to cancel each
+   other out (a window and its ink) could be a frame apart, and the ink slid into place. */
+@keyframes mpInkSweep {
     from {
-        translate: -100% 0;
-    }
-}
-
-@keyframes mpInkHold {
-    from {
-        translate: 100% 0;
+        scale: 0 1;
     }
 }
 

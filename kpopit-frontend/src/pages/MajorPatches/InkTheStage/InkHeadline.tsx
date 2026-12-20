@@ -30,20 +30,12 @@ const DROPS_DELAY = 0.86;
 const DROP_BOX = 7.6;
 
 const InkStroke = () => (
-    <span
-        aria-hidden="true"
-        style={{ animationDelay: `${STROKE_DELAY}s` }}
-        className={cn(
-            "absolute -z-1 inset-y-[-0.04em] left-[-0.2em] right-[-0.36em]",
-            "overflow-hidden pointer-events-none text-(--mp-ink-stroke)",
-            "transform-gpu animate-[mpInkWindow_.45s_var(--ease-arrive)_backwards]",
-        )}
-    >
+    <span aria-hidden="true" className="absolute -z-1 inset-y-[-0.04em] left-[-0.2em] right-[-0.36em] pointer-events-none text-(--mp-ink-stroke)">
         <svg
             viewBox="0 0 200 100"
             preserveAspectRatio="none"
             style={{ animationDelay: `${STROKE_DELAY}s` }}
-            className="block size-full transform-gpu animate-[mpInkHold_.45s_var(--ease-arrive)_backwards]"
+            className="block size-full origin-left transform-gpu animate-[mpInkSweep_.45s_var(--ease-arrive)_backwards]"
         >
             <path d={STROKE_PATH} fill="currentColor" />
         </svg>
