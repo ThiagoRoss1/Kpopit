@@ -34,7 +34,7 @@ const InkStroke = () => (
         aria-hidden="true"
         style={{ animationDelay: `${STROKE_DELAY}s` }}
         className={cn(
-            "absolute -z-1 -inset-y-[.04em] -left-[.2em] -right-[.36em]",
+            "absolute -z-1 inset-y-[-0.04em] left-[-0.2em] right-[-0.36em]",
             "overflow-hidden pointer-events-none text-(--mp-ink-stroke)",
             "transform-gpu animate-[mpInkWindow_.45s_var(--ease-arrive)_backwards]",
         )}
