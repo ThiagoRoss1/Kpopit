@@ -116,6 +116,37 @@ def test_private_profile_hides_everything(client, db_conn, make_idol):
     assert client.get("/api/profile/hidden/history", headers=auth).status_code == 200
 
 
+def set_avatar(db_conn, user_id, avatar_url):
+    db_conn.execute("UPDATE user_profiles SET avatar_url = %s WHERE user_id = %s", (avatar_url, user_id))
+    db_conn.commit()
+
+
+def test_an_uploaded_photo_keeps_the_profile_private(client, db_conn, make_idol):
+    user_id, auth = register(client, "uploader")
+    make_idol("Shown", image_path="/images/idols/shown.webp")
+
+    def can_be_public():
+        return client.get("/api/auth/me", headers=auth).get_json()["profile"]["photo_allows_public"]
+
+    assert can_be_public() is True
+
+    set_avatar(db_conn, user_id, f"avatars/{user_id}.webp")
+    settings(client, auth, is_public=True)
+    assert client.get("/api/profile/uploader").get_json() == {"username": "uploader", "is_private": True}
+    assert client.get("/api/profile/uploader/stats").status_code == 404
+    assert client.get("/api/profile/uploader/history").status_code == 404
+    assert client.get("/api/profile/uploader", headers=auth).get_json()["is_owner"] is True
+    assert can_be_public() is False
+
+    set_avatar(db_conn, user_id, "/images/idols/shown.webp")
+    assert client.get("/api/profile/uploader").get_json()["is_private"] is False
+    assert can_be_public() is True
+
+    # An idol photo never overrides the owner's own choice.
+    settings(client, auth, is_public=False)
+    assert client.get("/api/profile/uploader").get_json()["is_private"] is True
+
+
 def test_anonymous_users_have_no_profile(client, db_conn, make_user):
     user_id, token = make_user()
     with db_conn.cursor() as cur:

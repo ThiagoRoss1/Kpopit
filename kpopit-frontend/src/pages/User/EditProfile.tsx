@@ -25,6 +25,7 @@ const PRIVACY: { field: keyof Visibility; label: string; meaning: string }[] = [
     { field: "show_match_history", label: "Match history", meaning: "Visitors see your games, and only the answers of days they finished." },
     { field: "show_activity", label: "Activity", meaning: "Visitors see your 18-week activity heatmap." },
 ];
+const UPLOADED_PHOTO_MEANING = "Only profiles with a KpopIt idol photo can be public. Change your avatar to turn this on.";
 
 interface EditProfileProps {
     isOpen: boolean;
@@ -91,6 +92,7 @@ const EditProfileContent = (props: EditProfileProps) => {
             setSaveError(extractError(err) ?? "Could not save your privacy settings");
         },
     });
+    const isBlockedByPhoto = (field: keyof Visibility) => field === "is_public" && profile?.photo_allows_public === false;
     const toggle = (field: keyof Visibility) => {
         if (!visibility) return;
         setSaveError(null);
@@ -295,29 +297,36 @@ const EditProfileContent = (props: EditProfileProps) => {
                             <span className="pl-1 text-[12px] font-black uppercase tracking-[0.15em] text-white/80">
                                 Privacy
                             </span>
-                            {PRIVACY.map(({ field, label, meaning }) => (
-                                <div key={field} className="ep-input flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-ink">
-                                    <span className="flex flex-col gap-0.5 min-w-0">
-                                        <span className="text-sm font-black text-white">{label}</span>
-                                        <span className="text-xs/snug font-bold text-white/50">{meaning}</span>
-                                    </span>
-                                    <button
-                                        type="button"
-                                        role="switch"
-                                        aria-checked={visibility[field]}
-                                        aria-label={label}
-                                        onClick={() => toggle(field)}
-                                        className={`relative shrink-0 w-12 h-7 rounded-full border-2 transition-colors duration-200 hover:cursor-pointer
-                                            ${visibility[field] ? "bg-neon-pink border-neon-pink" : "bg-transparent border-white/25"}`}
-                                    >
-                                        <span
-                                            aria-hidden="true"
-                                            className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white transition-transform duration-200 transform-gpu
-                                                ${visibility[field] ? "translate-x-5" : "translate-x-0"}`}
-                                        />
-                                    </button>
-                                </div>
-                            ))}
+                            {PRIVACY.map(({ field, label, meaning }) => {
+                                const isBlocked = isBlockedByPhoto(field);
+                                const isOn = visibility[field] && !isBlocked;
+
+                                return (
+                                    <div key={field} className="ep-input flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-ink">
+                                        <span className="flex flex-col gap-0.5 min-w-0">
+                                            <span className="text-sm font-black text-white">{label}</span>
+                                            <span className="text-xs/snug font-bold text-white/50">{isBlocked ? UPLOADED_PHOTO_MEANING : meaning}</span>
+                                        </span>
+                                        <button
+                                            type="button"
+                                            role="switch"
+                                            aria-checked={isOn}
+                                            aria-label={label}
+                                            disabled={isBlocked}
+                                            onClick={() => toggle(field)}
+                                            className={`relative shrink-0 w-12 h-7 rounded-full border-2 transition-colors duration-200 hover:cursor-pointer
+                                                disabled:opacity-50 disabled:cursor-not-allowed
+                                                ${isOn ? "bg-neon-pink border-neon-pink" : "bg-transparent border-white/25"}`}
+                                        >
+                                            <span
+                                                aria-hidden="true"
+                                                className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white transition-transform duration-200 transform-gpu
+                                                    ${isOn ? "translate-x-5" : "translate-x-0"}`}
+                                            />
+                                        </button>
+                                    </div>
+                                );
+                            })}
                         </div>
                     )}
 

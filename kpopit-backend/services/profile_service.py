@@ -1,5 +1,6 @@
 import os
 from datetime import date, timedelta
+from repositories.user_repository import PHOTO_ALLOWS_PUBLIC_SQL
 from utils.env import load_local_env
 
 load_local_env()
@@ -75,9 +76,10 @@ class ProfileService:
 
     def find_profile_owner(self, cursor, username: str) -> dict | None:
         cursor.execute(
-            """
+            f"""
                 SELECT u.id, u.username, u.created_at, p.display_name, p.avatar_url, p.bias_idol_id,
-                       p.bias_group_id, p.is_public, p.show_match_history, p.show_activity
+                       p.bias_group_id, p.is_public, p.show_match_history, p.show_activity,
+                       {PHOTO_ALLOWS_PUBLIC_SQL} AS photo_allows_public
                 FROM users u
                 JOIN user_profiles p ON p.user_id = u.id
                 WHERE LOWER(u.username) = LOWER(%s) AND u.is_authenticated = TRUE
@@ -97,7 +99,8 @@ class ProfileService:
         return None
 
     def can_view(self, owner: dict, viewer_id: int | None) -> bool:
-        return bool(owner["is_public"]) or owner["id"] == viewer_id
+        is_public = bool(owner["is_public"]) and bool(owner["photo_allows_public"])
+        return is_public or owner["id"] == viewer_id
 
     def public_profile(self, cursor, owner: dict, today: date, viewer_id: int | None, idol_xp: dict | None) -> dict:
         """What the owner's visibility allows the viewer to see. A private profile says only that it

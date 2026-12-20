@@ -28,6 +28,8 @@ export interface UserProfile {
     updated_at: string;
     bias_idol_id: number | null;
     bias_group_id: number | null;
+    /** False with an uploaded photo: the profile stays private whatever the switch says. */
+    photo_allows_public: boolean;
     visibility: { is_public: boolean; show_match_history: boolean; show_activity: boolean } | null;
 }
 

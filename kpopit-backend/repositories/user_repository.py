@@ -1,6 +1,13 @@
 import hashlib
 from utils.dates import utc_now
 
+# Uploaded photos aren't checked by anyone, so only an idol photo (or none) may be shown publicly.
+# Matched against the idols table: anything unknown keeps the profile private.
+PHOTO_ALLOWS_PUBLIC_SQL = """
+    (p.avatar_url IS NULL OR EXISTS (SELECT 1 FROM idols i WHERE i.image_path = p.avatar_url))
+"""
+
+
 class UserRepository:
     def __init__(self, db):
         self.db = db
@@ -142,9 +149,12 @@ class UserRepository:
     # Profile
     def get_profile(self, cursor, user_id: int) -> dict | None:
         cursor.execute(
-            "SELECT id, user_id, display_name, avatar_url, created_at, updated_at, bias_idol_id, bias_group_id, "
-            "is_public, show_match_history, show_activity FROM user_profiles WHERE user_id = %s",
-            (user_id,)
+            f"""
+                SELECT p.id, p.user_id, p.display_name, p.avatar_url, p.created_at, p.updated_at, p.bias_idol_id,
+                       p.bias_group_id, p.is_public, p.show_match_history, p.show_activity,
+                       {PHOTO_ALLOWS_PUBLIC_SQL} AS photo_allows_public
+                FROM user_profiles p WHERE p.user_id = %s
+            """, (user_id,)
         )
         return cursor.fetchone()
 

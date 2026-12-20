@@ -251,6 +251,7 @@ def me():
                 "updated_at": profile["updated_at"].isoformat() if profile and profile.get("updated_at") else None,
                 "bias_idol_id": profile["bias_idol_id"] if profile else None,
                 "bias_group_id": profile["bias_group_id"] if profile else None,
+                "photo_allows_public": bool(profile["photo_allows_public"]) if profile else True,
                 "visibility": {
                     "is_public": bool(profile["is_public"]),
                     "show_match_history": bool(profile["show_match_history"]),
