@@ -1,5 +1,8 @@
 """Auth hardening: refresh errors, enumeration timing on forgot-password / register / claim."""
 
+import json
+import logging
+import re
 import time
 from contextlib import contextmanager
 
@@ -338,3 +341,36 @@ def test_login_limit_keeps_ipv4_addresses_apart(client):
         assert _login_from(client, "203.0.113.8").status_code == 401
     assert _login_from(client, "203.0.113.8").status_code == 429
     assert _login_from(client, "203.0.113.9").status_code == 401
+
+
+def test_logs_never_hold_passwords_or_tokens(client, email_outbox, caplog):
+    """A whole account life at DEBUG: sign up, refresh, wrong password, new password, reset by email."""
+    old, new, reset = "first-Passw0rd", "second-Passw0rd", "third-Passw0rd"
+    email = "quiet@example.com"
+    secrets_used = [old, new, reset, "wrong-Passw0rd"]
+
+    with caplog.at_level(logging.DEBUG):
+        res = client.post("/api/auth/register", json={"username": "quiet", "password": old, "email": email})
+        assert res.status_code == 201
+        refreshed = client.post("/api/auth/refresh")
+        assert refreshed.status_code == 200
+        assert client.post("/api/auth/login", json={"identifier": "quiet", "password": "wrong-Passw0rd"}).status_code == 401
+
+        headers = {"Authorization": f"Bearer {refreshed.get_json()['access_token']}"}
+        changed = client.patch("/api/user/change-password", headers=headers,
+                               json={"current_password": old, "new_password": new, "confirm_password": new})
+        assert changed.status_code == 200
+
+        client.post("/api/auth/email/forgot-password", json={"email": email})
+        mail = email_outbox.wait_for(email)
+        assert mail
+        links = re.findall(r"token=([\w-]+)", json.dumps(mail))
+        assert links
+        assert client.post("/api/auth/email/reset-password", json={
+            "token": links[0], "password": reset}).status_code == 200
+
+    secrets_used += links + [response.get_json()["access_token"] for response in (res, refreshed)]
+    secrets_used += [cookie.split("=", 1)[1].split(";")[0]
+                     for response in (res, refreshed) for cookie in response.headers.getlist("Set-Cookie")]
+    assert all(len(secret) > 8 for secret in secrets_used)
+    assert [secret[:6] for secret in secrets_used if secret in caplog.text] == []
