@@ -50,8 +50,7 @@ class AccountDeletionService:
         Profiles, sessions, email tokens and username reservations go with the users row (CASCADE)."""
         cursor.execute(
             """
-                SELECT u.id, u.token, p.avatar_url FROM users u
-                LEFT JOIN user_profiles p ON p.user_id = u.id
+                SELECT u.id, u.token FROM users u
                 WHERE u.deletion_requested_at <= %s
             """,
             (deletion_clock() - DELETION_GRACE,),
@@ -74,7 +73,7 @@ class AccountDeletionService:
         if not R2Client.avatars_configured():
             logger.info("Avatar bucket not configured: skipped avatar deletion for %s account(s)", len(users))
             return
-        keys = [key for user in users for key in R2Client.avatar_keys(user["id"], user["avatar_url"])]
+        keys = [R2Client.avatar_key(user["id"]) for user in users]
         try:
             R2Client().delete_files(keys)
         except Exception as error:

@@ -1,6 +1,4 @@
 import os
-import re
-import secrets
 
 import boto3
 from botocore.config import Config
@@ -20,22 +18,10 @@ class R2Client:
         return all(os.getenv(name) for name in AVATAR_SETTINGS)
 
     @staticmethod
-    def avatar_keys(user_id: int, avatar_url: str | None) -> list[str]:
-        """The only files that can be this user's upload: `<user_id>.webp`, the name uploads had until
-        2026-12, and the stored one if new_avatar_key made it. Anything else, such as an idol photo or
-        another user's `<id>.webp`, is never included."""
-        prefix = os.getenv("R2_AVATARS_PREFIX")
-        if not prefix:
-            return []
-        keys = [f"{prefix}/{user_id}.webp"]
-        if avatar_url and re.fullmatch(re.escape(prefix) + r"/[0-9a-f]{32}\.webp", avatar_url):
-            keys.append(avatar_url)
-        return keys
-
-    @staticmethod
-    def new_avatar_key() -> str:
-        """A random name: an id in it would let anyone open the photo of a private profile."""
-        return f"{os.getenv('R2_AVATARS_PREFIX')}/{secrets.token_hex(16)}.webp"
+    def avatar_key(user_id: int) -> str:
+        """The one file an uploaded photo can be in. Built from the id alone, never from a stored
+        address, so a delete can't reach an idol photo or another user's file."""
+        return f"{os.getenv('R2_AVATARS_PREFIX')}/{user_id}.webp"
 
     def __init__(self):
         # Without every setting boto3 would fall back to AWS's default endpoint: storage stays off.

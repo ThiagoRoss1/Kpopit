@@ -2,7 +2,6 @@
 body cap, and normal avatars converted exactly as before."""
 
 import io
-import re
 import threading
 
 import pytest
@@ -190,15 +189,13 @@ def _avatar_of(db_conn, user_id):
     return avatar_url
 
 
-def test_an_uploaded_photo_gets_a_name_nobody_can_guess(client, member, bucket):
+def test_each_user_has_one_file_named_by_their_id(client, member, bucket):
     user_id, headers = member("photoone")
     other_id, other_headers = member("phototwo")
-    key, other_key = _photo(client, headers), _photo(client, other_headers)
 
-    assert re.fullmatch(r"avatars/[0-9a-f]{32}\.webp", key)
-    assert key != other_key
-    assert set(bucket.files) == {key, other_key}
-    assert not {f"avatars/{user_id}.webp", f"avatars/{other_id}.webp"} & set(bucket.files)
+    assert _photo(client, headers) == f"avatars/{user_id}.webp"
+    assert _photo(client, other_headers) == f"avatars/{other_id}.webp"
+    assert set(bucket.files) == {f"avatars/{user_id}.webp", f"avatars/{other_id}.webp"}
 
 
 def test_a_new_upload_replaces_the_same_file_and_deletes_nothing(client, member, bucket):
@@ -212,33 +209,28 @@ def test_a_new_upload_replaces_the_same_file_and_deletes_nothing(client, member,
     assert bucket.files[key] != first
 
 
-def test_a_photo_with_the_old_name_is_replaced_in_place(client, db_conn, member, bucket):
-    user_id, headers = member("oldname")
-    old_key = f"avatars/{user_id}.webp"
-    _store_avatar(db_conn, user_id, old_key)
-    bucket.files[old_key] = b"old"
+def test_an_upload_replaces_a_file_left_from_before(client, db_conn, member, bucket):
+    """Switching to an idol photo used to leave the file: the next upload takes its place."""
+    user_id, headers = member("leftover")
+    _store_avatar(db_conn, user_id, IDOL)
+    bucket.files[f"avatars/{user_id}.webp"] = b"old"
 
-    assert _photo(client, headers) == old_key
-    assert list(bucket.files) == [old_key]
-    assert bucket.files[old_key] != b"old"
+    key = _photo(client, headers)
+    assert list(bucket.files) == [key]
+    assert bucket.files[key] != b"old"
 
 
 def test_picking_an_idol_photo_deletes_only_your_own_photo(client, db_conn, member, bucket):
     user_id, headers = member("switcher")
     other_id, other_headers = member("bystander")
     own_key, other_key = _photo(client, headers), _photo(client, other_headers)
-    # What older uploads left behind, the caller's and someone else's, and files this never wrote.
-    bucket.files |= {f"avatars/{user_id}.webp": b"", f"avatars/{other_id}.webp": b"",
-                     f"avatars/{user_id}0.webp": b"", "images/idols/shown.webp": b""}
-    kept = set(bucket.files) - {own_key, f"avatars/{user_id}.webp"}
+    bucket.files |= {f"avatars/{user_id}0.webp": b"", f"avatars/1{user_id}.webp": b"", "images/idols/shown.webp": b""}
+    kept = set(bucket.files) - {own_key}
 
     assert _pick(client, headers, IDOL).status_code == 200
     assert set(bucket.files) == kept
     assert _avatar_of(db_conn, user_id) == IDOL
     assert _avatar_of(db_conn, other_id) == other_key
-
-    # A later photo starts over with another name: the old address never works again.
-    assert _photo(client, headers) != own_key
 
 
 @pytest.mark.parametrize("stored", [None, IDOL, "images/private.webp", "avatars-dev/1.webp", "avatars/../images/a.webp"])
@@ -312,3 +304,41 @@ def test_switching_to_an_idol_waits_for_an_upload_in_progress(app, client, db_co
     # The idol photo, chosen last, wins and no file is left behind.
     assert _avatar_of(db_conn, user_id) == IDOL
     assert bucket.files == {}
+
+
+def test_a_photo_uploaded_right_after_the_switch_is_not_deleted(app, client, db_conn, member, bucket, monkeypatch):
+    """The upload lands between saving the idol photo and deleting the old file, which has its name."""
+    from services.avatar_service import AvatarService
+
+    user_id, headers = member("changesmind")
+    key = _photo(client, headers, "red")
+    first = bucket.files[key]
+    delete = AvatarService._delete_unused_upload
+
+    def upload_then_delete(self, cursor, owner_id):
+        _photo(app.test_client(), headers, "blue")
+        delete(self, cursor, owner_id)
+
+    monkeypatch.setattr(AvatarService, "_delete_unused_upload", upload_then_delete)
+    assert _pick(client, headers, IDOL).status_code == 200
+    assert _avatar_of(db_conn, user_id) == key
+    assert bucket.files[key] != first
+
+
+def test_an_upload_waits_for_a_delete_in_progress(app, client, db_conn, member, bucket):
+    user_id, headers = member("overtaker")
+    key = _photo(client, headers)
+    upload = threading.Thread(target=lambda: _photo(app.test_client(), headers, "blue"))
+    delete = bucket.delete_objects
+
+    def slow_delete(**request):
+        upload.start()
+        upload.join(0.5)
+        assert upload.is_alive(), "the upload went ahead of the delete"
+        return delete(**request)
+
+    bucket.delete_objects = slow_delete
+    assert _pick(client, headers, IDOL).status_code == 200
+    upload.join(5)
+    assert _avatar_of(db_conn, user_id) == key
+    assert list(bucket.files) == [key]
