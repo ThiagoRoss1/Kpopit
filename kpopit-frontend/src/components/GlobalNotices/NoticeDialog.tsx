@@ -1,14 +1,9 @@
 import { useEffect, useRef } from "react";
 import { ArrowRight, X } from "lucide-react";
 import { cn } from "../../lib/utils";
-import type { Notice } from "../../utils/notices";
 import { PressButton, PressLink } from "../buttons/PressButton";
 import CoverArt from "../CoverArt/CoverArt";
-
-interface NoticeDialogProps {
-    notice: Notice;
-    onClose: () => void;
-}
+import type { NoticeProps } from "./GlobalNotices";
 
 // The body is HTML rendered at build time, so its elements are styled from here.
 const BODY = cn(
@@ -22,7 +17,7 @@ const BODY = cn(
 );
 
 /** A native modal dialog: the browser keeps the focus inside, closes it on Escape and puts it above everything. */
-const NoticeDialog = ({ notice, onClose }: NoticeDialogProps) => {
+const NoticeDialog = ({ notice, onClose }: NoticeProps) => {
     const dialogRef = useRef<HTMLDialogElement | null>(null);
     const titleRef = useRef<HTMLHeadingElement | null>(null);
     const hasPicture = notice.cover || notice.image;

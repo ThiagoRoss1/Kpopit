@@ -16,9 +16,12 @@ import PuffTitle from "../src/components/PageShell/PuffTitle";
 import { PressAnchor, PressButton } from "../src/components/buttons/PressButton";
 import { safeReload } from "../src/utils/safeReload";
 import { THEME_INIT_SCRIPT } from "../src/utils/theme";
+import { NOTICES } from "../src/content/notices";
+import { latestNotice, noticeInitScript } from "../src/utils/notices";
 import { fetchFeatures, orNothing } from "./prerender-api";
 
 const MAINTENANCE = import.meta.env.VITE_MAINTENANCE_MODE === "true";
+const NOTICE_BAR = import.meta.env.VITE_GLOBAL_NOTICE === "true" ? latestNotice(NOTICES, "bar") : null;
 
 // Build time only: the feature flags the prerendered navbar and pages render with (useFeatures).
 export async function loader() {
@@ -39,6 +42,7 @@ export function Layout({ children }: { children: ReactNode }) {
         <meta charSet="UTF-8" />
         {/* Applies the saved Day/Night before the first paint (the HTML ships Day). */}
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        {NOTICE_BAR && <script dangerouslySetInnerHTML={{ __html: noticeInitScript(NOTICE_BAR) }} />}
         <meta name="google-site-verification" content="nUFMUckTn3CptHY3LyumUH3r60ddG2RweN_l40TE6-M" />
         <link rel="icon" type="image/x-icon" href="/favicon.ico" />
         <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />

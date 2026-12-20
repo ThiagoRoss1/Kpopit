@@ -1,4 +1,5 @@
 ---
+format: popup
 title: Ink the Stage is here
 until: 2027-01-31
 button: See Ink the Stage

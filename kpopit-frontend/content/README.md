@@ -52,11 +52,18 @@ The `2026-10-23-your-day-follows-you` post is a **placeholder** with a sample th
 
 # Notices
 
-The pop-up shown once to each visitor, one file per notice in `content/notices/`, named `YYYY-MM-slug.md`.
-`VITE_GLOBAL_NOTICE=true` at build time turns notices on; the newest one that hasn't ended shows.
+Site-wide messages, one file per notice in `content/notices/`, named `YYYY-MM-slug.md`.
+`VITE_GLOBAL_NOTICE=true` at build time turns notices on. Each visitor sees a notice until they close it or open
+its page, then never again in that browser.
+
+`format` picks how it looks:
+
+- `popup`: in the middle of the screen, for big news. Takes a text and an optional picture.
+- `bar`: one line under the navbar, for everything else. Only the title and the button.
 
 ```
 ---
+format: popup
 title: Ink the Stage is here
 until: 2027-01-31
 button: See Ink the Stage
@@ -67,6 +74,17 @@ cover: patch-banner
 A short text in Markdown.
 ```
 
-`until` is the last day it shows (New York). `href` is the page the button opens; the notice never shows there.
-The picture is optional: `cover` (as in a post) or `image` (same rules as a post's images). Whoever closed a
-notice sees the next one, because it is remembered by file name: don't rename a file that is live.
+```
+---
+format: bar
+title: KpopIt turns one today!
+until: 2026-12-31
+button: Read the post
+href: /blog/2026-12-26-slug
+---
+```
+
+The newest notice of each format that hasn't ended shows, so a bar and a pop-up can run together. `until` is the
+last day it shows (New York). `href` is the page the button opens; the notice never shows there. The pop-up's
+picture is `cover` (as in a post) or `image` (same rules as a post's images). Closed notices are remembered by
+file name: don't rename a file that is live.

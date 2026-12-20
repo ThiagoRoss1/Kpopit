@@ -3,7 +3,7 @@
 // site (/...) or the image bucket. Anything else is shown as plain text.
 import { Marked, type Tokens } from "marked";
 import { newestFirst, POST_COVERS, POST_TAGS, type Post, type PostCover, type PostFrontmatter, type PostTag } from "./posts.ts";
-import type { Notice } from "./notices.ts";
+import { NOTICE_FORMATS, type Notice, type NoticeFormat } from "./notices.ts";
 
 export interface RenderOptions {
     /** Image bucket origin (VITE_IMAGE_BUCKET_URL's), the only allowed absolute image source. */
@@ -141,7 +141,14 @@ export function loadPost(path: string, source: string, options: RenderOptions = 
 
 /** A notice (content/notices/*.md); throws on a missing or invalid field. */
 export function loadNotice(path: string, source: string, options: RenderOptions = {}): Notice {
-    const { fields, body } = splitFrontmatter(source, "Notice", ["title", "until", "button", "href"]);
+    const { fields, body } = splitFrontmatter(source, "Notice", ["format", "title", "until", "button", "href"]);
+    if (!NOTICE_FORMATS.includes(fields.format as NoticeFormat)) {
+        throw new Error(`Notice format must be one of ${NOTICE_FORMATS.join(", ")}: ${fields.format}`);
+    }
+    // A bar is one line: text or a picture written for it would silently never show.
+    if (fields.format === "bar" && (body.trim() || fields.cover || fields.image)) {
+        throw new Error("Notice with format bar has only its title and button: no text, cover or image");
+    }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(fields.until)) throw new Error("Notice until must be YYYY-MM-DD");
     if (!isSitePath(fields.href)) throw new Error(`Notice href must be a site path: ${fields.href}`);
     checkCover(fields.cover, "Notice");
@@ -151,6 +158,7 @@ export function loadNotice(path: string, source: string, options: RenderOptions 
     }
     return {
         id: path.split("/").pop()!.replace(/\.md$/, ""),
+        format: fields.format as NoticeFormat,
         title: fields.title,
         until: fields.until,
         button: fields.button,

@@ -1,15 +1,27 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState, type ComponentType } from "react";
 import { useLocation } from "react-router";
 import { NOTICES } from "../../content/notices";
 import { useHydrated } from "../../hooks/useHydrated";
-import { closeNotice, currentNotice, isNoticeClosed, newYorkToday } from "../../utils/notices";
+import { closeNotice, currentNotice, isNoticeClosed, latestNotice, newYorkToday, type Notice, type NoticeFormat } from "../../utils/notices";
+import NoticeBar from "./NoticeBar";
 
-// Its code and pictures load only for the visits that show it.
-const NoticeDialog = lazy(() => import("./NoticeDialog"));
+export interface NoticeProps {
+    notice: Notice;
+    onClose: () => void;
+}
 
-const OpenNotice = () => {
+const LOOKS: Record<NoticeFormat, ComponentType<NoticeProps>> = {
+    // Its code and pictures load only for the visits that show it.
+    popup: lazy(() => import("./NoticeDialog")),
+    bar: NoticeBar,
+};
+
+const LATEST_BAR = latestNotice(NOTICES, "bar");
+
+/** The current notice of one format, until the visitor closes it. */
+const OpenNotice = ({ format }: { format: NoticeFormat }) => {
     const { pathname } = useLocation();
-    const [notice, setNotice] = useState(() => currentNotice(NOTICES, newYorkToday()));
+    const [notice, setNotice] = useState(() => currentNotice(NOTICES, format, newYorkToday()));
     const isOnItsPage = pathname === notice?.href;
 
     // Whoever is already on the page it announces has seen the news.
@@ -24,14 +36,39 @@ const OpenNotice = () => {
         setNotice(null);
     };
 
+    const Look = LOOKS[format];
+
     return (
         <Suspense fallback={null}>
-            <NoticeDialog notice={notice} onClose={close} />
+            <Look notice={notice} onClose={close} />
         </Suspense>
     );
 };
 
-/** The site-wide notice, once per visitor. Which one was closed is in the browser, so it waits for hydration. */
-const GlobalNotices = () => (useHydrated() ? <OpenNotice /> : null);
+/** The bar as the prerendered HTML carries it, so it takes its place from the first paint. The date
+ *  and the closed ones are only known in the browser: noticeInitScript hides it there. */
+const PrerenderedBar = () => {
+    const { pathname } = useLocation();
+
+    if (!LATEST_BAR || pathname === LATEST_BAR.href) return null;
+
+    return (
+        <div className="in-data-[notice-bar=off]:hidden">
+            <NoticeBar notice={LATEST_BAR} onClose={() => {}} />
+        </div>
+    );
+};
+
+/** The site-wide notices, each shown until the visitor closes it, once and for all. */
+const GlobalNotices = () => {
+    if (!useHydrated()) return <PrerenderedBar />;
+
+    return (
+        <>
+            <OpenNotice format="bar" />
+            <OpenNotice format="popup" />
+        </>
+    );
+};
 
 export default GlobalNotices;
