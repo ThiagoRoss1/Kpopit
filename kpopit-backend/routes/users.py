@@ -8,7 +8,7 @@ from utils.auth_decorators import require_auth
 from repositories.user_repository import UserRepository
 from utils.auth_helpers import validate_display_name, validate_username, validate_password, user_token_from_header
 from utils.convert_to_webp import AvatarImageError, convert_to_webp_bytes
-from utils.r2 import R2Client
+from services.avatar_service import AvatarService
 from utils.rate_limiter import GAME_STATE_LIMIT, current_password_limit, limiter
 from services.auth_service import AuthService
 from services.user_service import UserService
@@ -310,13 +310,8 @@ def update_avatar():
 
         if not idol:
             return jsonify({"error": "Invalid avatar_url"}), 400
-        
 
-        user_id = g.auth["user_id"]
-        repository = UserRepository(connect)
-        repository.update_avatar(cursor, user_id, avatar_url)
-
-        connect.commit()
+        AvatarService(connect).use_idol_photo(cursor, g.auth["user_id"], avatar_url)
         return jsonify({"avatar_url": avatar_url}), 200
     
     except Exception:
@@ -337,8 +332,6 @@ def update_avatar_webp():
     if not file:
         return jsonify({"error": "Missing avatar file"}), 400
 
-    user_id = g.auth["user_id"]
-
     try:
         file_bytes = file.read()
         webp_image_bytes = convert_to_webp_bytes(file_bytes)
@@ -349,28 +342,18 @@ def update_avatar_webp():
     except Exception:
         logger.exception("Failed to convert image to webp")
         return jsonify({"error": "Failed to process image file"}), 400
-    
-    try:
-        r2_client = R2Client()
-        key = r2_client.upload_file(user_id, webp_image_bytes)
-
-    except Exception:
-        logger.exception("Failed to upload avatar image to R2")
-        return jsonify({"error": "Failed to upload avatar image"}), 500
 
     connect = get_db()
     cursor = connect.cursor()
 
     try:
-        repository = UserRepository(connect)
-        repository.update_avatar(cursor, user_id, key)
-        connect.commit()
+        key = AvatarService(connect).save_upload(cursor, g.auth["user_id"], webp_image_bytes)
         return jsonify({"avatar_url": key}), 200
 
     except Exception:
         connect.rollback()
-        logger.exception("Failed to update avatar with webp image")
-        return jsonify({"error": "Failed to update avatar with webp image"}), 500
+        logger.exception("Failed to save the uploaded avatar")
+        return jsonify({"error": "Failed to upload avatar image"}), 500
 
     finally:
         cursor.close()

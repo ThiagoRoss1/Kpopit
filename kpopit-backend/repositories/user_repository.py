@@ -267,6 +267,16 @@ class UserRepository:
         )
         return cursor.fetchone()
 
+    def lock_avatar(self, cursor, user_id: int) -> str | None:
+        """The current avatar, with the profile row locked until the transaction ends."""
+        cursor.execute("SELECT avatar_url FROM user_profiles WHERE user_id = %s FOR UPDATE", (user_id,))
+        profile = cursor.fetchone()
+        return profile["avatar_url"] if profile else None
+
+    def is_avatar_in_use(self, cursor, avatar_url: str) -> bool:
+        cursor.execute("SELECT 1 FROM user_profiles WHERE avatar_url = %s LIMIT 1", (avatar_url,))
+        return cursor.fetchone() is not None
+
     def update_avatar(self, cursor, user_id: int, avatar_url: str) -> dict:
         cursor.execute(
             """
