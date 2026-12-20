@@ -1,5 +1,7 @@
 # Blog posts
 
+Site notices are [at the end](#notices).
+
 One Markdown file per post in `content/blog/`, named `YYYY-MM-DD-slug.md`. (The changelog is typed data in
 `src/data/changelog.ts`, not Markdown.)
 The file name minus `.md` is the slug. Posts are rendered at build time (`marked`, via the
@@ -24,7 +26,7 @@ All fields are required except `pinned` (default `false`), `ko` (a Korean sticke
 Read time is computed from the body (words / 200, rounded up).
 
 `cover` swaps the thumbnail for a cover drawn by a component, by its key (`POST_COVERS` in
-`src/utils/posts.ts`, drawn in `src/pages/Blog/CoverArt.tsx`). `patch-banner` is the Major Patch page's own
+`src/utils/posts.ts`, drawn in `src/components/CoverArt/CoverArt.tsx`). `patch-banner` is the Major Patch page's own
 banner, so it changes with the page. `image` is still required: link previews can only show a file.
 
 `image` is the thumbnail and the post's `og:image` (made absolute with
@@ -47,3 +49,24 @@ tables. Raw HTML is escaped and shown as text. A paragraph that is only a link r
 only an image renders as a figure captioned with its alt text.
 
 The `2026-10-23-your-day-follows-you` post is a **placeholder** with a sample thumbnail from the design references; replace both before publishing.
+
+# Notices
+
+The pop-up shown once to each visitor, one file per notice in `content/notices/`, named `YYYY-MM-slug.md`.
+`VITE_GLOBAL_NOTICE=true` at build time turns notices on; the newest one that hasn't ended shows.
+
+```
+---
+title: Ink the Stage is here
+until: 2027-01-31
+button: See Ink the Stage
+href: /ink-the-stage
+cover: patch-banner
+---
+
+A short text in Markdown.
+```
+
+`until` is the last day it shows (New York). `href` is the page the button opens; the notice never shows there.
+The picture is optional: `cover` (as in a post) or `image` (same rules as a post's images). Whoever closed a
+notice sees the next one, because it is remembered by file name: don't rename a file that is live.

@@ -1,11 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { Outlet, useMatches } from "react-router";
 import NavBar from "../NavBar/NavBar";
 import Footer from "../Footer/Footer";
-import { Link } from "react-router";
 import { getUserAnalytics } from "../../services/api";
 import GlobalNotices from "../GlobalNotices/GlobalNotices";
-import { useHydrated } from "../../hooks/useHydrated";
 import { useFeatures } from "../../hooks/useFeatures";
 import type { Features } from "../../utils/features";
 
@@ -19,17 +17,6 @@ const MainLayout = () => {
                 });
         }
     }, []);
-
-    // The closed flag lives in sessionStorage, so the notice appears only after hydration.
-    const hydrated = useHydrated();
-    const [isNoticeClosed, setIsNoticeClosed] = useState(() =>
-        typeof window !== "undefined" && !!sessionStorage.getItem('kpopit_notice_closed'));
-    const isNoticeVisible = hydrated && import.meta.env.VITE_GLOBAL_NOTICE === "true" && !isNoticeClosed;
-
-    const handleNoticeClose = () => {
-        setIsNoticeClosed(true);
-        sessionStorage.setItem('kpopit_notice_closed', 'true');
-    }
 
     // Puff Pop pages (route handle { puff: true }, or a feature flag's name for pages that are
     // Puff Pop only while it is on) paint their own ground and follow the saved theme; the older
@@ -53,23 +40,7 @@ const MainLayout = () => {
             {puff && hatched && <div aria-hidden className="absolute inset-0 -z-10 pointer-events-none bg-[repeating-linear-gradient(-45deg,var(--hatch)_0_1.2px,transparent_1.2px_8px)]" />}
             <NavBar forceTheme={puff ? undefined : navTheme ?? "night"} />
             
-            {/* Notices */}
-            {import.meta.env.VITE_GLOBAL_NOTICE === "true" && 
-                <GlobalNotices 
-                    variant="info"
-                    onClose={handleNoticeClose}
-                    visible={isNoticeVisible}
-                >
-                    <span>Idols page is now available!{" "}
-                        <Link to="/idols"
-                        className="text-neon-pink underline font-bold hover:brightness-125"
-                        onClick={handleNoticeClose}
-                        >
-                            Check here
-                        </Link>
-                    </span>
-                </GlobalNotices>
-            }
+            {import.meta.env.VITE_GLOBAL_NOTICE === "true" && <GlobalNotices />}
 
             <main className={puff ? "flex-1 w-full flex flex-col" : "flex-1 w-full px-2 sm:px-4 lg:px-4"}>
                 <Outlet />

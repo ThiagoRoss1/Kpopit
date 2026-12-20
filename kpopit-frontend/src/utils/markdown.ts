@@ -1,8 +1,9 @@
-// Markdown for the repo's own blog posts, rendered with `marked` at build time only.
+// Markdown for the repo's own blog posts and notices, rendered with `marked` at build time only.
 // Raw HTML in a post is escaped; links must be https or site paths; images must come from the
 // site (/...) or the image bucket. Anything else is shown as plain text.
 import { Marked, type Tokens } from "marked";
 import { newestFirst, POST_COVERS, POST_TAGS, type Post, type PostCover, type PostFrontmatter, type PostTag } from "./posts.ts";
+import type { Notice } from "./notices.ts";
 
 export interface RenderOptions {
     /** Image bucket origin (VITE_IMAGE_BUCKET_URL's), the only allowed absolute image source. */
@@ -36,27 +37,37 @@ const isAllowedLink = (href: string) => isSitePath(href) || /^https:\/\/[^/\\]/i
 const REQUIRED = ["title", "date", "description", "image", "imageAlt", "tag"] as const;
 const WORDS_PER_MINUTE = 200;
 
-/** Splits `---` frontmatter (key: value lines) from the body; throws on a missing or invalid field. */
-export function parseFrontmatter(source: string, options: RenderOptions = {}): { data: PostFrontmatter; body: string } {
+/** Splits `---` frontmatter (key: value lines) from the body; throws on a missing required field. */
+function splitFrontmatter(source: string, kind: "Post" | "Notice", required: readonly string[]): { fields: Record<string, string>; body: string } {
     const match = source.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/);
-    if (!match) throw new Error("Post is missing its --- frontmatter block");
+    if (!match) throw new Error(`${kind} is missing its --- frontmatter block`);
     const fields: Record<string, string> = {};
     for (const line of match[1].split(/\r?\n/)) {
         const pair = line.match(/^(\w+):\s*(.*)$/);
         if (pair) fields[pair[1]] = pair[2].replace(/^["']|["']$/g, "").trim();
     }
-    for (const key of REQUIRED) {
-        if (!fields[key]) throw new Error(`Post frontmatter is missing "${key}"`);
+    for (const key of required) {
+        if (!fields[key]) throw new Error(`${kind} frontmatter is missing "${key}"`);
     }
+    return { fields, body: match[2] };
+}
+
+function checkCover(cover: string | undefined, kind: "Post" | "Notice") {
+    if (cover !== undefined && !POST_COVERS.includes(cover as PostCover)) {
+        throw new Error(`${kind} cover must be one of ${POST_COVERS.join(", ")}: ${cover}`);
+    }
+}
+
+/** A post's frontmatter and body; throws on a missing or invalid field. */
+export function parseFrontmatter(source: string, options: RenderOptions = {}): { data: PostFrontmatter; body: string } {
+    const { fields, body } = splitFrontmatter(source, "Post", REQUIRED);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(fields.date)) throw new Error("Post date must be YYYY-MM-DD");
     fields.image = resolveImage(fields.image, options.imageOrigin);
     if (!isAllowedImage(fields.image, options.imageOrigin)) {
         throw new Error(`Post image must be a site path (/blog/...) or on the image bucket: ${fields.image}`);
     }
     if (!POST_TAGS.includes(fields.tag as PostTag)) throw new Error(`Post tag must be one of ${POST_TAGS.join(", ")}: ${fields.tag}`);
-    if (fields.cover !== undefined && !POST_COVERS.includes(fields.cover as PostCover)) {
-        throw new Error(`Post cover must be one of ${POST_COVERS.join(", ")}: ${fields.cover}`);
-    }
+    checkCover(fields.cover, "Post");
     if (fields.pinned !== undefined && fields.pinned !== "true" && fields.pinned !== "false") {
         throw new Error(`Post pinned must be true or false: ${fields.pinned}`);
     }
@@ -66,7 +77,7 @@ export function parseFrontmatter(source: string, options: RenderOptions = {}): {
         ...(fields.ko ? { ko: fields.ko } : {}),
         ...(fields.cover ? { cover: fields.cover } : {}),
     } as unknown as PostFrontmatter;
-    return { data, body: match[2] };
+    return { data, body };
 }
 
 export function renderMarkdown(body: string, options: RenderOptions = {}): string {
@@ -126,4 +137,26 @@ export function loadPost(path: string, source: string, options: RenderOptions = 
     const { data, body } = parseFrontmatter(source, options);
     const slug = path.split("/").pop()!.replace(/\.md$/, "");
     return { ...data, slug, html: renderMarkdown(body, options), readMinutes: readMinutes(body) };
+}
+
+/** A notice (content/notices/*.md); throws on a missing or invalid field. */
+export function loadNotice(path: string, source: string, options: RenderOptions = {}): Notice {
+    const { fields, body } = splitFrontmatter(source, "Notice", ["title", "until", "button", "href"]);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fields.until)) throw new Error("Notice until must be YYYY-MM-DD");
+    if (!isSitePath(fields.href)) throw new Error(`Notice href must be a site path: ${fields.href}`);
+    checkCover(fields.cover, "Notice");
+    const image = fields.image && resolveImage(fields.image, options.imageOrigin);
+    if (image && !isAllowedImage(image, options.imageOrigin)) {
+        throw new Error(`Notice image must be a site path or on the image bucket: ${image}`);
+    }
+    return {
+        id: path.split("/").pop()!.replace(/\.md$/, ""),
+        title: fields.title,
+        until: fields.until,
+        button: fields.button,
+        href: fields.href,
+        ...(fields.cover ? { cover: fields.cover as PostCover } : {}),
+        ...(image ? { image } : {}),
+        html: renderMarkdown(body, options),
+    };
 }

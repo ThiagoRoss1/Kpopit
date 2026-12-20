@@ -55,7 +55,7 @@ export const test = base.extend<{ consoleErrors: ConsoleErrors }, { backend: Off
       const frontendDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
       const vite = new LocalServer(5173, process.execPath,
         [path.join(frontendDir, 'node_modules/vite/bin/vite.js'), '--host', '127.0.0.1', '--port', '5173', '--strictPort'],
-        frontendDir, { ...process.env, VITE_COLLECTION_ENABLED: 'true', VITE_MAINTENANCE_MODE: 'false',
+        frontendDir, { ...process.env, VITE_COLLECTION_ENABLED: 'true', VITE_MAINTENANCE_MODE: 'false', VITE_GLOBAL_NOTICE: 'false',
           VITE_ADMIN_ENABLED: 'true', VITE_ADMIN_ROUTE: ADMIN_ROUTE, E2E_ISOLATED: 'true',
           VITE_IMAGE_BUCKET_URL: 'http://images.e2e.invalid', VITE_AVATARS_BUCKET_URL: 'http://images.e2e.invalid',
           VITE_ENCRYPTION_KEY: 'e2e-only-dummy-encryption-key' });
