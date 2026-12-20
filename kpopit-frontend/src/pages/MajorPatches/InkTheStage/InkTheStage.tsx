@@ -279,7 +279,7 @@ const InkTheStage = () => {
                                     <h2 id="more-title" className={cn("puff-ink m-0 pr-1.5 pb-2.5 pl-0.5 font-bold leading-none text-white text-shadow-(--puff-title)", H2_SIZE)}>
                                         More features
                                     </h2>
-                                    <p className="m-0 font-medium text-base leading-[1.55] text-(--muted)">Smaller changes that make every day a little better.</p>
+                                    <p className="m-0 font-medium text-base leading-[1.55] text-(--muted)">Some b-side changes that make KpopIt better.</p>
                                 </div>
                                 <div className="aspect-16/10 overflow-hidden rounded-[18px] rotate-2 border-2 border-[#1A1418] bg-[#DCD6D2] shadow-[4px_5px_0_#1A1418]">
                                     <img draggable={false} src={patchImage("/images/idols/joy.webp")} alt="" width={500} height={312} loading="lazy" decoding="async" className="block size-full object-cover" />
