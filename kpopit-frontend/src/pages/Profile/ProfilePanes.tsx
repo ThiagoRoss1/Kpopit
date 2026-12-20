@@ -5,6 +5,7 @@ import { resolveCdnUrl } from "../../utils/imageUrl";
 import { cn } from "../../lib/utils";
 import { useFeatures } from "../../hooks/useFeatures";
 import type { ModeStats, ProfileStats } from "../../interfaces/playerInterfaces";
+import Ring from "./Ring";
 import {
     CHART_W, GROUP_COLORS, HISTORY_ROW, HISTORY_THUMB, HEAT_TONES, MODES, chartY, formatDay, formatDuration, heatmapDays, lastRate, linePath,
     modeName, modesFor, type ModeFilter,
@@ -174,17 +175,17 @@ export const StatsPane = ({ stats, filter }: { stats: ProfileStats; filter: Mode
 
                             return (
                                 <div key={mode.id} className={cn("flex flex-col items-center gap-2.5 transition-opacity duration-300", !isShown && "opacity-35")}>
-                                    <div
-                                        className={cn(
-                                            "profile-ring-enter box-border grid place-items-center size-23 max-w-full aspect-square rounded-full",
-                                            "border-2 border-(--ink) shadow-[2px_3px_0_var(--ctl-off)]",
-                                        )}
-                                        style={{ background: `conic-gradient(${mode.color} 0 ${winRate}%,var(--track) ${winRate}% 100%)`, animationDelay: `${i * 90}ms` }}
+                                    <Ring
+                                        size={92}
+                                        hole={64}
+                                        shadow={[2, 3]}
+                                        slices={[{ color: mode.color, share: winRate }]}
+                                        divided
+                                        delay={i * 90}
+                                        className="w-23"
                                     >
-                                        <span className="box-border grid place-items-center size-16 rounded-full border-2 border-(--ink) bg-(--face) font-bold text-[15px] whitespace-nowrap">
-                                            {winRate}%
-                                        </span>
-                                    </div>
+                                        <span className="font-bold text-[15px] whitespace-nowrap">{winRate}%</span>
+                                    </Ring>
                                     <span className="font-bold text-[13.5px]">{mode.name}</span>
                                 </div>
                             );
@@ -337,14 +338,7 @@ const GroupsPie = ({ groups, locked }: { groups: ModeStats["groups"]; locked: bo
         color: GROUP_COLORS[group.name === null ? 5 : i],
     }));
 
-    let sliceStart = 0;
-    const pie = total
-        ? `conic-gradient(${groups.map((group, i) => {
-            const from = sliceStart;
-            sliceStart += (group.guesses * 100) / total;
-            return `${shares[i].color} ${from}% ${sliceStart}%`;
-        }).join(",")})`
-        : "var(--track)";
+    const slices = groups.map((group, i) => ({ color: shares[i].color, share: total ? (group.guesses * 100) / total : 0 }));
 
     if (locked) {
         return (
@@ -357,15 +351,10 @@ const GroupsPie = ({ groups, locked }: { groups: ModeStats["groups"]; locked: bo
     return (
         <Section title="Groups you guess" aside="Share of guesses">
             <div className="flex items-center gap-5.5 flex-wrap flex-1">
-                <div
-                    className="profile-ring-enter box-border grid place-items-center flex-none size-37.5 mx-auto rounded-full border-2 border-(--ink) shadow-[3px_4px_0_var(--ctl-off)]"
-                    style={{ background: pie }}
-                >
-                    <span className="w-[52%] aspect-square box-border rounded-full border-2 border-(--ink) bg-(--face) flex flex-col items-center justify-center gap-px">
-                        <span className="font-bold text-lg leading-none">{shares[0] ? `${shares[0].share}%` : "—"}</span>
-                        <span className="font-semibold text-[10px] text-(--muted) max-w-17.5 truncate">{shares[0]?.name ?? ""}</span>
-                    </span>
-                </div>
+                <Ring size={150} hole={76} shadow={[3, 4]} slices={slices} className="flex-none w-37.5 mx-auto">
+                    <span className="font-bold text-lg leading-none">{shares[0] ? `${shares[0].share}%` : "—"}</span>
+                    <span className="font-semibold text-[10px] text-(--muted) max-w-17.5 truncate">{shares[0]?.name ?? ""}</span>
+                </Ring>
                 <div className="flex-1 min-w-37.5 flex flex-col gap-2">
                     {shares.map((group) => (
                         <div key={group.name} className="grid grid-cols-[14px_minmax(0,1fr)_auto] items-center gap-2.5 font-semibold text-[13.5px]">
