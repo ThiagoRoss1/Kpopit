@@ -2,8 +2,8 @@
 title: Major Patch 2.0: Ink the Stage
 date: 2026-12-13
 description: The biggest update yet: InkIt, a new look for every page and Idol XP.
-image: cdn:/images/idols/winter.webp
-imageAlt: Winter of aespa
+image: /blog/2026-12-13-ink-the-stage/banner.jpg
+imageAlt: The Ink the Stage banner, Major Patch 2.0
 cover: patch-banner
 tag: Update
 pinned: true
