@@ -8,11 +8,23 @@ import "./patchBanner.css";
 type BannerVariant = "hero" | "cover";
 
 // Photos are layers from the start and the zoom never overshoots: an overshooting easing shrank the
-// photo below its tile on the way out, and the dark ground showed as a thicker border.
-const TILE_PHOTO = "absolute inset-0 block size-full object-cover transition-[scale] ease-(--ease-settle) transform-gpu";
+// photo below its tile on the way out, and the dark ground showed as a thicker border. 1px larger than
+// the tile on every side: ending on the tile's edge, a photo changed the line beside it as it zoomed.
+const TILE_PHOTO = "absolute -inset-px block size-[calc(100%+2px)] max-w-none object-cover transition-[scale] ease-(--ease-settle) transform-gpu";
 const TILE_ZOOM: Record<BannerVariant, string> = {
     hero: "duration-800 group-hover/tile:scale-105",
     cover: "duration-500 group-hover/card:scale-105",
+};
+
+// The page's dark lines, each half drawn over its own photo: a photo's edge can fall between two screen
+// pixels, and the one they share changed as it zoomed. Only the inner sides; the frame has the others.
+const TILE_LINE = "absolute inset-0 z-1 border-[#1A1418] pointer-events-none transform-gpu";
+const TILE_LINE_SIDES: Record<BannerTile["area"], string> = {
+    a: "border-r border-b @max-[601px]/banner:border-t",
+    b: "border-l border-b @max-[601px]/banner:border-t",
+    c: "border-x @max-[601px]/banner:border-x-0 @max-[601px]/banner:border-b",
+    d: "border-r border-t",
+    e: "border-l border-t",
 };
 
 // The entrance, on the page only: the banner slides up and fades in, then its texts rise. Each keeps
@@ -84,6 +96,8 @@ const Tile = ({ tile, variant, eager }: { tile: BannerTile; variant: BannerVaria
             className={cn(
                 "group/tile @container relative overflow-hidden bg-[#1A1418]",
                 // Stacked, a tile keeps the desktop tile's own shape, so it is a scaled copy of it.
+                // The rounding is too small to see: it keeps the cut-off smooth whether or not the photo is moving.
+                "rounded-[1px]",
                 variant === "hero" && (isCenter ? "@max-[601px]/banner:aspect-533/554" : "@max-[601px]/banner:aspect-368/276"),
             )}
         >
@@ -126,6 +140,7 @@ const Tile = ({ tile, variant, eager }: { tile: BannerTile; variant: BannerVaria
             )}
 
             {tile.front.map((deco, index) => <Deco key={index} deco={deco} />)}
+            {variant === "hero" && <span aria-hidden className={cn(TILE_LINE, TILE_LINE_SIDES[tile.area])} />}
             <TileTag tile={tile} variant={variant} />
         </div>
     );
@@ -153,7 +168,7 @@ const PatchBanner = ({ variant, eager = false }: PatchBannerProps) => {
                 // isolate: the photos and the shade over them are clipped once, together; clipped one by one,
                 // the photo showed past the shade as a light line along the rounded corner.
                 "@container isolate grid size-full grid-cols-[1fr_1.45fr_1fr] grid-rows-2 bg-[#1A1418] [grid-template-areas:'a_c_b'_'d_c_e']",
-                isHero ? "gap-0.5 pb-px" : "gap-[max(1px,.2cqw)]",
+                isHero ? "pb-px" : "gap-[max(1px,.2cqw)]",
                 isHero && "@max-[601px]/banner:grid-cols-2 @max-[601px]/banner:grid-rows-none @max-[601px]/banner:[grid-template-areas:'c_c'_'a_b'_'d_e']",
             )}
         >
