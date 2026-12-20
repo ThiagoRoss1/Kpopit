@@ -18,9 +18,11 @@ import { safeReload } from "../src/utils/safeReload";
 import { THEME_INIT_SCRIPT } from "../src/utils/theme";
 import { fetchFeatures, orNothing } from "./prerender-api";
 
+const MAINTENANCE = import.meta.env.VITE_MAINTENANCE_MODE === "true";
+
 // Build time only: the feature flags the prerendered navbar and pages render with (useFeatures).
 export async function loader() {
-  return { features: await orNothing(fetchFeatures()) };
+  return { features: MAINTENANCE ? null : await orNothing(fetchFeatures()) };
 }
 
 // There is no server to ask again: the build-time flags stay, and useFeatures refreshes them.
@@ -78,12 +80,15 @@ export default function App() {
     printEasterEgg();
   }, []);
 
+  // Outside the providers: restoring the session would call an API that is off.
+  if (MAINTENANCE) return <MaintenancePage />;
+
   return (
     <>
       <QueryClientProvider client={queryClient}>
         <HelmetProvider>
           <AuthProvider>
-            {import.meta.env.VITE_MAINTENANCE_MODE === "true" ? <MaintenancePage type="collection" /> : <Outlet />}
+            <Outlet />
           </AuthProvider>
         </HelmetProvider>
       </QueryClientProvider>
@@ -97,6 +102,8 @@ export default function App() {
 // __spa-fallback.html (paths that aren't prerendered): the navbar's bar and the loader, in the
 // places the real navbar and page take, so nothing jumps when the app takes over.
 export function HydrateFallback() {
+  if (MAINTENANCE) return <MaintenancePage />;
+
   return (
     <div className="min-h-screen bg-black">
       <div aria-hidden className="sticky top-0 z-100 w-full h-15 max-[760px]:h-13.5 border-b-2 border-ink bg-[#262226] shadow-[0_3px_0_#FF8AC4]" />

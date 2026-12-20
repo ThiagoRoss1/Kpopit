@@ -134,7 +134,7 @@ Details: `kpopit-backend/tests/README.md`. Run each new test right after writing
 
 ### Frontend (`kpopit-frontend/`)
 - **`app/`** — React Router 8 framework mode, `ssr: false` (static build, output `build/client`). `root.tsx` holds the site-wide `<head>`, the providers (QueryClient, Helmet, AuthProvider, Vercel Analytics/Speed Insights) and maintenance mode. `routes.ts` lists every route, with `MainLayout` (and `ProtectedRoute`) as layouts, pointing at **thin modules in `app/routes/`** that render `src/pages` components. There is no `src/main.tsx` and no `react-router-dom`; import from `react-router`.
-- **`routes.ts` runs in Node at build time**: it reads `VITE_*` through Vite's `loadEnv`. The admin route only exists (at `VITE_ADMIN_ROUTE`) when `VITE_ADMIN_ENABLED=true`, so without the flag it isn't in the build. Collections checks its env flag inside the route module.
+- **`routes.ts` runs in Node at build time**: it reads `VITE_*` through Vite's `loadEnv` (`app/build-env.ts`). The admin route only exists (at `VITE_ADMIN_ROUTE`) when `VITE_ADMIN_ENABLED=true`, so without the flag it isn't in the build. Collections checks its env flag inside the route module.
 - **`react-router.config.ts`** prerenders the static and content paths plus every `/idols/:id/:slug` (list fetched from `PRERENDER_API_URL` via `app/prerender-api.ts`; the build fails if it can't, except on Vercel preview). `buildEnd` writes `sitemap.xml` from `app/sitemap.ts` (never Idol XP, profiles, auth or admin). Unknown paths render the 404 page (`noindex` via `PageMeta`). Other routes load from `__spa-fallback.html` (the `vercel.json` rewrite).
 - **`src/`** — `pages/<Page>/` (one folder per page), `components/<Name>/` (shared), `hooks/`, `services/api.ts` (Axios client + interceptors), `interfaces/` (types; game shapes in `gameInterfaces.ts`, collections in `albumInterfaces.ts`), `content/` (plain-text page content shared by pages and modals), `utils/`, `index.css` (Tailwind `@theme` + tokens).
 - **`hooks/useSharedGameData.tsx`** — user token (issue/decrypt, readiness as a query), the `["allIdols"]` list, user stats.
@@ -258,7 +258,7 @@ Sticker-album collection on top of the daily games (flag `COLLECTION_ENABLED`). 
 | `VITE_IMAGE_BUCKET_URL` | Cloudflare R2 CDN for images |
 | `VITE_ENCRYPTION_KEY` | AES key for localStorage token encryption |
 | `VITE_ADMIN_ENABLED` / `VITE_ADMIN_ROUTE` | Registers the admin route at that path |
-| `VITE_MAINTENANCE_MODE` | Shows the maintenance page everywhere |
+| `VITE_MAINTENANCE_MODE` | The whole site is the maintenance page; that build never calls the API |
 | `VITE_COLLECTION_ENABLED` | Mounts `/collections` and its NavBar entry; gates `CardGrantedReveal` |
 | `PRERENDER_API_URL` | Build time only (not `VITE_`): API the prerender reads. Default `http://127.0.0.1:5000`; production API only on Vercel |
 
