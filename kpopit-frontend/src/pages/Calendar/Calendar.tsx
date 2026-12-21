@@ -310,7 +310,7 @@ const CalendarView = ({ data }: { data: CalendarTimeline }) => {
                                 <div
                                     ref={gridRef}
                                     key={`${mode}-${month}`}
-                                    role="grid"
+                                    role="group"
                                     aria-label={monthName(month)}
                                     onKeyDown={onGridKey}
                                     className={cn("grid @max-[581px]:hidden grid-cols-7 gap-3.5", slideClass)}
@@ -327,7 +327,7 @@ const CalendarView = ({ data }: { data: CalendarTimeline }) => {
                                 </div>
 
                                 <div
-                                    role="grid"
+                                    role="group"
                                     aria-label={monthName(month)}
                                     onKeyDown={onGridKey}
                                     className={cn(
