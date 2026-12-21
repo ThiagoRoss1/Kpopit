@@ -1,8 +1,12 @@
 // Measures the production build on vite preview (dev-server numbers are meaningless).
 // Warnings only until the G1 baseline turns into budgets; run via lighthouse/run.mjs.
-const PREVIEW = 'http://localhost:4173';
+const PREVIEW = 'https://localhost:4173';
 
-const PAGES = ['/', '/classic', '/blurry', '/pixelated', '/idols', '/idols/1/kim-chaewon-le-sserafim'];
+const ALL_PAGES = [
+  '/', '/classic', '/blurry', '/pixelated', '/inkit', '/calendar', '/collections',
+  '/idols', '/idols/1/kim-chaewon-le-sserafim', '/albums', '/ink-the-stage', '/blog', '/how-to-play',
+];
+const PAGES = process.env.LH_PAGES ? process.env.LH_PAGES.split(' ') : ALL_PAGES;
 
 module.exports = {
   ci: {
@@ -11,7 +15,9 @@ module.exports = {
       startServerReadyPattern: 'LIGHTHOUSE_SERVER_READY',
       startServerReadyTimeout: 120000,
       url: PAGES.map((p) => `${PREVIEW}${p}`),
-      numberOfRuns: 3,
+      numberOfRuns: Number(process.env.LH_RUNS ?? 3),
+      // serve.mjs speaks HTTP/2, which browsers only allow over TLS; its certificate is self-signed.
+      settings: { chromeFlags: '--ignore-certificate-errors' },
     },
     assert: {
       assertions: {

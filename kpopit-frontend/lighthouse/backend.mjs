@@ -1,8 +1,11 @@
-// The test backend (same overrides as Playwright: no Resend/R2) on :5000, for the build's
-// prerender and for the preview's /api proxy.
+// The test backend (same overrides as Playwright: no Resend/R2) on :5050, for the build's
+// prerender and for the preview's /api proxy. Not :5000, so a running dev server can stay up.
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+export const BACKEND_PORT = '5050';
+export const BACKEND_URL = `http://127.0.0.1:${BACKEND_PORT}`;
 
 const BACKEND = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../kpopit-backend');
 const win = process.platform === 'win32';
@@ -41,10 +44,11 @@ function backendEnv() {
     INKIT_PATH_SECRET: 'test-inkit-path-secret',
     COLLECTION_ENABLED: 'true',
     MAINTENANCE_MODE: 'false',
-    CALENDAR_ENABLED: 'false',
-    IDOL_XP_ENABLED: 'false',
-    INKIT_ENABLED: 'false',
-    PUBLIC_PROFILE_ENABLED: 'false',
+    // On, as at launch: the measured pages must not be the 404 of a disabled feature.
+    CALENDAR_ENABLED: 'true',
+    IDOL_XP_ENABLED: 'true',
+    INKIT_ENABLED: 'true',
+    PUBLIC_PROFILE_ENABLED: 'true',
     ADMIN_ENABLED: 'false',
     RESEND_API_KEY: '',
     EMAIL_DELIVERY: 'outbox',
@@ -74,9 +78,13 @@ export async function waitFor(url) {
 }
 
 export async function startBackend() {
+  // A dev server already on the port would answer instead, with its own .env database.
+  const answering = await fetch(`${BACKEND_URL}/api/gamemodes-count`).then(() => true, () => false);
+  if (answering) throw new Error(`Port ${BACKEND_PORT} is already in use; stop that server first.`);
+
   // Like the E2E fixture: no debug reloader and no shell. app.py's reloader never came up with stdio ignored.
-  const child = spawn(python, ['-m', 'flask', '--app', 'app', 'run', '--port', '5000', '--no-reload'],
+  const child = spawn(python, ['-m', 'flask', '--app', 'app', 'run', '--port', BACKEND_PORT, '--no-reload'],
     { cwd: BACKEND, env: backendEnv(), stdio: 'ignore', shell: false });
-  await waitFor('http://127.0.0.1:5000/api/gamemodes-count');
+  await waitFor(`${BACKEND_URL}/api/gamemodes-count`);
   return child;
 }
