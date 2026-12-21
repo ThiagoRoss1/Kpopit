@@ -213,16 +213,17 @@
 }
 
 @media (hover: hover) {
-    .pp-press:not(:disabled):not([aria-pressed="true"]):not([aria-current="page"]):hover {
+    .pp-press:not(:disabled):not([aria-pressed="true"]):not([aria-selected="true"]):not([aria-current="page"]):hover {
         translate: 0 -2px;
     }
 
-    .pp-press[data-hover="chip"]:not(:disabled):not([aria-pressed="true"]):hover {
+    .pp-press[data-hover="chip"]:not(:disabled):not([aria-pressed="true"]):not([aria-selected="true"]):hover {
         background-color: var(--chip-hover);
     }
 }
 
 .pp-press[aria-pressed="true"],
+.pp-press[aria-selected="true"],
 .pp-press[aria-current="page"],
 .pp-press.link-pending,
 .pp-press:not(:disabled):active:active:active {
