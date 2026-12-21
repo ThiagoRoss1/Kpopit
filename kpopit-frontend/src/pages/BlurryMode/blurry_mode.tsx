@@ -123,7 +123,8 @@ const gameMode = useGameMode();
 
             img.onerror = () => {
                 if (!isCancelled) {
-                    console.error("Error loading image:", img.src);
+                    // Without the URL: the file name would give the answer away.
+                    console.error("Error loading the blurry image");
                     setIsImageLoading(false);
                 }
             };
