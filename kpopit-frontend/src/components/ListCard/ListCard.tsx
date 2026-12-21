@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { cn } from "../../lib/utils";
 import IntentLink from "../Links/IntentLink";
 
@@ -11,8 +11,6 @@ interface ListCardProps {
     animate?: boolean;
     stagger?: boolean;
     onIntent?: () => void;
-    /** About how tall the card is (px): a card off screen keeps this space until it is first drawn. */
-    estimatedHeight: number;
     children: ReactNode;
 }
 
@@ -23,9 +21,26 @@ const ENTRANCE_CARDS = 24;
 /** The frame of an idol or album card in a list: it enters with the others, sits tilted on its pink
  *  depth, straightens on hover while the face lifts, and presses into the depth on click. The card
  *  carries `group`, so its content can react to the same hover and press. */
-const ListCard = ({ to, label, index, animate = true, stagger = true, onIntent, estimatedHeight, children }: ListCardProps) => {
+const ListCard = ({ to, label, index, animate = true, stagger = true, onIntent, children }: ListCardProps) => {
+    const cardRef = useRef<HTMLDivElement | null>(null);
     const isEven = index % 2 === 0;
+    const isFirst = index === 0;
     const enters = animate && index < ENTRANCE_CARDS;
+
+    // Every card in a list is as tall as the first one, which is always drawn: the ones off screen keep
+    // exactly that space, so going back to the list lands on the same card.
+    useLayoutEffect(() => {
+        const card = cardRef.current;
+        const grid = card?.parentElement?.parentElement;
+        if (!isFirst || !card || !grid) return;
+
+        const shareHeight = () => grid.style.setProperty("--card-height", getComputedStyle(card).height);
+        shareHeight();
+
+        const observer = new ResizeObserver(shareHeight);
+        observer.observe(card);
+        return () => observer.disconnect();
+    }, [isFirst]);
 
     return (
         <div
@@ -33,15 +48,14 @@ const ListCard = ({ to, label, index, animate = true, stagger = true, onIntent, 
                 "group",
                 // Cards off screen skip drawing; the room around them (cancelled by the margin) keeps
                 // the depth, tilt and focus ring inside the clip, and lets no hover start out there.
-                "[content-visibility:auto] p-2.5 -m-2.5 pointer-events-none",
+                "p-2.5 -m-2.5 pointer-events-none",
+                !isFirst && "[content-visibility:auto] [contain-intrinsic-size:auto_var(--card-height,240px)]",
                 enters && "animate-[puffIn_0.5s_var(--ease-arrive)_backwards]",
             )}
-            style={{
-                containIntrinsicSize: `auto ${estimatedHeight}px`,
-                animationDelay: enters ? (stagger ? `${Math.min(260 + index * 45, 900)}ms` : "0ms") : undefined,
-            }}
+            style={enters ? { animationDelay: stagger ? `${Math.min(260 + index * 45, 900)}ms` : "0ms" } : undefined}
         >
             <div
+                ref={cardRef}
                 className={cn(
                     "relative pointer-events-auto transition-[rotate] duration-420 ease-(--ease-settle) transform-gpu group-hover:rotate-0",
                     // Firefox keeps the tilt on hover: the straightening redrew the card on every frame.
