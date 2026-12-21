@@ -16,6 +16,26 @@ const BODY = cn(
     "[&_strong]:text-(--face-ink) [&_a]:font-bold [&_a]:text-(--face-ink) [&_a]:underline",
 );
 
+const GIVE_UP_MS = 10_000;
+
+/** Resolves once every picture and font inside the (still closed) dialog is loaded; false if that takes too long. */
+const whenDrawable = (root: HTMLElement): Promise<boolean> => {
+    // A closed dialog renders nothing, so its fonts are requested here from the computed styles.
+    const fonts = new Set<string>();
+    for (const element of root.querySelectorAll<HTMLElement>("*")) {
+        const style = getComputedStyle(element);
+        fonts.add(`${style.fontStyle} ${style.fontWeight} 16px ${style.fontFamily}`);
+    }
+
+    const loads = [
+        ...[...root.querySelectorAll("img")].map((image) => image.decode().catch(() => undefined)),
+        ...[...fonts].map((font) => document.fonts.load(font).catch(() => undefined)),
+    ];
+    const giveUp = new Promise<boolean>((resolve) => setTimeout(() => resolve(false), GIVE_UP_MS));
+
+    return Promise.race([Promise.all(loads).then(() => true), giveUp]);
+};
+
 /** A native modal dialog: the browser keeps the focus inside, closes it on Escape and puts it above everything. */
 const NoticeDialog = ({ notice, onClose }: NoticeProps) => {
     const dialogRef = useRef<HTMLDialogElement | null>(null);
@@ -25,10 +45,20 @@ const NoticeDialog = ({ notice, onClose }: NoticeProps) => {
     useEffect(() => {
         const dialog = dialogRef.current;
         if (!dialog || dialog.open) return;
+        let cancelled = false;
 
-        dialog.showModal();
-        // Starts at the title, so it is read first and no button opens with a focus ring.
-        titleRef.current?.focus({ preventScroll: true });
+        // Opens only with its photos and fonts in, so it never shows half-drawn; a stuck load skips this visit.
+        whenDrawable(dialog).then((ready) => {
+            if (!ready || cancelled || dialog.open) return;
+
+            dialog.showModal();
+            // Starts at the title, so it is read first and no button opens with a focus ring.
+            titleRef.current?.focus({ preventScroll: true });
+        });
+
+        return () => {
+            cancelled = true;
+        };
     }, []);
 
     return (
