@@ -95,7 +95,13 @@ export const ListCardName = ({ children, className }: ListCardNameProps) => {
 /** The muted line under the name (group and company, artist and year...). */
 export const ListCardMeta = ({ children }: { children: ReactNode }) => {
     return (
-        <div className="flex items-baseline gap-1.5 min-w-0 pt-1.5 px-1.25 whitespace-nowrap overflow-hidden font-semibold text-[11.5px] @max-[580px]:text-[11px] leading-[1.4] text-(--muted)">
+        <div
+            className={cn(
+                "flex items-baseline gap-1.5 min-w-0 pt-1.5 px-1.25 whitespace-nowrap overflow-hidden",
+                // 12px on phones, the smallest size counted as legible; the fixed line height keeps the card's height.
+                "font-semibold text-[11.5px] leading-[1.4] @max-[580px]:text-xs @max-[580px]:leading-[15.4px] text-(--muted)",
+            )}
+        >
             {children}
         </div>
     );
