@@ -63,6 +63,10 @@ export function Layout({ children }: { children: ReactNode }) {
         <meta name="theme-color" content="#e70a7d" />
         {/* The body font: fetched with the HTML instead of after the CSS is parsed. */}
         <link rel="preload" href={dynaPuffLatin} as="font" type="font/woff2" crossOrigin="" />
+        {/* The Korean font: from the head it loads beside the main CSS, not after it as an @import did. */}
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700&display=swap" />
         <Meta />
         <Links />
       </head>
