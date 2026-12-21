@@ -279,7 +279,10 @@ const CalendarView = ({ data }: { data: CalendarTimeline }) => {
                                         <span key={month} className={cn("font-bold text-2xl leading-none whitespace-nowrap", slideClass)}>{monthName(month)}</span>
 
                                         <ChevronDown
-                                            className="size-4 transition-[translate] duration-400 ease-(--ease-pop) will-change-transform group-hover/label:translate-y-0.5"
+                                            className={cn(
+                                                "size-4 transition-[translate,rotate] duration-400 ease-(--ease-pop) will-change-transform group-hover/label:translate-y-0.5",
+                                                picker === "month" && "rotate-180",
+                                            )}
                                             strokeWidth={3}
                                             aria-hidden
                                         />
