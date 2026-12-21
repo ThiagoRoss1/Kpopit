@@ -58,7 +58,7 @@ export default function Collection() {
                     <header className="pt-6.5">
                         <div className={`flex flex-wrap items-baseline justify-between gap-2 border-b-[1.5px] pb-2 font-mono text-[9.5px] uppercase tracking-[0.2em] transition-colors duration-300 ${rule} ${textMuted}`}>
                             <span>Kpopit Collections</span>
-                            <span className="text-neon-pink">Vol. I · Est. 2026</span>
+                            <span className={night ? 'text-neon-pink' : 'text-[#C62368]'}>Vol. I · Est. 2026</span>
                         </div>
                         <div className="mt-3 flex flex-col items-center gap-2 text-center md:flex-row md:flex-wrap md:items-end md:justify-between md:gap-4 md:text-left">
                             <h1 className={`font-serif text-center text-[clamp(47.5px,8vw,88px)] leading-[0.82] tracking-[-0.02em] md:text-left ${textMain}`}>
