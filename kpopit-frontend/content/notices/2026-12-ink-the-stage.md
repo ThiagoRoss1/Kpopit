@@ -1,7 +1,7 @@
 ---
 format: popup
 title: Ink the Stage is here
-until: 2027-01-31
+until: 2027-01-06
 button: See Ink the Stage
 href: /ink-the-stage
 cover: patch-banner

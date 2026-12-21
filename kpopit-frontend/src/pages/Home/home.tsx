@@ -88,7 +88,7 @@ function Home() {
                                                 </h2>
                                             </div>
 
-                                            {/* Hidden before the first paint once INKIT_NEW_UNTIL has passed (newTagInitScript). */}
+                                            {/* Hidden before the first paint once the patch's notice has ended (newTagInitScript). */}
                                             <span
                                                 className={cn(
                                                     "in-data-[inkit-new=off]:hidden",

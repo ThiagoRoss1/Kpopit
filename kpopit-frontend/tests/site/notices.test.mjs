@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { loadNotice } from '../../src/utils/markdown.ts';
-import { closeNotice, currentNotice, isNoticeClosed, newYorkToday, noticeInitScript } from '../../src/utils/notices.ts';
+import { closeNotice, currentNotice, isNoticeClosed, newTagInitScript, newYorkToday, noticeInitScript } from '../../src/utils/notices.ts';
 
 const FOLDER = new URL('../../content/notices/', import.meta.url);
 const FIELDS = { format: 'popup', title: 'Hello', until: '2027-01-31', button: 'Open', href: '/blog' };
@@ -71,4 +71,16 @@ test('closing a second notice keeps the first one closed, and the head script hi
     } finally {
         delete globalThis.localStorage;
     }
+});
+
+test("the home page's NEW tag ends with its notice, and is off without one", () => {
+    const hides = (notice) => {
+        const document = { documentElement: { dataset: {} } };
+        new Function('document', newTagInitScript(notice))(document);
+        return document.documentElement.dataset.inkitNew === 'off';
+    };
+
+    assert.equal(hides({ until: '9999-12-31' }), false);
+    assert.equal(hides({ until: '2020-01-01' }), true);
+    assert.equal(hides(undefined), true);
 });

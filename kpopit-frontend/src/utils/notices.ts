@@ -61,9 +61,18 @@ export function closeNotice(id: string): void {
 
 export const isNoticeClosed = (id: string): boolean => closedNow.has(id) || storedIds().includes(id);
 
+/** The head scripts' check, as source text: is today in New York past this day? */
+const isPastScript = (until: string): string =>
+    `new Intl.DateTimeFormat("en-CA",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date())>"${until}"`;
+
 /** Inline in the head: the bar is already in the prerendered HTML, so whoever closed it, or comes
  *  after its last day, gets it hidden before the first paint and the page never moves. */
 export const noticeInitScript = ({ id, until }: Pick<Notice, "id" | "until">): string =>
     `try{if((localStorage.getItem("${CLOSED_NOTICES_KEY}")||"").split(",").includes(${JSON.stringify(id)})`
-    + `||new Intl.DateTimeFormat("en-CA",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date())>"${until}")`
+    + `||${isPastScript(until)})`
     + `document.documentElement.dataset.noticeBar="off"}catch(e){}`;
+
+/** Inline in the head: InkIt's NEW tag on the home page ends with the patch's notice, and is hidden
+ *  before the first paint like the bar. Without that notice there is no tag. */
+export const newTagInitScript = (notice: Pick<Notice, "until"> | undefined): string =>
+    `try{if(${isPastScript(notice?.until ?? "")})document.documentElement.dataset.inkitNew="off"}catch(e){}`;
