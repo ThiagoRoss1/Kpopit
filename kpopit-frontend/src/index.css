@@ -200,7 +200,8 @@
 }
 
 /* Press buttons: lift on hover, sink into their depth on press. Press must beat hover, hence the
-   repeated :active; hover only exists on devices that hover. */
+   repeated :active and the single :not() list (each extra :not() would make hover stronger);
+   hover only exists on devices that hover. */
 .pp-press {
     box-shadow: 2px 3px 0 var(--ctl-off), var(--pp-in, var(--in));
     transition:
@@ -212,11 +213,11 @@
 }
 
 @media (hover: hover) {
-    .pp-press:not(:disabled):not([aria-pressed="true"]):not([aria-selected="true"]):not([aria-current="page"]):hover {
+    .pp-press:not(:disabled):not([aria-pressed="true"], [aria-selected="true"], [aria-current="page"]):hover {
         translate: 0 -2px;
     }
 
-    .pp-press[data-hover="chip"]:not(:disabled):not([aria-pressed="true"]):not([aria-selected="true"]):hover {
+    .pp-press[data-hover="chip"]:not(:disabled):not([aria-pressed="true"], [aria-selected="true"]):hover {
         background-color: var(--chip-hover);
     }
 }
