@@ -11,6 +11,8 @@ interface ListCardProps {
     animate?: boolean;
     stagger?: boolean;
     onIntent?: () => void;
+    /** About how tall the card is (px): a card off screen keeps this space until it is first drawn. */
+    estimatedHeight: number;
     children: ReactNode;
 }
 
@@ -21,18 +23,27 @@ const ENTRANCE_CARDS = 24;
 /** The frame of an idol or album card in a list: it enters with the others, sits tilted on its pink
  *  depth, straightens on hover while the face lifts, and presses into the depth on click. The card
  *  carries `group`, so its content can react to the same hover and press. */
-const ListCard = ({ to, label, index, animate = true, stagger = true, onIntent, children }: ListCardProps) => {
+const ListCard = ({ to, label, index, animate = true, stagger = true, onIntent, estimatedHeight, children }: ListCardProps) => {
     const isEven = index % 2 === 0;
     const enters = animate && index < ENTRANCE_CARDS;
 
     return (
         <div
-            className={cn("group", enters && "animate-[puffIn_0.5s_var(--ease-arrive)_backwards]")}
-            style={enters ? { animationDelay: stagger ? `${Math.min(260 + index * 45, 900)}ms` : "0ms" } : undefined}
+            className={cn(
+                "group",
+                // Cards off screen skip drawing; the room around them (cancelled by the margin) keeps
+                // the depth, tilt and focus ring inside the clip, and lets no hover start out there.
+                "[content-visibility:auto] p-2.5 -m-2.5 pointer-events-none",
+                enters && "animate-[puffIn_0.5s_var(--ease-arrive)_backwards]",
+            )}
+            style={{
+                containIntrinsicSize: `auto ${estimatedHeight}px`,
+                animationDelay: enters ? (stagger ? `${Math.min(260 + index * 45, 900)}ms` : "0ms") : undefined,
+            }}
         >
             <div
                 className={cn(
-                    "relative transition-[rotate] duration-420 ease-(--ease-settle) transform-gpu group-hover:rotate-0",
+                    "relative pointer-events-auto transition-[rotate] duration-420 ease-(--ease-settle) transform-gpu group-hover:rotate-0",
                     // Firefox keeps the tilt on hover: the straightening redrew the card on every frame.
                     isEven ? "rotate-[-0.5deg] firefox:group-hover:rotate-[-0.5deg]" : "rotate-[0.5deg] firefox:group-hover:rotate-[0.5deg]",
                 )}

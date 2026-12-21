@@ -26,6 +26,7 @@ const IdolsCards = ({ idol, index, animate, stagger }: IdolsCardsProps) => {
             to={`/idols/${idol.id}/${buildIdolSlug(idol.artist_name, idol.group_name)}`}
             label={`${idol.artist_name}, ${group}`}
             index={index}
+            estimatedHeight={260}
             animate={animate}
             stagger={stagger}
             onIntent={() => prefetchIdolProfile(idol.id)}

@@ -82,6 +82,7 @@ const AlbumCard = ({ album, index, animate = true, stagger }: AlbumCardProps) =>
             to={albumPath(album, album.artist_name)}
             label={`${album.name} by ${album.artist_name}, ${album.release_year}`}
             index={index}
+            estimatedHeight={225}
         >
             {/* Pink dots in the card's corner */}
             <div aria-hidden className="absolute inset-0 -z-1 rounded-[inherit] overflow-hidden pointer-events-none">
