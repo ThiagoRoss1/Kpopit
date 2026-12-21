@@ -57,6 +57,13 @@
     font-size: min(calc(var(--rn) * var(--ls)), calc(((100cqi + 36px) / var(--len) - 24px) / 0.78 * var(--lk)));
 }
 
+/* Phones: a long name takes two lines, and its letters fit the longer one. */
+@container idol (max-width: 560px) {
+    .idol-name-two-lines .idol-name-letter {
+        font-size: min(calc(var(--rn) * var(--phone-ls)), calc(((100cqi + 36px) / var(--phone-len) - 24px) / 0.78 * var(--lk)));
+    }
+}
+
 /* Related idols: override the legacy horizontal scrollbar's thin track and active glow. */
 .idol-related-scroll::-webkit-scrollbar:horizontal {
     height: 14px;
