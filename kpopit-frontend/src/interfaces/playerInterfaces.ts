@@ -32,8 +32,10 @@ export interface ProfileSettings {
 export interface BiasGroupData {
     id: number;
     name: string;
-    image_path: string | null;
+    image_path: string;
     image_version: string | null;
+    /** The palette's main colour. */
+    color: string | null;
     idol_ids: number[];
 }
 

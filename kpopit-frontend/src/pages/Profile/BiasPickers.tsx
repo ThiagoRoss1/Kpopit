@@ -14,7 +14,7 @@ const SEARCH = cn(
     "@max-[580px]:flex-none @max-[580px]:h-12 @max-[580px]:mb-0",
 );
 
-const SCROLL_AREA = "pp-scroll max-h-[min(52dvh,460px)] overflow-y-auto overscroll-contain -mr-2 -ml-1 pt-2 pr-2 pb-2.5 pl-1";
+const SCROLL_AREA = "pp-bar flex-1 min-h-40 overflow-y-auto overscroll-contain -mr-2 -ml-1 pt-2 pr-2 pb-2.5 pl-1";
 
 type GroupFilter = number | "all" | "soloists";
 
@@ -63,7 +63,7 @@ export const IdolPicker = ({ options, selectedId, onPick }: PickerProps<IdolOpti
 
                 {shown.length > 0 && (
                     // A new filter starts from the top.
-                    <div key={String(filter)} className={cn(SCROLL_AREA, "grid grid-cols-[repeat(auto-fill,minmax(min(104px,30%),1fr))] gap-x-3 gap-y-3.5")}>
+                    <div key={String(filter)} className={cn(SCROLL_AREA, "grid content-start grid-cols-[repeat(auto-fill,minmax(min(104px,30%),1fr))] gap-x-3 gap-y-3.5")}>
                         {shown.map((idol) => (
                             <IdolCard key={idol.id} idol={idol} isSelected={idol.id === selectedId} onPick={onPick} />
                         ))}
@@ -83,7 +83,7 @@ const IdolCard = ({ idol, isSelected, onPick }: { idol: IdolOption; isSelected: 
             onClick={() => onPick(isSelected ? null : idol)}
             className={cn(
                 "pp-focus relative flex flex-col gap-1.5 min-w-0 pt-1.5 px-1.5 pb-2 rounded-2xl border-2 border-(--ink) text-left text-(--chip-ink) cursor-pointer",
-                "transition-[translate,box-shadow] duration-420 ease-(--ease-bounce)",
+                "transition-[translate,box-shadow] duration-420 ease-(--ease-bounce) will-change-transform",
                 "hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.75 active:duration-160",
                 isSelected
                     ? "bg-(--chip-hover) shadow-[3px_4px_0_0_#FF8AC4,3px_4px_0_2px_var(--ink)] active:shadow-[0_0_0_0_#FF8AC4,0_0_0_2px_var(--ink)]"
@@ -135,21 +135,24 @@ const GroupBanner = ({ group, isSelected, onPick }: { group: GroupOption; isSele
             aria-label={group.name}
             onClick={() => onPick(isSelected ? null : group)}
             className={cn(
-                "pp-focus group/banner relative flex-none block w-full h-28 p-0 overflow-hidden rounded-[20px] border-2 border-(--ink) bg-[#FFE3F1] text-left text-[#1A1418] cursor-pointer",
-                "transition-[translate,box-shadow] duration-450 ease-(--ease-bounce)",
-                "hover:-translate-y-0.75 active:translate-x-0.5 active:translate-y-0.75 active:duration-160",
+                "pp-focus group/banner relative flex-none block w-full h-28 p-0 rounded-[20px] border-2 border-(--ink) bg-[#FFE3F1] text-left text-[#1A1418] cursor-pointer",
+                "transition-[translate,box-shadow] duration-450 ease-(--ease-bounce) will-change-transform",
+                "active:translate-x-0.5 active:translate-y-0.75 active:duration-160",
                 isSelected
                     ? "shadow-[3px_4px_0_0_#FF8AC4,3px_4px_0_2px_var(--ink)] active:shadow-[0_0_0_0_#FF8AC4,0_0_0_2px_var(--ink)]"
                     : "shadow-[2px_3px_0_var(--ctl-off)] active:shadow-[0_0_0_var(--ctl-off)]",
             )}
         >
-            <BiasPhoto
-                src={group.image}
-                name={group.name}
-                className="absolute inset-0 object-[50%_25%] transition-[scale] duration-600 ease-(--ease-settle) group-hover/banner:scale-105"
-                letterClass="text-5xl"
-            />
-            {group.image && <span aria-hidden className="absolute inset-0 bg-[linear-gradient(90deg,rgba(26,20,24,.55),rgba(26,20,24,0)_55%)]" />}
+            {/* Only the photo reacts to the hover, clipped on a layer of its own like the list cards. */}
+            <span className="absolute inset-0 isolate overflow-hidden rounded-[18px] transform-gpu backface-hidden mask-[linear-gradient(#000,#000)]">
+                <BiasPhoto
+                    src={group.image}
+                    name={group.name}
+                    className="object-[50%_25%] transition-[scale] duration-750 ease-(--ease-settle) transform-gpu group-hover/banner:scale-105"
+                    letterClass="text-5xl"
+                />
+                <span aria-hidden className="absolute inset-0 bg-[linear-gradient(90deg,rgba(26,20,24,.55),rgba(26,20,24,0)_55%)]" />
+            </span>
 
             <span className="absolute left-3.5 bottom-3 flex flex-col items-start gap-1.5 max-w-[calc(100%-28px)]">
                 <span className="max-w-full puff-ink pb-1.5 pr-1.5 font-bold text-[26px] leading-none text-white text-shadow-(--puff-value) truncate">{group.name}</span>

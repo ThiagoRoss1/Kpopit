@@ -269,10 +269,16 @@
 
 /* Pink scrollbar on a clear track: webkit pseudo-elements where they exist, the standard
    properties only elsewhere (setting them turns the pseudo-elements off in Chrome).
-   `:horizontal` outranks the global ::-webkit-scrollbar:horizontal rules further down. */
+   `:horizontal` outranks the global ::-webkit-scrollbar:horizontal rules further down.
+   A list that scrolls down gets the same bar, a little thinner. */
 .pp-bar::-webkit-scrollbar:horizontal {
     width: 14px;
     height: 14px;
+    background: transparent;
+}
+
+.pp-bar::-webkit-scrollbar:vertical {
+    width: 12px;
     background: transparent;
 }
 
@@ -287,6 +293,14 @@
     box-shadow: none;
 }
 
+.pp-bar::-webkit-scrollbar-track:vertical {
+    margin: 8px 0;
+    border-radius: 999px;
+    background: transparent;
+    box-shadow: none;
+}
+
+.pp-bar::-webkit-scrollbar-thumb:vertical,
 .pp-bar::-webkit-scrollbar-thumb:horizontal {
     border: 2px solid #1A1418;
     border-radius: 999px;
@@ -294,10 +308,12 @@
     box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.55);
 }
 
+.pp-bar::-webkit-scrollbar-thumb:vertical:hover,
 .pp-bar::-webkit-scrollbar-thumb:horizontal:hover {
     background: #FF70B8;
 }
 
+.pp-bar::-webkit-scrollbar-thumb:vertical:active,
 .pp-bar::-webkit-scrollbar-thumb:horizontal:active {
     background: #FF3399;
     box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.55);
@@ -333,6 +349,13 @@
 .pp-scroll::-webkit-scrollbar-thumb:hover {
     background: #FF70B8;
     background-clip: padding-box;
+}
+
+/* Without this the global thumb's glow shows while dragging. */
+.pp-scroll::-webkit-scrollbar-thumb:active {
+    background: #FF3399;
+    background-clip: padding-box;
+    box-shadow: none;
 }
 
 @supports not selector(::-webkit-scrollbar) {

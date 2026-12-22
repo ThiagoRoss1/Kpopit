@@ -44,8 +44,8 @@ export const focusBiasControl = (slot: BiasSlot) => {
 
 const STALE_MS = 1000 * 60 * 60 * 4;
 
-// The pickers' group dots, in turn.
-const GROUP_COLORS = ["#FF8AC4", "#FFD64F", "#5EE8AA", "#FF926B", "#FFD1E8"];
+// For a group without a palette in group_features.
+const DEFAULT_COLOR = "#FF8AC4";
 
 type VisibleProfile = Extract<PublicProfile, { is_private: false }>;
 
@@ -55,7 +55,7 @@ export const biasOfProfile = ({ bias_idol: idol, bias_group: group }: VisiblePro
     group: group && { id: group.id, name: group.name, image: resolveCdnUrl(group.image_path, group.image_version) },
 });
 
-/** Published idols, and every group (disbanded ones too) with the idols who are or were in it. */
+/** Published idols, and every group with a photo (disbanded ones too) with the idols who are or were in it. */
 export const useBiasOptions = (enabled: boolean) => {
     const idolsQuery = useQuery({ ...idolsListQuery, refetchOnWindowFocus: false, enabled });
     const groupsQuery = useQuery({
@@ -81,12 +81,12 @@ export const useBiasOptions = (enabled: boolean) => {
     const groups = useMemo<GroupOption[]>(() => {
         const nameOf = new Map(idols.map((idol) => [idol.id, idol.name]));
 
-        return (groupsQuery.data ?? []).map((group, index) => ({
+        return (groupsQuery.data ?? []).map((group) => ({
             id: group.id,
             name: group.name,
             image: resolveCdnUrl(group.image_path, group.image_version),
             idolIds: group.idol_ids,
-            color: GROUP_COLORS[index % GROUP_COLORS.length],
+            color: group.color ?? DEFAULT_COLOR,
             searchText: [group.name, ...group.idol_ids.map((id) => nameOf.get(id) ?? "")].join(" ").toLowerCase(),
         }));
     }, [groupsQuery.data, idols]);

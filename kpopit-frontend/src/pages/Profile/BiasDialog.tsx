@@ -112,13 +112,14 @@ const BiasDialog = ({ saved, onClose, onSaved }: BiasDialogProps) => {
         >
             <div
                 className={cn(
-                    "pp-scroll absolute top-1/2 left-1/2 -translate-1/2 box-border flex flex-col gap-4",
+                    "pp-bar absolute inset-0 m-auto box-border flex flex-col gap-4",
                     "w-[calc(100%-48px)] max-h-[min(760px,100dvh-48px)] pt-4.5 px-5 pb-5 overflow-y-auto overscroll-contain",
-                    step === "card" ? "max-w-140" : "max-w-170",
+                    // The pickers keep one height, so the dialog stays still while a search shortens the list.
+                    step === "card" ? "max-w-140 h-fit" : "max-w-170 h-[min(760px,100dvh-48px)] @max-[581px]:h-[88dvh]",
                     "rounded-[23px] border-2 border-(--ink) bg-(--face) text-(--face-ink)",
                     "shadow-[5px_6px_0_0_#FF8AC4,5px_6px_0_2px_var(--ink)]",
                     "animate-[biasCardIn_.45s_var(--ease-settle)_backwards]",
-                    "@max-[581px]:top-auto @max-[581px]:bottom-0 @max-[581px]:left-0 @max-[581px]:translate-0",
+                    "@max-[581px]:top-auto @max-[581px]:m-0",
                     "@max-[581px]:w-full @max-[581px]:max-w-none @max-[581px]:max-h-[88dvh] @max-[581px]:pt-3.5 @max-[581px]:px-3.5 @max-[581px]:pb-4.5",
                     "@max-[581px]:rounded-b-none @max-[581px]:shadow-[0_-4px_0_0_#FF8AC4,0_-4px_0_2px_var(--ink)]",
                     "@max-[581px]:animate-[biasSheetIn_.45s_var(--ease-settle)_backwards]",
@@ -126,9 +127,10 @@ const BiasDialog = ({ saved, onClose, onSaved }: BiasDialogProps) => {
             >
                 <span aria-hidden className="hidden @max-[581px]:block flex-none w-11 h-1.25 -mt-1 -mb-1.5 mx-auto rounded-full bg-(--rule)" />
 
+                {/* The round buttons paint last (z-1): their hover redrew the tilted Korean tag, and it blurred. */}
                 <div className="flex flex-none items-center gap-2.5">
                     {step !== "card" && (
-                        <PressButton aria-label="Back" className="flex-none size-10 p-0" onClick={() => setStep("card")}>
+                        <PressButton aria-label="Back" className="z-1 flex-none size-10 p-0" onClick={() => setStep("card")}>
                             <ChevronLeft size={16} strokeWidth={3} />
                         </PressButton>
                     )}
@@ -138,7 +140,7 @@ const BiasDialog = ({ saved, onClose, onSaved }: BiasDialogProps) => {
                         <KoreanTag>{korean}</KoreanTag>
                     </div>
 
-                    <PressButton aria-label="Close" className="flex-none size-10 p-0" onClick={close}>
+                    <PressButton aria-label="Close" className="z-1 flex-none size-10 p-0" onClick={close}>
                         <X size={14} strokeWidth={3} />
                     </PressButton>
                 </div>
