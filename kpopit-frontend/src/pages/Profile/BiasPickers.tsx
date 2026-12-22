@@ -83,10 +83,11 @@ const IdolCard = ({ idol, isSelected, onPick }: { idol: IdolOption; isSelected: 
             onClick={() => onPick(isSelected ? null : idol)}
             className={cn(
                 "pp-focus relative flex flex-col gap-1.5 min-w-0 pt-1.5 px-1.5 pb-2 rounded-2xl border-2 border-(--ink) text-left text-(--chip-ink) cursor-pointer",
-                "transition-[translate,box-shadow] duration-420 ease-(--ease-bounce) will-change-transform",
+                // Short and without a bounce: a slow last pixel left the bottom edge blurred, which read as a flicker.
+                "transition-[translate,box-shadow] duration-200 ease-(--ease-settle) will-change-transform",
                 "hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.75 active:duration-160",
                 // Firefox: no lift, only the ground changes (the photo and its corners glitched while it moved).
-                "firefox:duration-200 firefox:hover:not-active:translate-none firefox:hover:bg-(--chip-hover)",
+                "firefox:hover:not-active:translate-none firefox:hover:bg-(--chip-hover)",
                 isSelected
                     ? "bg-(--chip-hover) shadow-[3px_4px_0_0_#FF8AC4,3px_4px_0_2px_var(--ink)] active:shadow-[0_0_0_0_#FF8AC4,0_0_0_2px_var(--ink)]"
                     : "bg-(--chip) shadow-[2px_3px_0_var(--ctl-off),var(--in)] active:shadow-[0_0_0_var(--ctl-off),var(--in)]",
