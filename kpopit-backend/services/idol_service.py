@@ -41,18 +41,18 @@ class IdolService:
         return cursor.fetchall()
 
     def get_groups(self, cursor) -> list[dict]:
-        """Every published group with its photo and the published idols who are or were in it, for the
-        bias picker. The "Soloist" row isn't a group, so it is left out."""
+        """Published groups for the bias picker, with photo, main colour and the published idols who are or
+        were in each. A group shows up once group_features has its photo; the "Soloist" row never does."""
         cursor.execute(
             """
-                SELECT g.id, g.name, gf.image_path, gf.image_version,
+                SELECT g.id, g.name, gf.image_path, gf.image_version, gf.palette->>'main' AS color,
                        COALESCE(ARRAY_AGG(i.id ORDER BY i.id) FILTER (WHERE i.id IS NOT NULL), '{}') AS idol_ids
                 FROM groups g
-                LEFT JOIN group_features gf ON gf.group_id = g.id
+                JOIN group_features gf ON gf.group_id = g.id AND gf.image_path IS NOT NULL
                 LEFT JOIN idol_career ic ON ic.group_id = g.id
                 LEFT JOIN idols i ON i.id = ic.idol_id AND i.is_published = TRUE
                 WHERE g.is_published = TRUE AND g.id <> %s
-                GROUP BY g.id, g.name, gf.image_path, gf.image_version
+                GROUP BY g.id, g.name, gf.image_path, gf.image_version, gf.palette
                 ORDER BY LOWER(g.name)
             """, (SOLOIST_GROUP_ID,)
         )

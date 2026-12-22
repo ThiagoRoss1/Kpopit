@@ -183,9 +183,10 @@ def test_clearing_one_bias_keeps_the_other(client, make_idol, make_group):
     assert body["bias_idol"]["id"] == idol and body["bias_group"] is None
 
 
-def add_photo(db_conn, group_id, path):
+def add_photo(db_conn, group_id, path, palette=None):
     with db_conn.cursor() as cur:
-        cur.execute("INSERT INTO group_features (group_id, image_path, image_version) VALUES (%s, %s, '2')", (group_id, path))
+        cur.execute("INSERT INTO group_features (group_id, image_path, image_version, palette) VALUES (%s, %s, '2', %s)",
+                    (group_id, path, palette))
     db_conn.commit()
 
 
@@ -228,17 +229,23 @@ def test_soloist_is_not_a_bias_group(client, db_conn, soloist_group):
     assert client.get("/api/profile/solofan").get_json()["bias_group"] is None
 
 
-def test_group_list_counts_past_members_and_leaves_soloist_out(client, db_conn, make_idol, make_group, make_career, soloist_group):
+def test_group_list_has_groups_with_photo_and_counts_past_members(client, db_conn, make_idol, make_group, make_career, soloist_group):
     group, empty = make_group("Alpha"), make_group("beta")
+    make_group("NoRow")
+    no_photo = make_group("NoPhoto")
     current, past, hidden = make_idol("Now"), make_idol("Before"), make_idol("Hidden", is_published=False)
     make_career(current, group)
     make_career(past, group, is_active=False, end_year=2021)
     make_career(hidden, group)
     make_career(current, soloist_group)
-    add_photo(db_conn, group, "/groups/alpha.webp")
+    add_photo(db_conn, group, "/groups/alpha.webp", '{"main": "#69B3E7", "deep": "#0B5C90"}')
+    add_photo(db_conn, empty, "/groups/beta.webp")
+    add_photo(db_conn, no_photo, None)
+    add_photo(db_conn, soloist_group, "/groups/soloist.webp")
     assert client.get("/api/idols-page/groups").get_json() == [
-        {"id": group, "name": "Alpha", "image_path": "/groups/alpha.webp", "image_version": "2", "idol_ids": [current, past]},
-        {"id": empty, "name": "beta", "image_path": None, "image_version": None, "idol_ids": []},
+        {"id": group, "name": "Alpha", "image_path": "/groups/alpha.webp", "image_version": "2",
+         "color": "#69B3E7", "idol_ids": [current, past]},
+        {"id": empty, "name": "beta", "image_path": "/groups/beta.webp", "image_version": "2", "color": None, "idol_ids": []},
     ]
 
 
