@@ -11,13 +11,14 @@ import AvatarModal from "./AvatarModal";
 import UsernameModal from "./UsernameModal";
 import PasswordModal from "./PasswordModal";
 import EmailModal from "./EmailModal";
-import BiasModal from "./BiasModal";
-import { useBiasOptions } from "./biasOptions";
+import BiasDialog from "../Profile/BiasDialog";
+import { useBiasOptions } from "../Profile/biasOptions";
 import DeleteAccountModal from "./DeleteAccountModal";
 import "./EditProfile.css";
 import Img from "../../components/Img";
+import { useToast } from "../../components/Toast/Toast";
 
-type SubModal = "none" | "avatar" | "username" | "password" | "email" | "biasIdol" | "biasGroup" | "delete";
+type SubModal = "none" | "avatar" | "username" | "password" | "email" | "bias" | "delete";
 type Visibility = Pick<ProfileSettings, "is_public" | "show_match_history" | "show_activity">;
 
 const PRIVACY: { field: keyof Visibility; label: string; meaning: string }[] = [
@@ -76,8 +77,9 @@ const EditProfileContent = (props: EditProfileProps) => {
     const DISPLAY_NAME_MAX_LENGTH = 30;
 
     const biasOptions = useBiasOptions(true);
-    const biasIdolName = biasOptions.idols.find((i) => i.id === profile?.bias_idol_id)?.name;
-    const biasGroupName = biasOptions.groups.find((g) => g.id === profile?.bias_group_id)?.name;
+    const biasIdol = biasOptions.idols.find((idol) => idol.id === profile?.bias_idol_id) ?? null;
+    const biasGroup = biasOptions.groups.find((group) => group.id === profile?.bias_group_id) ?? null;
+    const toast = useToast();
 
     // Switches save on their own; the shown value follows the click until the server answers.
     const [visibility, setVisibility] = useState<Visibility | null>(profile?.visibility ?? null);
@@ -284,11 +286,11 @@ const EditProfileContent = (props: EditProfileProps) => {
                         </div>
                     </div>
 
-                    <EditRow label="Bias Idol" icon={<Heart className="absolute left-4 top-1/2 size-4 -translate-y-1/2 text-neutral-500" />} onEdit={() => setSubModal("biasIdol")}>
-                        {biasIdolName ?? <span className="text-neutral-700">No bias idol yet</span>}
+                    <EditRow label="Bias Idol" icon={<Heart className="absolute left-4 top-1/2 size-4 -translate-y-1/2 text-neutral-500" />} isDisabled={!biasOptions.isReady} onEdit={() => setSubModal("bias")}>
+                        {biasIdol?.name ?? <span className="text-neutral-700">No bias idol yet</span>}
                     </EditRow>
-                    <EditRow label="Bias Group" icon={<Users className="absolute left-4 top-1/2 size-4 -translate-y-1/2 text-neutral-500" />} onEdit={() => setSubModal("biasGroup")}>
-                        {biasGroupName ?? <span className="text-neutral-700">No bias group yet</span>}
+                    <EditRow label="Bias Group" icon={<Users className="absolute left-4 top-1/2 size-4 -translate-y-1/2 text-neutral-500" />} isDisabled={!biasOptions.isReady} onEdit={() => setSubModal("bias")}>
+                        {biasGroup?.name ?? <span className="text-neutral-700">No bias group yet</span>}
                     </EditRow>
 
                     {/* Privacy */}
@@ -389,14 +391,10 @@ const EditProfileContent = (props: EditProfileProps) => {
                     onBack={() => setSubModal("none")}
                 />
             )}
-            {(subModal === "biasIdol" || subModal === "biasGroup") && (
-                <BiasModal
-                    kind={subModal === "biasIdol" ? "idol" : "group"}
-                    isOpen={isOpen}
-                    onClose={onClose}
-                    onBack={() => setSubModal("none")}
-                />
+            {subModal === "bias" && (
+                <BiasDialog saved={{ idol: biasIdol, group: biasGroup }} onClose={() => setSubModal("none")} onSaved={toast.show} />
             )}
+            {toast.node}
             {subModal === "delete" && (
                 <DeleteAccountModal
                     isOpen={isOpen}
@@ -417,7 +415,7 @@ const EditProfileContent = (props: EditProfileProps) => {
 
 export default EditProfile;
 
-function EditRow({ label, icon, onEdit, children }: { label: string; icon: ReactNode; onEdit: () => void; children: ReactNode }) {
+function EditRow({ label, icon, onEdit, isDisabled = false, children }: { label: string; icon: ReactNode; onEdit: () => void; isDisabled?: boolean; children: ReactNode }) {
     return (
         <div className="ep-field flex flex-col gap-2">
             <span className="pl-1 text-[12px] font-black uppercase tracking-[0.15em] text-white/80">
@@ -433,6 +431,8 @@ function EditRow({ label, icon, onEdit, children }: { label: string; icon: React
                 <button
                     type="button"
                     onClick={onEdit}
+                    // The saved bias is only known once the lists are in; opening earlier could save over it.
+                    disabled={isDisabled}
                     aria-label={`Edit ${label.toLowerCase()}`}
                     className="shrink-0 px-4 self-stretch rounded-2xl text-[12px] font-black uppercase tracking-[0.2em]
                         border-2 border-white/20 text-white/80

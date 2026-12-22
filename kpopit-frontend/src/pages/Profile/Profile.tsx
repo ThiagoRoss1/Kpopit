@@ -6,6 +6,7 @@ import { Lock, Mail, Pencil, X } from "lucide-react";
 import PageShell from "../../components/PageShell/PageShell";
 import PuffTitle from "../../components/PageShell/PuffTitle";
 import { PressButton, PressLink, Pill } from "../../components/buttons/PressButton";
+import { useToast } from "../../components/Toast/Toast";
 import PageLoader from "../../components/Loading/PageLoader";
 import PageMeta from "../../components/Seo/PageMeta";
 import NotFound from "../NotFound/NotFound";
@@ -19,7 +20,10 @@ import { cn } from "../../lib/utils";
 import type { ProfileHeroXp, PublicProfile } from "../../interfaces/playerInterfaces";
 import { OverviewPane, ModeDot, StatsPane } from "./ProfilePanes";
 import ProfileHistory from "./ProfileHistory";
-import { MODES, TABS, formatJoined, modesFor, parseTab, type ModeFilter, type ProfileTab } from "./profileData";
+import BiasDialog from "./BiasDialog";
+import BiasPills from "./BiasPills";
+import { biasOfProfile, focusBiasControl, type BiasSlot } from "./biasOptions";
+import { MODES, PINK_PRESS, TABS, formatJoined, modesFor, parseTab, type ModeFilter, type ProfileTab } from "./profileData";
 import "./profile.css";
 
 const BANNER_DISMISS_KEY = "emailVerifiedBannerDismissed";
@@ -30,13 +34,11 @@ type VisibleProfile = Extract<PublicProfile, { is_private: false }>;
 // shift the whole page sideways.
 const PAGE_HEIGHT = "min-h-screen";
 
-// The Idol XP button: a press control with a pink depth, its jar wobbling and filling on hover.
+// The Idol XP button: its jar wobbles and fills on hover.
 const IDOL_XP_BUTTON = cn(
     "pp-focus group/xp inline-flex items-center gap-2.75 box-border h-13 pl-2.5 pr-4 rounded-full no-underline text-left whitespace-nowrap",
-    "border-2 border-(--ink) bg-(--chip) text-(--chip-ink) font-bold shadow-[3px_4px_0_0_#FF8AC4,3px_4px_0_2px_var(--ink)]",
-    "transition-[translate,box-shadow,background-color] duration-500 ease-(--ease-settle) will-change-transform",
-    "hover:-translate-y-0.75 hover:bg-(--chip-hover)",
-    "active:translate-x-0.75 active:translate-y-1 active:shadow-[0_0_0_0_#FF8AC4,0_0_0_2px_var(--ink)] active:duration-160",
+    PINK_PRESS,
+    "font-bold hover:bg-(--chip-hover)",
 );
 
 const Profile = () => {
@@ -107,6 +109,8 @@ const ProfileView = ({ profile, viewerKey }: { profile: VisibleProfile; viewerKe
     const [params, setParams] = useSearchParams();
     const [filter, setFilter] = useState<ModeFilter>("all");
     const [isEditOpen, setIsEditOpen] = useState(false);
+    const [biasOpenedFrom, setBiasOpenedFrom] = useState<BiasSlot | null>(null);
+    const toast = useToast();
     const queryClient = useQueryClient();
 
     // The owner sees a lock on History while visitors can't see it.
@@ -125,6 +129,12 @@ const ProfileView = ({ profile, viewerKey }: { profile: VisibleProfile; viewerKe
         setIsEditOpen(false);
         // Name, avatar, username or privacy may have changed.
         void queryClient.invalidateQueries({ queryKey: ["publicProfile"] });
+    };
+
+    const closeBias = () => {
+        // Safari doesn't focus a clicked button, and saving can replace it, so the dialog can't always give the focus back.
+        if (biasOpenedFrom) focusBiasControl(biasOpenedFrom);
+        setBiasOpenedFrom(null);
     };
 
     const setTab = (next: ProfileTab) => setParams((current) => {
@@ -155,17 +165,25 @@ const ProfileView = ({ profile, viewerKey }: { profile: VisibleProfile; viewerKe
                                     <span>{formatJoined(profile.member_since)}</span>
                                 </>
                             )}
+
+                            {profile.is_owner && (
+                                <span className="inline-flex @max-[581px]:justify-center items-center gap-2 @max-[581px]:w-full">
+                                    <span className="@max-[581px]:hidden">·</span>
+                                    {/* The invisible ring brings the touch target to 44px. */}
+                                    <PressButton
+                                        className="relative before:absolute before:-inset-x-0.5 before:-inset-y-1.75 before:content-[''] gap-1.75 h-8.5 pl-2.75 pr-3.5 font-semibold text-sm"
+                                        onClick={() => setIsEditOpen(true)}
+                                    >
+                                        <Pencil size={15} strokeWidth={2.6} />
+                                        Edit profile
+                                    </PressButton>
+                                </span>
+                            )}
                         </div>
 
                         <div className="flex flex-wrap items-center @max-[641px]:justify-center gap-3 mt-1.5">
+                            <BiasPills profile={profile} onEdit={setBiasOpenedFrom} />
                             {features.idol_xp && profile.idol_xp && <IdolXpButton hero={profile.idol_xp} isOwner={profile.is_owner} />}
-
-                            {profile.is_owner && (
-                                <PressButton className="h-11 pl-3.25 pr-4 font-semibold text-sm" onClick={() => setIsEditOpen(true)}>
-                                    <Pencil size={15} strokeWidth={2.6} />
-                                    Edit profile
-                                </PressButton>
-                            )}
                         </div>
                     </div>
                 </header>
@@ -243,6 +261,8 @@ const ProfileView = ({ profile, viewerKey }: { profile: VisibleProfile; viewerKe
             </div>
 
             {profile.is_owner && <EditProfile isOpen={isEditOpen} onClose={closeEdit} />}
+            {biasOpenedFrom && <BiasDialog saved={biasOfProfile(profile)} onClose={closeBias} onSaved={toast.show} />}
+            {toast.node}
         </PageShell>
     );
 };

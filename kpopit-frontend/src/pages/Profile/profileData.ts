@@ -10,6 +10,14 @@ export const HISTORY_ROW = cn(
     "transition-[translate] duration-400 ease-(--ease-settle) transform-gpu hover:translate-x-1",
 );
 
+// The pink-depth press control: Idol XP button, bias pills and the bias dialog's slots.
+export const PINK_PRESS = cn(
+    "border-2 border-(--ink) bg-(--chip) text-(--chip-ink) shadow-[3px_4px_0_0_#FF8AC4,3px_4px_0_2px_var(--ink)]",
+    "transition-[translate,box-shadow,background-color] duration-500 ease-(--ease-settle) will-change-transform",
+    "hover:-translate-y-0.75",
+    "active:translate-x-0.75 active:translate-y-1 active:shadow-[0_0_0_0_#FF8AC4,0_0_0_2px_var(--ink)] active:duration-160",
+);
+
 export const HISTORY_THUMB = cn(
     "box-border grid place-items-center size-11 overflow-hidden rounded-xl",
     "border-2 border-[#1A1418] bg-[#FFE3F1] font-bold text-lg text-[#1A1418]",
