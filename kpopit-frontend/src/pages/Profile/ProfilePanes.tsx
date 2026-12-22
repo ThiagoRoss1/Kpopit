@@ -16,6 +16,8 @@ const TILE = cn(
     "flex flex-col gap-1 py-3.5 px-4 rounded-[20px]",
     "border-2 border-(--ink) bg-(--face) text-(--face-ink) shadow-[4px_4px_0_0_#FF8AC4,4px_4px_0_2px_var(--ink)]",
     "transition-[translate,rotate] duration-500 ease-(--ease-settle) transform-gpu hover:-translate-y-0.75 hover:rotate-0",
+    // Firefox: the tile stays tilted and still; straightening it redrew its text and edges on every frame.
+    "firefox:hover:translate-0",
 );
 const Y_LINES = [25, 50, 75, 100];
 
@@ -29,7 +31,7 @@ const Tiles = ({ tiles }: { tiles: Tile[] }) => {
     return (
         <div className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-3.5">
             {tiles.map((tile, i) => (
-                <div key={tile.label} className={cn(TILE, i % 2 ? "rotate-[0.5deg]" : "rotate-[-0.5deg]")}>
+                <div key={tile.label} className={cn(TILE, i % 2 ? "rotate-[0.5deg] firefox:hover:rotate-[0.5deg]" : "rotate-[-0.5deg] firefox:hover:rotate-[-0.5deg]")}>
                     <span className="font-semibold text-[10px] tracking-[.14em] text-(--muted)">{tile.label}</span>
                     <span className="puff-ink pb-1 font-bold text-[30px] leading-[1.05] text-white text-shadow-(--puff-value)">{tile.value}</span>
                     <span className="font-medium text-xs text-(--muted)">{tile.sub}</span>

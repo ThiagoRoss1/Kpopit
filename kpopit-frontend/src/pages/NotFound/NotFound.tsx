@@ -66,6 +66,8 @@ const NotFound = () => {
                             "pp-enter [--pp-delay:200ms] relative @max-[581px]:hidden w-full max-w-95 rotate-3",
                             "transition-[translate,rotate] duration-600 ease-(--ease-settle) will-change-transform",
                             "hover:-translate-y-1 hover:rotate-0",
+                            // Firefox: stays tilted and still on hover; straightening it redrew the whole card on every frame.
+                            "firefox:hover:translate-0 firefox:hover:rotate-3",
                         )}
                     >
                         <div

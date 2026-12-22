@@ -303,7 +303,7 @@ const IdolXpButton = ({ hero, isOwner }: { hero: ProfileHeroXp; isOwner: boolean
                 className={cn(
                     "relative box-border flex-none w-7 h-7.5 overflow-hidden rounded-[9px_9px_11px_11px] origin-[50%_90%] transform-gpu",
                     "border-2 border-[#1A1418] bg-[#FFFDFA]",
-                    "group-hover/xp:animate-[profileJarWobble_.8s_var(--ease-pop)_both]",
+                    "group-hover/xp:animate-[profileJarWobble_.8s_var(--ease-pop)_both] firefox:group-hover/xp:animate-none",
                 )}
             >
                 <span

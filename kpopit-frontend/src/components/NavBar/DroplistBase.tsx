@@ -50,7 +50,7 @@ export const Tile = ({ row, size, animated = false }: TileProps) => {
         return (
             <span
                 className={cn(
-                    "flex-none grid place-items-center box-border border-2 border-[#1A1418] bg-(--tile)",
+                    "flex-none grid place-items-center box-border border-2 border-[#1A1418] bg-(--tile) firefox:bg-(image:--tile-hl)",
                     size === "lg"
                         ? "size-11 rounded-[13px] shadow-[2px_2.5px_0_#1A1418,var(--tile-in)]"
                         : "size-8.5 rounded-[11px] shadow-(--tile-in)",

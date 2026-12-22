@@ -106,7 +106,11 @@ const Changelog = () => {
                                         "border-2 border-(--ink) bg-(--face) text-(--face-ink)",
                                         "transition-[translate,rotate] duration-450 ease-(--ease-settle) transform-gpu",
                                         "group-hover/entry:-translate-y-0.75 group-hover/entry:rotate-0",
-                                        i % 2 ? "rotate-[0.4deg]" : "rotate-[-0.4deg]",
+                                        // Firefox: stays tilted and still on hover; straightening it redrew the whole card on every frame.
+                                        "firefox:group-hover/entry:translate-0",
+                                        i % 2
+                                            ? "rotate-[0.4deg] firefox:group-hover/entry:rotate-[0.4deg]"
+                                            : "rotate-[-0.4deg] firefox:group-hover/entry:rotate-[-0.4deg]",
                                         isLatest ? "shadow-[0_5px_0_0_#FF8AC4,0_5px_0_2px_var(--ink)]" : "shadow-[2px_3px_0_var(--ctl-off)]",
                                     )}
                                 >
