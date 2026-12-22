@@ -59,7 +59,7 @@ const BiasPills = ({ profile, onEdit }: BiasPillsProps) => {
                     className="gap-3"
                 >
                     <span className="relative flex-none">
-                        <span className="block box-border size-9.5 overflow-hidden rounded-full border-2 border-[#1A1418] bg-[#FFE3F1]">
+                        <span className="block box-border size-9.5 overflow-hidden rounded-full border-2 border-[#1A1418] bg-[#1A1418]">
                             <BiasPhoto src={idol.image} name={idol.name} className="object-[50%_10%]" />
                         </span>
                         <span aria-hidden className="absolute -right-1.5 -bottom-1 grid place-items-center box-border size-5 rounded-full border-2 border-[#1A1418] bg-neon-pink">
@@ -80,7 +80,7 @@ const BiasPills = ({ profile, onEdit }: BiasPillsProps) => {
                     name={group.name}
                     className="gap-2.75"
                 >
-                    <span className="flex-none block box-border w-14.5 h-9.5 overflow-hidden rounded-full border-2 border-[#1A1418] bg-[#FFE3F1]">
+                    <span className="flex-none block box-border w-14.5 h-9.5 overflow-hidden rounded-full border-2 border-[#1A1418] bg-[#1A1418]">
                         <BiasPhoto src={group.image} name={group.name} className="object-[50%_22%]" />
                     </span>
                 </BiasPill>

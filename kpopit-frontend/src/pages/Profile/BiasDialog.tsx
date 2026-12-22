@@ -281,7 +281,7 @@ const Slot = ({ kind, label, isPicked, onClick, photo, empty, name, note }: Slot
                 className={cn(
                     "relative box-border h-49 @max-[581px]:h-33 overflow-hidden rounded-[14px] border-2",
                     isPicked
-                        ? "block border-[#1A1418] bg-[#FFE3F1]"
+                        ? "block border-[#1A1418] bg-[#1A1418]"
                         : "flex flex-col items-center justify-center gap-2.5 border-dashed border-(--muted) bg-(--panel) font-bold text-[15px]",
                 )}
             >

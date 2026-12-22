@@ -1,6 +1,7 @@
 import { cn } from "../../lib/utils";
 
-/** An idol or group photo filling its frame; without one, the first letter of the name. */
+/** An idol or group photo filling its frame; without one, the first letter of the name. Frames are
+ *  filled with ink: a light fill showed as a line along the photo's rounded corners. */
 const BiasPhoto = ({ src, name, className, letterClass = "text-lg" }: { src: string | null; name: string; className?: string; letterClass?: string }) => {
     if (!src) {
         return (

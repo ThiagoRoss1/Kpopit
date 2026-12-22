@@ -90,7 +90,7 @@ const IdolCard = ({ idol, isSelected, onPick }: { idol: IdolOption; isSelected: 
                     : "bg-(--chip) shadow-[2px_3px_0_var(--ctl-off),var(--in)] active:shadow-[0_0_0_var(--ctl-off),var(--in)]",
             )}
         >
-            <span className="block box-border aspect-square overflow-hidden rounded-[11px] border-2 border-[#1A1418] bg-[#FFE3F1]">
+            <span className="block box-border aspect-square overflow-hidden rounded-[11px] border-2 border-[#1A1418] bg-[#1A1418]">
                 <BiasPhoto src={idol.image} name={idol.name} className="object-[50%_12%]" letterClass="text-3xl" />
             </span>
             <span className="-my-0.5 px-0.5 py-0.5 font-bold text-[13.5px] leading-[1.15] truncate">{idol.name}</span>
@@ -135,7 +135,7 @@ const GroupBanner = ({ group, isSelected, onPick }: { group: GroupOption; isSele
             aria-label={group.name}
             onClick={() => onPick(isSelected ? null : group)}
             className={cn(
-                "pp-focus group/banner relative flex-none block w-full h-28 p-0 rounded-[20px] border-2 border-(--ink) bg-[#FFE3F1] text-left text-[#1A1418] cursor-pointer",
+                "pp-focus group/banner relative flex-none block w-full h-28 p-0 rounded-[20px] border-2 border-(--ink) bg-(--ink) text-left text-[#1A1418] cursor-pointer",
                 "transition-[translate,box-shadow] duration-450 ease-(--ease-bounce) will-change-transform",
                 "active:translate-x-0.5 active:translate-y-0.75 active:duration-160",
                 isSelected
