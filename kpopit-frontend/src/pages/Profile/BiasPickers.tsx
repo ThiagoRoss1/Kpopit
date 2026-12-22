@@ -150,15 +150,15 @@ const GroupBanner = ({ group, isSelected, onPick }: { group: GroupOption; isSele
                 <BiasPhoto
                     src={group.image}
                     name={group.name}
-                    className="object-[50%_25%] transition-[scale] duration-750 ease-(--ease-settle) transform-gpu group-hover/banner:scale-105 firefox:group-hover/banner:scale-102"
+                    className="object-[50%_25%] transition-[scale] duration-750 ease-(--ease-settle) transform-gpu group-hover/banner:scale-105 firefox:group-hover/banner:scale-none"
                     letterClass="text-5xl"
                 />
                 <span
                     aria-hidden
                     className={cn(
                         "absolute inset-0 bg-[linear-gradient(90deg,rgba(26,20,24,.55),rgba(26,20,24,0)_55%)]",
-                        // Firefox zooms the photo less, so a pink tint shows the hover.
-                        "firefox:transition-colors firefox:duration-200 firefox:group-hover/banner:bg-[rgba(255,51,153,.24)]",
+                        // Firefox: the photo stays still, so a light pink tint shows the hover.
+                        "firefox:transition-colors firefox:duration-200 firefox:group-hover/banner:bg-[rgba(255,51,153,.1)]",
                     )}
                 />
             </span>
