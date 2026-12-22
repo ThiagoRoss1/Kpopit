@@ -21,7 +21,7 @@ const PROMPT = cn(
     "font-bold whitespace-nowrap cursor-pointer",
     "transition-[translate,border-color,color] duration-450 ease-(--ease-bounce) will-change-transform",
     "hover:-translate-y-0.5 hover:border-(--ink)",
-    "firefox:duration-200 firefox:hover:not-active:translate-0",
+    "firefox:duration-200 firefox:hover:not-active:translate-none",
     "active:translate-x-px active:translate-y-0.5 active:duration-160",
 );
 

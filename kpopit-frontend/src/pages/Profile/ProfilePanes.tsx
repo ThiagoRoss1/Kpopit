@@ -17,7 +17,7 @@ const TILE = cn(
     "border-2 border-(--ink) bg-(--face) text-(--face-ink) shadow-[4px_4px_0_0_#FF8AC4,4px_4px_0_2px_var(--ink)]",
     "transition-[translate,rotate] duration-500 ease-(--ease-settle) transform-gpu hover:-translate-y-0.75 hover:rotate-0",
     // Firefox: the tile stays tilted and still; straightening it redrew its text and edges on every frame.
-    "firefox:hover:translate-0",
+    "firefox:hover:translate-none",
 );
 const Y_LINES = [25, 50, 75, 100];
 

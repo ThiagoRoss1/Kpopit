@@ -107,7 +107,7 @@ const Changelog = () => {
                                         "transition-[translate,rotate] duration-450 ease-(--ease-settle) transform-gpu",
                                         "group-hover/entry:-translate-y-0.75 group-hover/entry:rotate-0",
                                         // Firefox: stays tilted and still on hover; straightening it redrew the whole card on every frame.
-                                        "firefox:group-hover/entry:translate-0",
+                                        "firefox:group-hover/entry:translate-none",
                                         i % 2
                                             ? "rotate-[0.4deg] firefox:group-hover/entry:rotate-[0.4deg]"
                                             : "rotate-[-0.4deg] firefox:group-hover/entry:rotate-[-0.4deg]",

@@ -249,7 +249,7 @@ const InkTheStage = () => {
                                             // Stacked, a card keeps about its desktop size instead of filling the row.
                                             "@max-[561px]:w-full @max-[561px]:max-w-75 @max-[561px]:mx-auto",
                                             // Firefox: stays tilted and still on hover; straightening it redrew the whole card on every frame.
-                                            "firefox:hover:translate-0",
+                                            "firefox:hover:translate-none",
                                             index % 2 === 0
                                                 ? "rotate-[-.6deg] firefox:hover:rotate-[-.6deg]"
                                                 : "rotate-[.6deg] firefox:hover:rotate-[.6deg]",

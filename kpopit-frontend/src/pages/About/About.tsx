@@ -150,7 +150,7 @@ const About = () => {
                                         "transition-[translate,rotate] duration-550 ease-(--ease-settle) will-change-transform",
                                         "hover:-translate-y-0.75 hover:rotate-0",
                                         // Firefox: stays tilted and still on hover; straightening it redrew the whole photo on every frame.
-                                        "firefox:hover:translate-0 firefox:hover:rotate-2",
+                                        "firefox:hover:translate-none firefox:hover:rotate-2",
                                     )}
                                 >
                                     <div className="aspect-square overflow-hidden rounded-[18px] border-[2.5px] border-[#1A1418] bg-[#DCD6D2] shadow-[4px_5px_0_var(--ctl-off)]">

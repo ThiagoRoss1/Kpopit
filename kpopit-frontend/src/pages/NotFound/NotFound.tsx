@@ -67,7 +67,7 @@ const NotFound = () => {
                             "transition-[translate,rotate] duration-600 ease-(--ease-settle) will-change-transform",
                             "hover:-translate-y-1 hover:rotate-0",
                             // Firefox: stays tilted and still on hover; straightening it redrew the whole card on every frame.
-                            "firefox:hover:translate-0 firefox:hover:rotate-3",
+                            "firefox:hover:translate-none firefox:hover:rotate-3",
                         )}
                     >
                         <div

@@ -171,7 +171,12 @@ const ProfileView = ({ profile, viewerKey }: { profile: VisibleProfile; viewerKe
                                     <span className="@max-[581px]:hidden">·</span>
                                     {/* The invisible ring brings the touch target to 44px. */}
                                     <PressButton
-                                        className="relative before:absolute before:-inset-x-0.5 before:-inset-y-1.75 before:content-[''] gap-1.75 h-8.5 pl-2.75 pr-3.5 font-semibold text-sm"
+                                        className={cn(
+                                            "relative before:absolute before:-inset-x-0.5 before:-inset-y-1.75 before:content-['']",
+                                            "gap-1.75 h-8.5 pl-2.75 pr-3.5 font-semibold text-sm",
+                                            // Firefox: only the ground changes on hover, like the pills below (! beats pp-press).
+                                            "firefox:hover:not-active:translate-none! firefox:hover:bg-(--chip-hover)",
+                                        )}
                                         onClick={() => setIsEditOpen(true)}
                                     >
                                         <Pencil size={15} strokeWidth={2.6} />
@@ -276,7 +281,7 @@ const Polaroid = ({ src }: { src: string | null }) => {
                 "border-2 border-[#1A1418] bg-[#FFFDFA] shadow-[4px_5px_0_var(--ctl-off)]",
                 "transition-[translate,rotate] duration-400 ease-(--ease-settle) transform-gpu hover:-translate-y-0.75 hover:rotate-0",
                 // Firefox: the polaroid stays put on hover; its straightening shimmered there.
-                "firefox:hover:-rotate-2 firefox:hover:translate-0",
+                "firefox:hover:-rotate-2 firefox:hover:translate-none",
             )}
         >
             {src

@@ -47,7 +47,7 @@ const ButtonsDroplist = ({ menu, rows, page }: ButtonsDroplistProps) => {
                             !isCurrent && !isWip && "hover:bg-(--chip-hover)",
                             !isWip && "hover:-translate-y-0.5 hover:rotate-0 pressed:translate-x-0.5 pressed:translate-y-0.75 pressed:rotate-0 pressed:duration-180",
                             // Firefox: the row stays tilted and still on hover (its lift glitched); the icon still moves.
-                            !isWip && "firefox:hover:not-pressed:translate-0",
+                            !isWip && "firefox:hover:not-pressed:translate-none",
                             !isWip && (index % 2 ? "firefox:hover:rotate-[0.6deg]" : "firefox:hover:rotate-[-0.6deg]"),
                             isWip && "opacity-60 cursor-default",
                         )}
@@ -87,7 +87,7 @@ const ButtonsDroplist = ({ menu, rows, page }: ButtonsDroplistProps) => {
                         "transition-[translate,box-shadow] duration-450 ease-(--ease-settle) transform-gpu",
                         "hover:-translate-y-0.5 pressed:translate-x-0.5 pressed:translate-y-0.75 pressed:duration-180",
                         // Firefox: only the ground changes on hover, like the other rows; the lift glitched there.
-                        "firefox:hover:not-pressed:translate-0 firefox:hover:bg-[#FFA3D1]",
+                        "firefox:hover:not-pressed:translate-none firefox:hover:bg-[#FFA3D1]",
                     )}
                 >
                     <span className="flex-none grid place-items-center size-10 rounded-xl border-2 border-[#1A1418] bg-[#FFFDFA]">
