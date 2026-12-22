@@ -1,4 +1,5 @@
 from repositories.idol_repository import IdolRepository, CURRENT_CAREER_CTE
+from services.collections_service import SOLOIST_GROUP_ID
 import services.inkit_mode as inkit_mode
 
 
@@ -37,6 +38,24 @@ class IdolService:
             WHERE i.is_published = TRUE
             ORDER BY i.id ASC, g.id ASC, gca.role DESC
         """)
+        return cursor.fetchall()
+
+    def get_groups(self, cursor) -> list[dict]:
+        """Every published group with its photo and the published idols who are or were in it, for the
+        bias picker. The "Soloist" row isn't a group, so it is left out."""
+        cursor.execute(
+            """
+                SELECT g.id, g.name, gf.image_path, gf.image_version,
+                       COALESCE(ARRAY_AGG(i.id ORDER BY i.id) FILTER (WHERE i.id IS NOT NULL), '{}') AS idol_ids
+                FROM groups g
+                LEFT JOIN group_features gf ON gf.group_id = g.id
+                LEFT JOIN idol_career ic ON ic.group_id = g.id
+                LEFT JOIN idols i ON i.id = ic.idol_id AND i.is_published = TRUE
+                WHERE g.is_published = TRUE AND g.id <> %s
+                GROUP BY g.id, g.name, gf.image_path, gf.image_version
+                ORDER BY LOWER(g.name)
+            """, (SOLOIST_GROUP_ID,)
+        )
         return cursor.fetchall()
 
     def get_idol_profile(self, cursor, idol_id: int) -> dict | None:

@@ -1,6 +1,8 @@
 import os
 from datetime import date, timedelta
+from repositories.idol_repository import CURRENT_CAREER_CTE, IdolRepository
 from repositories.user_repository import PHOTO_ALLOWS_PUBLIC_SQL
+from services.collections_service import SOLOIST_GROUP_ID
 from utils.env import load_local_env
 
 load_local_env()
@@ -10,9 +12,10 @@ PUBLIC_PROFILE_ENABLED = os.getenv("PUBLIC_PROFILE_ENABLED", "false").lower() ==
 
 VISIBILITY_FIELDS = ("is_public", "show_match_history", "show_activity")
 # One fixed query per bias field: no table name is ever built into SQL.
+# "Soloist" is a row in groups, but it isn't a group anyone can pick.
 BIAS_EXISTS_SQL = {
     "bias_idol_id": "SELECT 1 FROM idols WHERE id = %s AND is_published = TRUE",
-    "bias_group_id": "SELECT 1 FROM groups WHERE id = %s AND is_published = TRUE",
+    "bias_group_id": f"SELECT 1 FROM groups WHERE id = %s AND is_published = TRUE AND id <> {SOLOIST_GROUP_ID}",
 }
 MATCH_HISTORY_LIMIT = 30
 ACTIVITY_DAYS = 18 * 7
@@ -127,14 +130,35 @@ class ProfileService:
     def _bias_idol(self, cursor, idol_id):
         if idol_id is None:
             return None
-        cursor.execute("SELECT id, artist_name, image_path FROM idols WHERE id = %s AND is_published = TRUE", (idol_id,))
-        row = cursor.fetchone()
-        return dict(row) if row else None
+        idol = IdolRepository(cursor).fetch_full_idol_data(idol_id)
+        if not idol:
+            return None
+        return {
+            "id": idol["idol_id"], "artist_name": idol["artist_name"],
+            "image_path": idol["image_path"], "image_version": idol["image_version"],
+            "group_id": idol["group_id"], "group_name": idol["group_name"],
+        }
 
     def _bias_group(self, cursor, group_id):
-        if group_id is None:
+        """in_catalogue: whether /idols lists anyone under this group (an idol sits under the lowest id
+        of her current groups), so the page can link to a filter that isn't empty."""
+        if group_id is None or group_id == SOLOIST_GROUP_ID:
             return None
-        cursor.execute("SELECT id, name FROM groups WHERE id = %s AND is_published = TRUE", (group_id,))
+        cursor.execute(
+            f"""
+                WITH {CURRENT_CAREER_CTE}
+                SELECT g.id, g.name, gf.image_path, gf.image_version,
+                       EXISTS (
+                           SELECT 1 FROM current_career cc
+                           JOIN idols i ON i.id = cc.idol_id AND i.is_published = TRUE
+                           GROUP BY cc.idol_id
+                           HAVING MIN(cc.group_id) = g.id
+                       ) AS in_catalogue
+                FROM groups g
+                LEFT JOIN group_features gf ON gf.group_id = g.id
+                WHERE g.id = %s AND g.is_published = TRUE
+            """, (group_id,)
+        )
         row = cursor.fetchone()
         return dict(row) if row else None
 

@@ -174,6 +174,74 @@ def test_bias_can_be_cleared(client, make_idol):
     assert settings(client, auth, bias_idol_id=None).get_json()["bias_idol_id"] is None
 
 
+def test_clearing_one_bias_keeps_the_other(client, make_idol, make_group):
+    _, auth = register(client, "halfway")
+    idol = make_idol("Kept")
+    settings(client, auth, bias_idol_id=idol, bias_group_id=make_group("Dropped"))
+    assert settings(client, auth, bias_group_id=None).status_code == 200
+    body = client.get("/api/profile/halfway").get_json()
+    assert body["bias_idol"]["id"] == idol and body["bias_group"] is None
+
+
+def add_photo(db_conn, group_id, path):
+    with db_conn.cursor() as cur:
+        cur.execute("INSERT INTO group_features (group_id, image_path, image_version) VALUES (%s, %s, '2')", (group_id, path))
+    db_conn.commit()
+
+
+def test_public_profile_sends_what_the_bias_pills_draw(client, db_conn, make_idol, make_group, make_career):
+    _, auth = register(client, "pills")
+    old, new = make_group("OldGroup"), make_group("NewGroup")
+    idol = make_idol("Mover", image_path="/idols/mover.webp")
+    make_career(idol, old, is_active=False, end_year=2022)
+    make_career(idol, new)
+    add_photo(db_conn, old, "/groups/old.webp")
+
+    settings(client, auth, bias_idol_id=idol, bias_group_id=old)
+    body = client.get("/api/profile/pills").get_json()
+    assert body["bias_idol"]["image_path"] == "/idols/mover.webp" and body["bias_idol"]["image_version"]
+    assert (body["bias_idol"]["group_id"], body["bias_idol"]["group_name"]) == (new, "NewGroup")
+    # Nobody is listed under the old group on /idols any more.
+    assert body["bias_group"] == {"id": old, "name": "OldGroup", "image_path": "/groups/old.webp",
+                                  "image_version": "2", "in_catalogue": False}
+
+    settings(client, auth, bias_group_id=new)
+    group = client.get("/api/profile/pills").get_json()["bias_group"]
+    assert group["in_catalogue"] is True and group["image_path"] is None
+
+
+@pytest.fixture
+def soloist_group(db_conn):
+    with db_conn.cursor() as cur:
+        cur.execute("INSERT INTO groups (id, name, is_published) VALUES (20, 'Soloist', TRUE)")
+    db_conn.commit()
+    return 20
+
+
+def test_soloist_is_not_a_bias_group(client, db_conn, soloist_group):
+    user_id, auth = register(client, "solofan")
+    assert settings(client, auth, bias_group_id=soloist_group).status_code == 400
+    # Picked before it was refused: the profile shows no group.
+    with db_conn.cursor() as cur:
+        cur.execute("UPDATE user_profiles SET bias_group_id = %s WHERE user_id = %s", (soloist_group, user_id))
+    db_conn.commit()
+    assert client.get("/api/profile/solofan").get_json()["bias_group"] is None
+
+
+def test_group_list_counts_past_members_and_leaves_soloist_out(client, db_conn, make_idol, make_group, make_career, soloist_group):
+    group, empty = make_group("Alpha"), make_group("beta")
+    current, past, hidden = make_idol("Now"), make_idol("Before"), make_idol("Hidden", is_published=False)
+    make_career(current, group)
+    make_career(past, group, is_active=False, end_year=2021)
+    make_career(hidden, group)
+    make_career(current, soloist_group)
+    add_photo(db_conn, group, "/groups/alpha.webp")
+    assert client.get("/api/idols-page/groups").get_json() == [
+        {"id": group, "name": "Alpha", "image_path": "/groups/alpha.webp", "image_version": "2", "idol_ids": [current, past]},
+        {"id": empty, "name": "beta", "image_path": None, "image_version": None, "idol_ids": []},
+    ]
+
+
 def test_public_profile_flag_is_off_by_default(monkeypatch):
     import services.profile_service as profile_service
 
