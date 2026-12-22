@@ -55,8 +55,11 @@ const lineScale = (length: number) => (length <= 5 ? 1 : length <= 7 ? 0.86 : le
 // From this many letters on, one line on a phone leaves them too small to read.
 const TWO_LINE_LETTERS = 10;
 
-/** Where a long name breaks into two lines on phones: the space that leaves the shortest longest line. */
-const phoneBreak = (letters: string[]) => {
+// From this many on, one line is too small on every screen, so the name always takes two.
+const ALWAYS_TWO_LINE_LETTERS = 12;
+
+/** Where a long name breaks into two lines: the space that leaves the shortest longest line. */
+const nameBreak = (letters: string[]) => {
     const countLetters = (part: string[]) => part.filter((character) => character !== " ").length;
     if (countLetters(letters) < TWO_LINE_LETTERS) return null;
 
@@ -177,9 +180,12 @@ const IdolPage = ({ data, idols }: IdolPageProps) => {
 
     const letters = [...artistName.toUpperCase()];
     const letterCount = letters.filter((character) => character !== " ").length;
-    const nameScale = lineScale(letterCount);
-    const lineBreak = phoneBreak(letters);
-    const phoneScale = lineBreak && lineScale(lineBreak.longest);
+    const lineBreak = nameBreak(letters);
+    const isAlwaysTwoLines = lineBreak !== null && letterCount >= ALWAYS_TWO_LINE_LETTERS;
+    const phoneLetters = lineBreak && !isAlwaysTwoLines ? lineBreak.longest : null;
+    const lineLetters = isAlwaysTwoLines ? lineBreak.longest : letterCount;
+    const nameScale = lineScale(lineLetters);
+    const phoneScale = phoneLetters && lineScale(phoneLetters);
     let letterIndex = -1;
 
     return (
@@ -315,13 +321,25 @@ const IdolPage = ({ data, idols }: IdolPageProps) => {
 
                             <div className="@container w-full">
                                 {/* The page's heading: the tiles are drawn letters, so the name itself is read from the hidden span. */}
-                                <h1 className={cn("flex flex-nowrap gap-0.75", lineBreak && "idol-name-two-lines @max-[561px]/idol:flex-wrap @max-[561px]/idol:gap-y-1.25")}>
+                                <h1
+                                    className={cn(
+                                        "flex gap-0.75",
+                                        isAlwaysTwoLines ? "flex-wrap gap-y-1.25" : "flex-nowrap",
+                                        phoneLetters && "idol-name-two-lines @max-[561px]/idol:flex-wrap @max-[561px]/idol:gap-y-1.25",
+                                    )}
+                                >
                                     <span className="sr-only">{artistName}</span>
 
                                     {letters.map((character, position) => {
                                         if (character === " ") {
                                             const isBreak = position === lineBreak?.position;
-                                            return <span key={position} aria-hidden className={cn("w-2.5 flex-none", isBreak && "@max-[561px]/idol:w-full")} />;
+                                            return (
+                                                <span
+                                                    key={position}
+                                                    aria-hidden
+                                                    className={cn("w-2.5 flex-none", isBreak && (isAlwaysTwoLines ? "w-full" : "@max-[561px]/idol:w-full"))}
+                                                />
+                                            );
                                         }
 
                                         letterIndex++;
@@ -344,10 +362,10 @@ const IdolPage = ({ data, idols }: IdolPageProps) => {
                                                     translate: `0 ${LETTER_OFFSETS[letterIndex % LETTER_OFFSETS.length]}`,
                                                     "--ls": isOdd ? nameScale * 0.82 : nameScale,
                                                     "--lk": isOdd ? 0.82 : 1,
-                                                    "--len": letterCount,
-                                                    ...(lineBreak && phoneScale && {
+                                                    "--len": lineLetters,
+                                                    ...(phoneLetters && phoneScale && {
                                                         "--phone-ls": isOdd ? phoneScale * 0.82 : phoneScale,
-                                                        "--phone-len": lineBreak.longest,
+                                                        "--phone-len": phoneLetters,
                                                     }),
                                                 } as CSSProperties}
                                             >
