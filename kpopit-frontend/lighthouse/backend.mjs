@@ -44,7 +44,6 @@ function backendEnv() {
     INKIT_PATH_SECRET: 'test-inkit-path-secret',
     COLLECTION_ENABLED: 'true',
     MAINTENANCE_MODE: 'false',
-    LOG_CLIENT_IP: '',
     CROSS_SITE_COOKIE: '',
     // On, as at launch: the measured pages must not be the 404 of a disabled feature.
     CALENDAR_ENABLED: 'true',
