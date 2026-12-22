@@ -80,6 +80,8 @@ const ButtonsDroplist = ({ menu, rows, page }: ButtonsDroplistProps) => {
                     to={MAJOR_PATCH.href}
                     role="menuitem"
                     className={cn(
+                        // Ends with the patch's notice, hidden before the first paint (newTagInitScript).
+                        "in-data-[inkit-new=off]:hidden",
                         "pp-focus group col-span-2 mt-0.75 box-border flex items-center gap-3 h-15 pr-3.5 pl-2.5",
                         "rounded-2xl border-2 border-[#1A1418] bg-[#FF8AC4] text-[#1A1418] no-underline",
                         "shadow-[2px_3px_0_#1A1418,inset_0_2px_0_rgba(255,255,255,.55),inset_0_-3px_0_rgba(198,35,104,.22)]",
