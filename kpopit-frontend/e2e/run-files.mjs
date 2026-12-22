@@ -1,5 +1,5 @@
 // Run files serially with fresh, owned servers and separate failure artifacts for each file.
-// --part=1/4 runs one of four balanced parts (CI, one machine each); without it, every file runs.
+// --part=games runs one part of e2e/parts.mjs (CI, one machine each); without it, every file runs.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';

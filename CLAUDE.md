@@ -69,7 +69,7 @@ npm run dev          # react-router dev (Vite + HMR) on :5173, proxies /api to :
 npm run build        # tsc -b + react-router build (prerenders; needs a backend at PRERENDER_API_URL)
 npm run lint         # ESLint, --max-warnings 0 (same as CI)
 npm test             # node --test on tests/**/*.test.mjs (pure helpers)
-npm run test:e2e     # Playwright, file by file (ports 5000, 5101–5104, 5173 must be free); CI splits it with `-- --part=1/4` (e2e/parts.mjs)
+npm run test:e2e     # Playwright, file by file (ports 5000, 5101–5104, 5173 must be free); CI splits it by subject with `-- --part=games` (e2e/parts.mjs)
 npm run test:lighthouse
 npm run preview      # serve the production build
 
