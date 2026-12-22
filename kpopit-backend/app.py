@@ -63,8 +63,8 @@ app = Flask(__name__)
 app.json.sort_keys = False
 app.config["MAX_CONTENT_LENGTH"] = 20 * 1024 * 1024 # 20 MB limit for incoming requests to prevent attacks and accidental overload. Adjust as needed.
 
-# Trust one proxy hop (Railway) so remote_addr is the real client IP and Flask-Limiter keys
-# per user instead of per platform proxy.
+# Trust one proxy hop (Railway) for scheme, host and address. Behind Cloudflare that address may be a
+# proxy's, so the rate limits read the player's IP through client_ip (utils/rate_limiter.py).
 app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
 init_app(app)

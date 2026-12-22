@@ -320,11 +320,13 @@ def test_register_rejects_odd_passwords_with_a_400(client, password):
     assert res.status_code == 400
 
 
-# --- login limit: one bucket per address --------------------------------------
+# --- login limit: one bucket per player IP -------------------------------------
 
-def _login_from(client, address):
-    return client.post("/api/auth/login", json={"identifier": "nobody", "password": PASSWORD},
-                       headers={"X-Forwarded-For": address})
+def _login_from(client, forwarded_for, real_ip=None):
+    headers = {"X-Forwarded-For": forwarded_for}
+    if real_ip is not None:
+        headers["X-Real-IP"] = real_ip
+    return client.post("/api/auth/login", json={"identifier": "nobody", "password": PASSWORD}, headers=headers)
 
 
 def test_login_limit_keeps_ipv4_addresses_apart(client):
@@ -332,6 +334,28 @@ def test_login_limit_keeps_ipv4_addresses_apart(client):
         assert _login_from(client, "203.0.113.8").status_code == 401
     assert _login_from(client, "203.0.113.8").status_code == 429
     assert _login_from(client, "203.0.113.9").status_code == 401
+
+
+@pytest.mark.parametrize("player, other", [("198.51.100.1", "198.51.100.2"), ("2001:db8:1:2::1", "2001:db8:1:2::2")])
+def test_players_behind_the_same_proxy_do_not_share_a_limit(client, player, other):
+    for _ in range(10):
+        assert _login_from(client, "203.0.113.10", player).status_code == 401
+    assert _login_from(client, "203.0.113.10", player).status_code == 429
+    assert _login_from(client, "203.0.113.10", other).status_code == 401
+
+
+def test_a_player_keeps_one_limit_through_different_proxies(client):
+    for i in range(10):
+        assert _login_from(client, f"203.0.113.{20 + i}", "198.51.100.3").status_code == 401
+    assert _login_from(client, "203.0.113.40", "198.51.100.3").status_code == 429
+
+
+@pytest.mark.parametrize("real_ip", [None, "", "not-an-ip", "198.51.100.4, 198.51.100.5"])
+def test_without_a_valid_real_ip_the_forwarded_address_counts(client, real_ip):
+    for _ in range(10):
+        assert _login_from(client, "203.0.113.50", real_ip).status_code == 401
+    assert _login_from(client, "203.0.113.50", real_ip).status_code == 429
+    assert _login_from(client, "203.0.113.51", real_ip).status_code == 401
 
 
 def test_logs_never_hold_passwords_or_tokens(client, email_outbox, caplog):

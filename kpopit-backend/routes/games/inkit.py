@@ -3,7 +3,6 @@ import os
 import urllib.error
 import urllib.request
 from flask import Blueprint, Response, g, jsonify, request
-from flask_limiter.util import get_remote_address
 from services.calendar_service import CALENDAR_ENABLED, CalendarError, CalendarService
 from services.daily_draw import ensure_daily_picks
 from services.game_service import GameService
@@ -15,7 +14,7 @@ from utils.analytics import get_analytics_data, get_country_name
 from utils.auth_decorators import optional_auth
 from utils.auth_helpers import detect_user
 from utils.dates import get_today_date_str
-from utils.rate_limiter import GUESS_LIMIT, INKIT_DRAFT_LIMIT, INKIT_DRAFT_SCOPE, limiter
+from utils.rate_limiter import GUESS_LIMIT, INKIT_DRAFT_LIMIT, INKIT_DRAFT_SCOPE, client_ip, limiter
 
 inkit_bp = Blueprint("inkit", __name__)
 
@@ -183,7 +182,7 @@ def _fallback_limit_key() -> str:
     """One allowance per caller and game date: a calendar day never spends today's."""
     auth = detect_user(request)
     who = auth.get("user_id") if auth["source"] == "jwt" else auth.get("token") if auth["source"] == "anonymous" else None
-    return f"{who or get_remote_address()}:{_fallback_game_date()}"
+    return f"{who or client_ip()}:{_fallback_game_date()}"
 
 
 @inkit_bp.route("/game/inkit/fallback-photo", methods=["POST"])

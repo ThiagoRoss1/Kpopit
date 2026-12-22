@@ -1,20 +1,29 @@
+import ipaddress
+
 from flask import request
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 
 from utils.auth_helpers import detect_user
 
+
+def client_ip() -> str:
+    """The player's IP, from the X-Real-IP that Railway's edge sets over whatever the client sent. The last
+    X-Forwarded-For address (get_remote_address) may be a proxy shared by many players, so it only
+    counts when X-Real-IP isn't one valid IP, as in local runs."""
+    try:
+        return str(ipaddress.ip_address(request.headers.get("X-Real-IP", "").strip()))
+    except ValueError:
+        return get_remote_address()
+
+
 # Shared Flask-Limiter instance. Initialized with init_app(app) in app.py.
 #
 # Storage is in-memory: counters reset on process restart and are NOT shared
 # across gunicorn workers. For a production deployment with multiple workers
 # or replicas, set storage_uri to a Redis URL so limits are enforced globally.
-#
-# Requires ProxyFix on app.wsgi_app so get_remote_address returns the real
-# client IP (X-Forwarded-For) rather than the platform proxy's address —
-# otherwise every request behind the proxy shares one bucket.
 limiter = Limiter(
-    key_func=get_remote_address,
+    key_func=client_ip,
     storage_uri="memory://",
     strategy="fixed-window",
 )
@@ -43,11 +52,11 @@ CURRENT_PASSWORD_SCOPE = "current-password"
 
 
 def account_key() -> str:
-    """The signed-in account; the client address when the request has no valid access token."""
+    """The signed-in account; the client IP when the request has no valid access token."""
     auth = detect_user(request)
     if auth["source"] == "jwt" and auth.get("user_id") is not None:
         return f"user:{auth['user_id']}"
-    return get_remote_address()
+    return client_ip()
 
 
 def current_password_limit():
