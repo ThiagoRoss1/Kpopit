@@ -209,12 +209,17 @@ jobs:
       - name: pytest
         run: python -m pytest -q
 
-  e2e:
-    name: E2E (Playwright, serial files)
+  # Four machines at once, each with its own database and servers; e2e/parts.mjs balances the files.
+  e2e-parts:
+    name: E2E part ${{ matrix.part }} of 4
     needs: changes
     if: needs.changes.outputs.frontend == 'true' || needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     services:
       postgres:
         image: postgres:18
@@ -310,12 +315,22 @@ jobs:
 
       - name: Playwright (file by file, one worker)
         working-directory: kpopit-frontend
-        run: npm run test:e2e -- ${{ steps.browsers.outputs.projects }}
+        run: npm run test:e2e -- --part=${{ matrix.part }}/4 ${{ steps.browsers.outputs.projects }}
 
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.part }}
           path: kpopit-frontend/playwright-report/
           retention-days: 14
+
+  # One result for the four parts, under the name the single job had.
+  e2e:
+    name: E2E (Playwright, serial files)
+    needs: e2e-parts
+    if: always() && needs.e2e-parts.result != 'skipped'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every part passed
+        run: test "${{ needs.e2e-parts.result }}" = "success"

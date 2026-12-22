@@ -8,13 +8,17 @@ export const HISTORY_ROW = cn(
     "grid grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-3 py-2 px-2.5 rounded-2xl",
     "border-2 border-(--ink) bg-(--chip) shadow-[2px_3px_0_var(--ctl-off),var(--in)]",
     "transition-[translate] duration-400 ease-(--ease-settle) transform-gpu hover:translate-x-1",
+    "firefox:hover:translate-none",
 );
 
 // The pink-depth press control: Idol XP button, bias pills and the bias dialog's slots.
+// Firefox redraws the photo and its edges on every frame of the lift, so there only the ground changes.
+// translate-none, not translate-0: going from none to 0 still ran a transition that nudged the box sideways.
 export const PINK_PRESS = cn(
     "border-2 border-(--ink) bg-(--chip) text-(--chip-ink) shadow-[3px_4px_0_0_#FF8AC4,3px_4px_0_2px_var(--ink)]",
     "transition-[translate,box-shadow,background-color] duration-500 ease-(--ease-settle) will-change-transform",
     "hover:-translate-y-0.75",
+    "firefox:duration-200 firefox:hover:not-active:translate-none firefox:hover:bg-(--chip-hover)",
     "active:translate-x-0.75 active:translate-y-1 active:shadow-[0_0_0_0_#FF8AC4,0_0_0_2px_var(--ink)] active:duration-160",
 );
 

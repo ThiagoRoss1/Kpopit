@@ -47,7 +47,7 @@ const ButtonsDroplist = ({ menu, rows, page }: ButtonsDroplistProps) => {
                             !isCurrent && !isWip && "hover:bg-(--chip-hover)",
                             !isWip && "hover:-translate-y-0.5 hover:rotate-0 pressed:translate-x-0.5 pressed:translate-y-0.75 pressed:rotate-0 pressed:duration-180",
                             // Firefox: the row stays tilted and still on hover (its lift glitched); the icon still moves.
-                            !isWip && "firefox:hover:translate-0",
+                            !isWip && "firefox:hover:not-pressed:translate-none",
                             !isWip && (index % 2 ? "firefox:hover:rotate-[0.6deg]" : "firefox:hover:rotate-[-0.6deg]"),
                             isWip && "opacity-60 cursor-default",
                         )}
@@ -80,12 +80,16 @@ const ButtonsDroplist = ({ menu, rows, page }: ButtonsDroplistProps) => {
                     to={MAJOR_PATCH.href}
                     role="menuitem"
                     className={cn(
+                        // Ends with the patch's notice, hidden before the first paint (newTagInitScript).
+                        "in-data-[inkit-new=off]:hidden",
                         "pp-focus group col-span-2 mt-0.75 box-border flex items-center gap-3 h-15 pr-3.5 pl-2.5",
                         "rounded-2xl border-2 border-[#1A1418] bg-[#FF8AC4] text-[#1A1418] no-underline",
                         "shadow-[2px_3px_0_#1A1418,inset_0_2px_0_rgba(255,255,255,.55),inset_0_-3px_0_rgba(198,35,104,.22)]",
                         "pressed:shadow-[0_0_0_#1A1418,inset_0_2px_0_rgba(255,255,255,.55),inset_0_-3px_0_rgba(198,35,104,.22)]",
                         "transition-[translate,box-shadow] duration-450 ease-(--ease-settle) transform-gpu",
                         "hover:-translate-y-0.5 pressed:translate-x-0.5 pressed:translate-y-0.75 pressed:duration-180",
+                        // Firefox: only the ground changes on hover, like the other rows; the lift glitched there.
+                        "firefox:hover:not-pressed:translate-none firefox:hover:bg-[#FFA3D1]",
                     )}
                 >
                     <span className="flex-none grid place-items-center size-10 rounded-xl border-2 border-[#1A1418] bg-[#FFFDFA]">

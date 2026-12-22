@@ -427,16 +427,18 @@ img[data-fade="in"] {
 
 @supports (-moz-appearance: none) {
     /* The inset highlights with a 0.5px blur: unblurred, Firefox drew stray white pixels where a
-       tilted or fractionally placed box's highlight meets its border (the menu's icon tiles). */
+       tilted or fractionally placed box's highlight meets its border. The menu's icon tiles still
+       showed one, so their highlight is a gradient (--tile-hl) and no inset shadow at all. */
     :root,
     [data-theme="day"] {
-        --tile-in: inset 0 2px 0.5px rgba(255, 255, 255, .7), inset 0 -3px 0.5px rgba(198, 35, 104, .14);
+        --tile-in: 0 0 transparent;
+        --tile-hl: linear-gradient(rgba(255, 255, 255, .7) 2px, transparent 2.5px calc(100% - 3.5px), rgba(198, 35, 104, .14) calc(100% - 3px));
         --in: inset 0 2px 0.5px #FFFFFF, inset 0 -3px 0.5px rgba(26, 20, 24, .07);
         --in-pink: inset 0 2px 0.5px rgba(255, 255, 255, .55), inset 0 -3px 0.5px rgba(198, 35, 104, .28);
     }
 
     [data-theme="night"] {
-        --tile-in: inset 0 2px 0.5px rgba(255, 255, 255, .1);
+        --tile-hl: linear-gradient(rgba(255, 255, 255, .1) 2px, transparent 2.5px);
         --in: inset 0 2px 0.5px rgba(255, 255, 255, .12), inset 0 -3px 0.5px rgba(0, 0, 0, .24);
     }
 

@@ -87,7 +87,7 @@ const ListCard = ({ to, label, index, animate = true, stagger = true, onIntent, 
                         "group-hover:-translate-x-px group-hover:-translate-y-0.75 group-hover:bg-(--face-hover)",
                         // Firefox: the face stays put on hover. Its lift moved the puffy name by fractions of
                         // a pixel on every frame, and the name's outline shimmered.
-                        "firefox:group-hover:translate-0",
+                        "firefox:group-hover:not-active:translate-none",
                         "group-active:translate-1.25 group-active:duration-120",
                         "@max-[580px]:group-active:translate-1",
                         "focus-visible:outline-3 focus-visible:outline-neon-pink focus-visible:outline-offset-5",

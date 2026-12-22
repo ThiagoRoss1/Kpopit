@@ -87,7 +87,7 @@ const HintCard = ({ hint, index, step, onStep }: { hint: (typeof HINTS)[number];
                 "hover:-translate-y-0.75 hover:rotate-0 active:translate-x-0.5 active:translate-y-0.75 active:rotate-0 active:duration-150",
                 tilt,
                 // Firefox: the card keeps its tilt and doesn't lift; straightening it redrew the edges with white seams.
-                "firefox:perspective-none firefox:hover:translate-0",
+                "firefox:perspective-none firefox:hover:not-active:translate-none",
                 index ? "firefox:hover:rotate-[1.5deg] firefox:active:rotate-[1.5deg]" : "firefox:hover:rotate-[-1.5deg] firefox:active:rotate-[-1.5deg]",
             )}
         >

@@ -73,7 +73,7 @@ test('closing a second notice keeps the first one closed, and the head script hi
     }
 });
 
-test("the home page's NEW tag ends with its notice, and is off without one", () => {
+test("the home page's NEW tag and the About menu's patch row end with the notice, and are off without one", () => {
     const hides = (notice) => {
         const document = { documentElement: { dataset: {} } };
         new Function('document', newTagInitScript(notice))(document);

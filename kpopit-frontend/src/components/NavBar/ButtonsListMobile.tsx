@@ -94,6 +94,8 @@ const ButtonsListMobile = ({ page, section, rowsOf, calendar, collections }: But
                                     <Link
                                         to={MAJOR_PATCH.href}
                                         className={cn(
+                                            // Ends with the patch's notice, hidden before the first paint (newTagInitScript).
+                                            "in-data-[inkit-new=off]:hidden",
                                             "pp-focus col-span-2 box-border flex items-center gap-2.5 overflow-hidden h-13 pr-3 pl-2",
                                             "rounded-[15px] border-2 border-[#1A1418] bg-[#FF8AC4] text-[#1A1418] no-underline",
                                             "shadow-[2px_2.5px_0_var(--ctl-off),inset_0_2px_0_rgba(255,255,255,.55)]",

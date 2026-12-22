@@ -1,13 +1,19 @@
 // Run files serially with fresh, owned servers and separate failure artifacts for each file.
+// --part=1/4 runs one of four balanced parts (CI, one machine each); without it, every file runs.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import net from 'node:net';
+import { filesOfPart } from './parts.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const cli = path.join(root, 'node_modules/@playwright/test/cli.js');
-const files = fs.readdirSync(path.join(root, 'e2e')).filter((f) => f.endsWith('.spec.ts')).sort();
+const allFiles = fs.readdirSync(path.join(root, 'e2e')).filter((f) => f.endsWith('.spec.ts')).sort();
+const partArg = process.argv.find((arg) => arg.startsWith('--part='));
+const playwrightArgs = process.argv.slice(2).filter((arg) => arg !== partArg);
+const files = partArg ? filesOfPart(allFiles, partArg.slice('--part='.length)) : allFiles;
+if (partArg) console.log(`Part ${partArg.slice('--part='.length)}: ${files.join(', ')}`);
 
 async function assertPortsClosed() {
   for (const port of [4173, 5000, 5101, 5102, 5103, 5104, 5173]) {
@@ -28,7 +34,7 @@ for (const file of files) {
   const name = file.replace('.spec.ts', '');
   console.log(`\nRunning ${file} (one worker, fresh backend + Vite)`);
   const result = spawnSync(process.execPath,
-    [cli, 'test', `e2e/${file}`, ...process.argv.slice(2), '--workers=1', '--output', `test-results/${name}`], {
+    [cli, 'test', `e2e/${file}`, ...playwrightArgs, '--workers=1', '--output', `test-results/${name}`], {
       cwd: root, stdio: 'inherit', shell: false,
       env: { ...process.env, PLAYWRIGHT_HTML_OUTPUT_DIR: `playwright-report/${name}` },
     });

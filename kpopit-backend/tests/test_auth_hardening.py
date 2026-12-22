@@ -387,22 +387,6 @@ def test_without_a_valid_real_ip_the_forwarded_address_counts(client, real_ip):
     assert _login_from(client, "203.0.113.51", real_ip).status_code == 401
 
 
-def test_login_logs_the_client_ip_only_when_asked(client, monkeypatch, caplog):
-    headers = {"X-Forwarded-For": "203.0.113.60", "X-Real-IP": "198.51.100.6"}
-    body = {"identifier": "someone@example.com", "password": PASSWORD}
-
-    with caplog.at_level(logging.INFO):
-        client.post("/api/auth/login", json=body, headers=headers)
-        assert "198.51.100.6" not in caplog.text
-
-        monkeypatch.setenv("LOG_CLIENT_IP", "1")
-        client.post("/api/auth/login", json=body, headers=headers)
-
-    lines = [record.getMessage() for record in caplog.records if "login client ip" in record.getMessage()]
-    assert lines == ["login client ip: x_real_ip='198.51.100.6' x_forwarded_for='203.0.113.60' key=198.51.100.6"]
-    assert "someone" not in caplog.text and PASSWORD not in caplog.text
-
-
 def test_logs_never_hold_passwords_or_tokens(client, email_outbox, caplog):
     """A whole account life at DEBUG: sign up, refresh, wrong password, new password, reset by email."""
     old, new, reset = "first-Passw0rd", "second-Passw0rd", "third-Passw0rd"

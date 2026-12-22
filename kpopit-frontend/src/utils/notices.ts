@@ -72,7 +72,7 @@ export const noticeInitScript = ({ id, until }: Pick<Notice, "id" | "until">): s
     + `||${isPastScript(until)})`
     + `document.documentElement.dataset.noticeBar="off"}catch(e){}`;
 
-/** Inline in the head: InkIt's NEW tag on the home page ends with the patch's notice, and is hidden
- *  before the first paint like the bar. Without that notice there is no tag. */
+/** Inline in the head: InkIt's NEW tag on the home page and the patch's row in the About menu end with
+ *  the patch's notice, hidden before the first paint like the bar. Without that notice neither shows. */
 export const newTagInitScript = (notice: Pick<Notice, "until"> | undefined): string =>
     `try{if(${isPastScript(notice?.until ?? "")})document.documentElement.dataset.inkitNew="off"}catch(e){}`;

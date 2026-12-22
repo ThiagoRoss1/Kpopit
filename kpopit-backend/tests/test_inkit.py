@@ -865,6 +865,20 @@ def test_dev_catalogue_absent_in_production():
     # Startup refuses a local test DB outside the isolated runners, or serves no dev route at all.
     assert result.returncode != 0 or result.stdout.split()[-2] == "404", result.stderr[-2000:]
 
+
+@pytest.mark.parametrize("railway_environment, expected", [
+    ("", ["200", "503", "200"]),  # 503: the route exists, without a bucket URL in the tests
+    ("dev", ["404", "404", "200"]),
+])
+def test_dev_routes_only_off_railway(game, railway_environment, expected):
+    script = ("import app; c = app.app.test_client(); "
+              "print(c.get('/api/game/inkit/dev/catalogue').status_code, "
+              "c.get('/api/game/inkit/dev/file?path=x').status_code, c.get('/api/game/inkit/daily').status_code)")
+    result = _run_app(script, FLASK_ENV="development", INKIT_ENABLED="true", R2_PUBLIC_URL="",
+                      RAILWAY_ENVIRONMENT_NAME=railway_environment)
+    assert result.stdout.split()[-3:] == expected, result.stderr[-2000:]
+
+
 # --- Many days ---------------------------------------------------------------
 
 

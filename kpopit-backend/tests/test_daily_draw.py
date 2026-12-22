@@ -1,10 +1,12 @@
 """Daily draw: one stateless draw for every mode, one day ahead."""
 
+import csv
 import random
 import os
 import threading
 from collections import Counter
-from datetime import timedelta
+from datetime import date, timedelta
+from pathlib import Path
 
 import psycopg
 import pytest
@@ -211,6 +213,63 @@ def test_last_picked_date_is_written_for_today_only(db_conn, make_idol):
         dates = {r["id"]: r["last_picked_date"] for r in cur.fetchall()}
     assert dates[today_id] == today
     assert dates[tomorrow_id] is None
+
+
+OLD_LAUNCH, NEW_LAUNCH, WRONG_LAUNCH = date(2025, 12, 26), date(2026, 9, 26), date(2026, 9, 11)
+SIMULATION_START = date(2026, 12, 22)
+SIMULATED_DAYS = 100
+
+
+def _catalog_ids(launch):
+    path = Path(__file__).parents[1] / "data" / "idols.csv"
+    with path.open(encoding="utf-8", newline="") as file:
+        return [int(row["id"]) for row in csv.DictReader(file) if row["release_date"] == launch.isoformat()]
+
+
+def _simulate(db_conn, gamemode_id, new_launch, seed):
+    """Real draw, day by day: every older idol already had its turn, the September ones never did."""
+    old_ids, new_ids = _catalog_ids(OLD_LAUNCH), _catalog_ids(NEW_LAUNCH)
+    with db_conn.cursor() as cur:
+        cur.execute("TRUNCATE idols, daily_picks, blurry_mode_data RESTART IDENTITY CASCADE")
+        cur.executemany(
+            "INSERT INTO idols (id, artist_name, gender, nationality, is_published, release_date) "
+            "VALUES (%s, %s, 'F', 'South Korea', TRUE, %s)",
+            [(i, f"Idol {i}", OLD_LAUNCH) for i in old_ids] + [(i, f"Idol {i}", new_launch) for i in new_ids],
+        )
+        cur.execute(
+            "INSERT INTO blurry_mode_data (idol_id, blur_image_path, is_active) "
+            "SELECT id, '/blur.webp', TRUE FROM idols"
+        )
+        cur.executemany(
+            "INSERT INTO daily_picks (pick_date, idol_id, gamemode_id) VALUES (%s, %s, %s)",
+            [(SIMULATION_START - timedelta(days=n), i, gamemode_id) for n, i in enumerate(old_ids, start=1)],
+        )
+        rng = random.Random(seed)
+        picks = [
+            ensure_pick(cur, gamemode_id, SIMULATION_START + timedelta(days=day), rng)
+            for day in range(SIMULATED_DAYS)
+        ]
+    db_conn.commit()
+    return picks
+
+
+@pytest.mark.parametrize("gamemode_id", [1, 2], ids=["classic", "blurry"])
+def test_corrected_launch_date_keeps_100_days_of_picks(db_conn, monkeypatch, gamemode_id):
+    # A fixed order makes the two runs comparable; the query itself promises none.
+    monkeypatch.setattr(
+        daily_draw, "load_items", lambda *args: sorted(load_items(*args), key=lambda item: item.item_id)
+    )
+    old_ids, new_ids = set(_catalog_ids(OLD_LAUNCH)), set(_catalog_ids(NEW_LAUNCH))
+    assert old_ids and new_ids
+
+    for seed in (1, 2, 3):
+        picks = _simulate(db_conn, gamemode_id, NEW_LAUNCH, seed)
+
+        assert set(picks) <= old_ids | new_ids
+        for day, idol_id in enumerate(picks):
+            assert idol_id not in picks[max(0, day - COOLDOWN_DAYS):day]
+        assert set(picks) & new_ids and set(picks) & old_ids
+        assert picks == _simulate(db_conn, gamemode_id, WRONG_LAUNCH, seed)
 
 
 def test_concurrent_draws_produce_one_pick(make_idol):

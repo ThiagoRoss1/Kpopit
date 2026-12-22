@@ -97,6 +97,8 @@ const BlogPost = ({ slug }: { slug: string }) => {
                         className={cn(
                             "pp-enter [--pp-delay:140ms] w-full max-w-160 m-0 mx-auto -rotate-1",
                             "transition-[rotate] duration-500 ease-(--ease-settle) will-change-transform hover:rotate-0",
+                            // Firefox: stays tilted and still on hover; straightening it redrew the whole cover on every frame.
+                            "firefox:hover:-rotate-1",
                         )}
                     >
                         <div className="aspect-video overflow-hidden rounded-[18px] border-[2.5px] border-[#1A1418] bg-[#DCD6D2] shadow-[5px_5px_0_0_#FF8AC4,5px_5px_0_2px_#1A1418]">

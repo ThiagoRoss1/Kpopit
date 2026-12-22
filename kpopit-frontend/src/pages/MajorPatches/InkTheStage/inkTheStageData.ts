@@ -183,7 +183,7 @@ export const REDESIGN: RedesignRow[] = [
     { k: "Top bar", ko: "내비게이션", p: "Games, Idols and About menus with photos, the page you're on in pink, and a day/night switch.", before: own("before-navbar"), after: own("after-navbar"), ar: "1910/64", beforeBg: "#201F24", wide: true },
     { k: "Idols", ko: "아이돌", p: "Puffy idol cards with flags, plus filters for group, company and nationality. Filters stay in the address, so you can share them.", before: own("before-idols"), after: own("after-idols"), ar: "1901/894" },
     { k: "Idol page", ko: "아이돌 페이지", p: "Profile, Career and Status tabs, values sized to fit their tile, and related idols to scroll through.", before: own("before-idol-page"), after: own("after-idol-page"), ar: "1909/897" },
-    { k: "Your profile", ko: "프로필", p: "Overview, Stats and History tabs, an activity map and your Idol XP.", before: own("before-profile"), after: own("after-profile"), ar: "1905/895" },
+    { k: "Your profile", ko: "프로필", p: "Your bias idol and group, Overview, Stats and History tabs, an activity map and your Idol XP.", before: own("before-profile"), after: own("after-profile"), ar: "1905/895" },
     { k: "How to play", ko: "게임 방법", p: "The rules of every mode on one page, with examples you can try.", before: own("before-how-to-play"), after: own("after-how-to-play"), ar: "1895/893" },
     { k: "About", ko: "소개", p: "The story behind KpopIt, who makes it and how to get in touch.", before: own("before-about"), after: own("after-about"), ar: "1904/896" },
 ];
