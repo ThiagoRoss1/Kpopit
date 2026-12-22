@@ -63,7 +63,7 @@ export default function GraphicsWarningModal({ night, onConfirm, onCancel }: Gra
                     <button
                         type="button"
                         onClick={onConfirm}
-                        className={`collections-press h-10 cursor-pointer rounded-xl border-2 text-[13px] font-bold uppercase tracking-[0.04em] transition-all duration-150 active:translate-x-0.5 active:translate-y-0.5 ${
+                        className={`collections-press h-10 cursor-pointer rounded-xl border-2 text-[13px] font-bold uppercase tracking-[0.04em] transition-all duration-150 transform-gpu active:translate-x-0.5 active:translate-y-0.5 ${
                             night
                                 ? 'border-neon-pink bg-neon-pink text-white shadow-[3px_3px_0px_rgba(255,51,153,0.5)] active:shadow-none'
                                 : 'border-ink bg-neon-pink text-white shadow-[3px_3px_0px_#0a0a0a] active:shadow-none'

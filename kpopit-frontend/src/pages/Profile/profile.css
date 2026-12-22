@@ -25,6 +25,22 @@
     animation: puffIn 0.55s var(--ease-settle) backwards;
 }
 
+/* Bias dialog: a card that rises in, or a sheet that slides up from the bottom on phones. Transform,
+   not translate: the card is centred with translate. */
+@keyframes biasCardIn {
+    from {
+        transform: translateY(22px);
+        opacity: 0;
+    }
+}
+
+@keyframes biasSheetIn {
+    from {
+        transform: translateY(40px);
+        opacity: 0;
+    }
+}
+
 /* Charts grow from empty: bars from the left, columns from the bottom, rings pop and spin */
 @keyframes profileBarGrow {
     from {

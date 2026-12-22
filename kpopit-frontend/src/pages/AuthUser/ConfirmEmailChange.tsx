@@ -1,4 +1,4 @@
-import { Link, useSearchParams } from "react-router";
+import { Link } from "react-router";
 import { CheckCircle, Loader2, XCircle } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth";
 import { useEmailLinkAction } from "../../hooks/useEmailLinkAction";
@@ -9,10 +9,7 @@ import "./authPage.css";
 
 const ConfirmEmailChange = () => {
     const { isAuthenticated } = useAuth();
-    const [searchParams] = useSearchParams();
-    const token = searchParams.get("token");
-
-    const { status, errorMessage, data } = useEmailLinkAction("confirm-change", token, confirmEmailChange, {
+    const { status, errorMessage, data } = useEmailLinkAction("confirm-change", confirmEmailChange, {
         missing: "Invalid confirmation link.",
         failed: "Something went wrong confirming your email change.",
     });

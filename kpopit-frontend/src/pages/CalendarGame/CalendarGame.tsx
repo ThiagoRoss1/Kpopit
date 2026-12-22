@@ -34,6 +34,8 @@ import { resolveCdnUrl } from "../../utils/imageUrl";
 import NotFound from "../NotFound/NotFound";
 import { addDays, MODES } from "../Calendar/calendarData";
 import { cn } from "../../lib/utils";
+import { useToast } from "../../components/Toast/Toast";
+import { isRateLimited, RATE_LIMIT_MESSAGE } from "../../utils/rateLimit";
 import "../PixelatedMode/PixelatedMode.css";
 
 const NO_IDOLS: IdolListItem[] = [];
@@ -113,6 +115,7 @@ type IdolGuess = GuessResponse<Partial<FeedbackData>> & { card_granted?: CardGra
 const CalendarGame = ({ mode, date }: { mode: PlayableMode; date: string }) => {
     const { allIdolsData, isInitialized } = useSharedGameData();
     const queryClient = useQueryClient();
+    const toast = useToast();
     const dayKey = ["calendarDay", mode, date];
     const day = useQuery<CalendarDayData>({ queryKey: dayKey, queryFn: () => getCalendarDay(mode, date), enabled: isInitialized, retry: false });
     const albums = useQuery<AlbumSearchResult[]>({ queryKey: ["allAlbums"], queryFn: getAllAlbums, enabled: mode === "pixelated", staleTime: 1000 * 60 * 60 * 24 });
@@ -168,6 +171,9 @@ const CalendarGame = ({ mode, date }: { mode: PlayableMode; date: string }) => {
                 queryClient.invalidateQueries({ queryKey: ["calendarTimeline"] });
                 queryClient.invalidateQueries({ queryKey: ["userStats"] });
             }
+        },
+        onError: (error) => {
+            if (isRateLimited(error)) toast.show(RATE_LIMIT_MESSAGE);
         },
         onSettled: () => {
             submittingRef.current = false;
@@ -357,6 +363,7 @@ const CalendarGame = ({ mode, date }: { mode: PlayableMode; date: string }) => {
             <div className="pixelmode min-h-full w-full">
                 {metadata}
                 {confetti}
+                {toast.node}
                 <div className="pixelmode__bg" aria-hidden="true"><div className="pixelmode__margin" /></div>
                 <div className="mx-auto max-w-340 px-4 zm:px-6 sm:px-12 md:px-20 lg:px-10 py-4 lg:py-10">
                     <div className="flex flex-col lg:flex-row gap-4 lg:gap-10 items-center lg:items-start">
@@ -387,6 +394,7 @@ const CalendarGame = ({ mode, date }: { mode: PlayableMode; date: string }) => {
         <>
             {metadata}
             {confetti}
+            {toast.node}
             <BackgroundStyle attempts={attempts} />
             <div className={cn("flex flex-col items-center justify-start w-full min-h-full pb-24", mode === "classic" ? "mt-12" : "mt-4")}>
                 <div className="mb-10">{header}</div>

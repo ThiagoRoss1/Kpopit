@@ -48,12 +48,17 @@ test.describe('Email flows (outbox)', () => {
     const link = await latestLink(user.email, before);
     expect(link).toContain('/reset-password?token=');
     await page.goto(appPath(link));
+    // The token leaves the address bar at once; a reload before submitting still has it.
+    await expect(page).toHaveURL(/\/reset-password$/);
+    await page.reload();
+    await expect(page).toHaveURL(/\/reset-password$/);
     const pw = page.getByPlaceholder('••••••••••••');
     const newPassword = 'N3w-Passw0rd!';
     await pw.nth(0).fill(newPassword);
     await pw.nth(1).fill(newPassword);
     await page.getByRole('button', { name: 'Reset Password' }).click();
     await expect(page.getByText('Password reset successfully.')).toBeVisible();
+    expect(await page.evaluate(() => Object.keys(sessionStorage).filter((key) => key.startsWith('kpopit_email_link_')))).toEqual([]);
 
     await loginViaUi(page, { ...user, password: newPassword }, false);
   });
@@ -78,6 +83,7 @@ test.describe('Email flows (outbox)', () => {
     expect(confirmLink).toContain('/confirm-email-change?token=');
     await page.goto(appPath(confirmLink));
     await expect(page.getByText('Your email has been changed')).toBeVisible();
+    await expect(page).toHaveURL(/\/confirm-email-change$/);
     const changed = await page.request.get('/api/auth/me', { headers: auth });
     expect((await changed.json()).user_credentials.email).toBe(newEmail);
 

@@ -17,6 +17,7 @@ export type NavPage =
     | "howto"
     | "changelog"
     | "blog"
+    | "patch"
     | "faq"
     | "contact"
     | "privacy"
@@ -42,20 +43,20 @@ export interface NavRow {
     wip?: boolean;
 }
 
-// Placeholder until the patch has its page and real name; show:false removes the card.
+// The current major patch: the About menu card ("<name> is here") and its page.
 export const MAJOR_PATCH = {
-    show: false,
+    show: true,
     version: "2.0",
-    name: "Patch 2.0",
-    tagline: "Calendar, profiles and Idol XP",
-    href: "/major-patch",
+    name: "Ink the Stage",
+    tagline: "Major Patch 2.0: InkIt, a new look and Idol XP",
+    href: "/ink-the-stage",
 };
 
 export const GAME_ROWS: NavRow[] = [
-    { id: "classic", label: "Classic", to: "/classic", img: "/images/idols/sakura.webp" },
+    { id: "classic", label: "Classic", to: "/classic", img: "/images/idols/chuu.webp" },
     { id: "blurry", label: "Blurry", to: "/blurry", img: "/images/idols/karina.webp", imgClass: "blur-[3px] scale-110" },
     { id: "pixelated", label: "Pixelated", to: "/pixelated", img: "/images/albums/summer_magic.webp", pixelBlock: PIXEL_LEVELS[7] }, // guess 8's mosaic: a hint of pixels
-    { id: "inkit", label: "InkIt", to: "/inkit", img: "/images/idols/winter.webp", imgClass: "grayscale contrast-[1.3]", wip: true },
+    { id: "inkit", label: "InkIt", to: "/inkit", img: "/images/idols/minami.webp", imgClass: "grayscale contrast-[1.3]", wip: true },
 ];
 
 /** The Games rows: InkIt links to its page once its flag is on, and stays "soon" until then. */
@@ -91,6 +92,7 @@ const PAGE_PATHS: [string, NavPage][] = [
     ["/how-to-play", "howto"],
     ["/changelog", "changelog"],
     ["/blog", "blog"],
+    [MAJOR_PATCH.href, "patch"],
     ["/faq", "faq"],
     ["/contact", "contact"],
     ["/privacy-policy", "privacy"],
@@ -120,6 +122,7 @@ export const PAGE_LABEL: Record<NavPage, string> = {
     howto: "how to play",
     changelog: "changelog",
     blog: "blog",
+    patch: MAJOR_PATCH.name.toLowerCase(),
     faq: "faq",
     contact: "contact",
     privacy: "privacy",
@@ -127,14 +130,14 @@ export const PAGE_LABEL: Record<NavPage, string> = {
     profile: "profile",
 };
 
-/** Which top-level entry is the current section (Contact and Privacy belong to About). */
+/** Which top-level entry is the current section (the patch page and Privacy belong to About). */
 export function menuOf(page: NavPage | null): NavMenu | "calendar" | "collections" | null {
     if (!page) return null;
 
     if (GAME_ROWS.some((row) => row.id === page)) return "games";
     if (IDOL_ROWS.some((row) => row.id === page)) return "idols";
     if (page === "calendar" || page === "collections") return page;
-    if (ABOUT_ROWS.some((row) => row.id === page) || page === "privacy") return "about";
+    if (ABOUT_ROWS.some((row) => row.id === page) || page === "patch" || page === "privacy") return "about";
 
     return null;
 }

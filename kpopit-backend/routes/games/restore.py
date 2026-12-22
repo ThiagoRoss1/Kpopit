@@ -3,11 +3,13 @@ from utils.auth_decorators import optional_auth
 from services.get_db import get_db, get_idol_repo
 from services.restore_service import RestoreService
 from utils.dates import get_today_date_str
+from utils.rate_limiter import GAME_STATE_LIMIT, limiter
 
 restore_bp = Blueprint('restore', __name__)
 
 
 @restore_bp.route("/game/restore-session", methods=["GET"])
+@limiter.limit(GAME_STATE_LIMIT)
 @optional_auth
 def restore_session():
     """Return today's game per gamemode for the caller: a logged-in user (Bearer JWT) or an

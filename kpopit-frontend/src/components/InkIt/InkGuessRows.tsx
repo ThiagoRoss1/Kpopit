@@ -96,7 +96,7 @@ const InkGuessRows = ({ rows, settledCount }: InkGuessRowsProps) => {
                                 isNew && "transform-gpu animate-[ikName_.75s_cubic-bezier(.16,1,.3,1)_.9s_backwards]",
                             )}
                         >
-                            <span className="max-w-full truncate pt-px pr-1 pb-0.75 pl-0.5 font-bold text-xl/[1.15] text-white text-shadow-(--puff-name) max-[900px]:text-lg/[1.15]">
+                            <span className="max-w-full truncate -mb-0.5 pt-px pr-1 pb-1.25 pl-0.5 font-bold text-xl/[1.15] text-white text-shadow-(--puff-name) max-[900px]:text-lg/[1.15]">
                                 {row.artist_name}
                             </span>
 

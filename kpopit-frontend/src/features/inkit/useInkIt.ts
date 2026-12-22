@@ -62,9 +62,6 @@ export const useInkIt = ({
     const onOutOfInkRef = useRef(onOutOfInk);
     const finishedRef = useRef(finished);
     const hintActiveRef = useRef(hintActive);
-    // Playtest panel: the ink the last stroke cost (spent when it ended minus spent when it began).
-    const strokeStartSpentRef = useRef(0);
-    const lastStrokeCostRef = useRef(0);
 
     const [layerStatus, setLayerStatus] = useState<Record<LayerKind, LayerStatus>>(IDLE_LAYERS);
     const [attempt, setAttempt] = useState(0);
@@ -211,10 +208,7 @@ export const useInkIt = ({
         syncInk();
     }, [syncInk]);
 
-    const totalSpent = () => Object.values(sheetRef.current.spentByTool).reduce((sum, value) => sum + value, 0);
-
     const stopStroke = useCallback(() => {
-        lastStrokeCostRef.current = totalSpent() - strokeStartSpentRef.current;
         sheetRef.current.pointerUp();
         pointerIdRef.current = null;
         setIsEmpty(sheetRef.current.isEmpty());
@@ -255,7 +249,6 @@ export const useInkIt = ({
         // A tool whose layer is still downloading would rub out the pencil and reveal nothing.
         if (layerStatus[TOOL_LAYER[sheet.tool]] !== "ready") return;
         const point = toSheet(event.clientX, event.clientY, event.currentTarget.getBoundingClientRect());
-        strokeStartSpentRef.current = totalSpent();
 
         if (!sheet.pointerDown(point, performance.now(), inputTypeOf(event.pointerType))) {
             onOutOfInkRef.current?.();
@@ -412,9 +405,6 @@ export const useInkIt = ({
         snapshotForShare,
         capturePng,
         playReveal,
-        /** Playtest numbers (dev panel only). */
-        sheet: sheetRef,
-        lastStrokeCost: lastStrokeCostRef,
         canvasHandlers: {
             onPointerDown,
             onPointerMove,

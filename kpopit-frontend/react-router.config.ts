@@ -5,13 +5,14 @@ import path from "node:path";
 import { fetchAlbumsPage, fetchFeatures, fetchIdolsPage, LENIENT_PRERENDER, requirePrerenderApi } from "./app/prerender-api";
 import { buildSitemap } from "./app/sitemap";
 import { blogPaths } from "./app/blog-paths";
+import { MAINTENANCE } from "./app/build-env";
 
 const STATIC_PATHS = [
   "/", "/classic", "/blurry", "/pixelated", "/idols", "/privacy-policy", "/contact",
-  "/about", "/how-to-play", "/faq", "/blog", "/changelog",
+  "/about", "/how-to-play", "/faq", "/blog", "/changelog", "/ink-the-stage",
 ];
 
-requirePrerenderApi();
+if (!MAINTENANCE) requirePrerenderApi();
 
 // /inkit is prerendered (and listed in the sitemap) only while its flag is on at build time.
 const inkitPaths = () => fetchFeatures().then((features) => (features.inkit ? ["/inkit"] : []), () => []);
@@ -47,10 +48,12 @@ let paths: Promise<string[]> | undefined;
 // SPA fallback. The idol and album lists come from the build-time API (app/prerender-api.ts).
 export default {
   ssr: false,
-  prerender: () => (paths ??= prerenderPaths()),
+  // In maintenance only "/" exists; the fallback serves the same page at every other address.
+  prerender: () => (MAINTENANCE ? ["/"] : (paths ??= prerenderPaths())),
   // The sitemap lists what was prerendered (so it can't drift from the routes), plus the
   // client-side calendar while its flag is on at build time.
   async buildEnd({ reactRouterConfig }) {
+    if (MAINTENANCE) return;
     const calendar = await fetchFeatures().then((f) => f.calendar, () => false);
     const xml = buildSitemap([...(await (paths ??= prerenderPaths())), ...(calendar ? ["/calendar"] : [])]);
     await writeFile(path.join(reactRouterConfig.buildDirectory, "client", "sitemap.xml"), xml);

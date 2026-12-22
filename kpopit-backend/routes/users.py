@@ -7,9 +7,9 @@ from flask import Blueprint, request, jsonify, g
 from utils.auth_decorators import require_auth
 from repositories.user_repository import UserRepository
 from utils.auth_helpers import validate_display_name, validate_username, validate_password, user_token_from_header
-from utils.convert_to_webp import convert_to_webp_bytes
-from utils.r2 import R2Client
-from utils.rate_limiter import limiter
+from utils.convert_to_webp import AvatarImageError, convert_to_webp_bytes
+from services.avatar_service import AvatarService
+from utils.rate_limiter import GAME_STATE_LIMIT, current_password_limit, limiter
 from services.auth_service import AuthService
 from services.user_service import UserService
 from services.transfer_service import TransferError, TransferService
@@ -26,6 +26,9 @@ USERNAME_RESERVATION = timedelta(days=15)
 
 # Generate a new user token and stores it in the database
 @user_bp.route("/user/init", methods=["POST"])
+# Each call creates a users row: the daily cap stops a script from filling the table, the minute
+# limit leaves room for every test spec opening fresh browsers from one address.
+@limiter.limit("60 per minute; 1000 per day")
 def generate_user_token():
     """Generate a new user token and store it in the database"""
     current_timestamp = get_current_timestamp()
@@ -72,6 +75,7 @@ def get_user_stats(user_token=None):
 
 @user_bp.route("/game-state", methods=["GET", "POST"])
 @user_bp.route("/game-state/<user_token>", methods=["GET", "POST"])
+@limiter.limit(GAME_STATE_LIMIT)
 def get_game_state(user_token=None):
     """GET: today's game in one mode, rebuilt by the server. POST: store the screen state
     (hints, animations); guesses in the payload are dropped, the server records its own."""
@@ -170,6 +174,7 @@ def get_active_transfer_code(user_token=None):
 @user_bp.route("/user/profile", methods=["PATCH"])
 @require_auth
 @limiter.limit("10 per minute; 30 per hour")
+@current_password_limit()
 def update_display_name():
     """Update the user's display name and/or username.
 
@@ -283,6 +288,7 @@ def profile_settings():
 
 @user_bp.route("/user/avatar", methods=["PATCH"])
 @require_auth
+@limiter.limit("3 per minute; 10 per hour")
 def update_avatar():
     """Update the user's avatar URL (Kpopit idol's picture)"""
     data = request.get_json()
@@ -297,20 +303,15 @@ def update_avatar():
     try:
         cursor.execute(
             """
-                SELECT id FROM idols WHERE image_path = %s
+                SELECT id FROM idols WHERE image_path = %s AND is_published = TRUE
             """, (avatar_url,)
         )
         idol = cursor.fetchone()
 
         if not idol:
             return jsonify({"error": "Invalid avatar_url"}), 400
-        
 
-        user_id = g.auth["user_id"]
-        repository = UserRepository(connect)
-        repository.update_avatar(cursor, user_id, avatar_url)
-
-        connect.commit()
+        AvatarService(connect).use_idol_photo(cursor, g.auth["user_id"], avatar_url)
         return jsonify({"avatar_url": avatar_url}), 200
     
     except Exception:
@@ -331,37 +332,28 @@ def update_avatar_webp():
     if not file:
         return jsonify({"error": "Missing avatar file"}), 400
 
-    user_id = g.auth["user_id"]
-
     try:
         file_bytes = file.read()
         webp_image_bytes = convert_to_webp_bytes(file_bytes)
-    
+
+    except AvatarImageError:
+        return jsonify({"error": "Use a PNG, JPEG, WebP or GIF image of at most 4096x4096 pixels"}), 400
+
     except Exception:
         logger.exception("Failed to convert image to webp")
         return jsonify({"error": "Failed to process image file"}), 400
-    
-    try:
-        r2_client = R2Client()
-        key = r2_client.upload_file(user_id, webp_image_bytes)
-
-    except Exception:
-        logger.exception("Failed to upload avatar image to R2")
-        return jsonify({"error": "Failed to upload avatar image"}), 500
 
     connect = get_db()
     cursor = connect.cursor()
 
     try:
-        repository = UserRepository(connect)
-        repository.update_avatar(cursor, user_id, key)
-        connect.commit()
+        key = AvatarService(connect).save_upload(cursor, g.auth["user_id"], webp_image_bytes)
         return jsonify({"avatar_url": key}), 200
 
     except Exception:
         connect.rollback()
-        logger.exception("Failed to update avatar with webp image")
-        return jsonify({"error": "Failed to update avatar with webp image"}), 500
+        logger.exception("Failed to save the uploaded avatar")
+        return jsonify({"error": "Failed to upload avatar image"}), 500
 
     finally:
         cursor.close()
@@ -369,6 +361,7 @@ def update_avatar_webp():
 @user_bp.route("/user/change-password", methods=["PATCH"])
 @require_auth
 @limiter.limit("5 per hour")
+@current_password_limit()
 def change_password():
     """Change the authenticated user's password (current password required).
     Revokes the user's other refresh sessions and keeps the one this access token came from (`sid`);
@@ -406,6 +399,7 @@ def change_password():
         new_hash = auth_service.hash_password(new_password)
         repository.update_password_hash(cursor, user_id, new_hash)
         repository.revoke_other_refresh_tokens(cursor, user_id, keep_id=g.auth["payload"].get("sid"))
+        repository.delete_pending_account_tokens(cursor, user_id)
         connect.commit()
         return jsonify({"message": "Password updated"}), 200
 
@@ -419,6 +413,7 @@ def change_password():
 @user_bp.route("/user/delete-account", methods=["POST"])
 @require_auth
 @limiter.limit("5 per hour")
+@current_password_limit()
 def request_account_deletion():
     """Schedule the caller's account for deletion in 15 days (current password required).
     Ends every session; logging in again within the 15 days cancels the request."""

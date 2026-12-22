@@ -9,6 +9,7 @@ import { BLOG_POSTS } from "../../content/blog";
 import { postImageUrl } from "../../utils/posts";
 import NotFound from "../NotFound/NotFound";
 import { cn } from "../../lib/utils";
+import CoverArt from "../../components/CoverArt/CoverArt";
 import { Cover, TagChip } from "./blogShared";
 import { CARD_DEPTH, CARD_MOTION } from "./blogLooks";
 import { formatPostDate, readNext } from "./blogData";
@@ -99,7 +100,7 @@ const BlogPost = ({ slug }: { slug: string }) => {
                         )}
                     >
                         <div className="aspect-video overflow-hidden rounded-[18px] border-[2.5px] border-[#1A1418] bg-[#DCD6D2] shadow-[5px_5px_0_0_#FF8AC4,5px_5px_0_2px_#1A1418]">
-                            <img draggable={false} src={post.image} alt={post.imageAlt} className="block size-full object-cover" />
+                            <CoverArt cover={post.cover} image={post.image} alt={post.imageAlt} eager />
                         </div>
                     </figure>
 

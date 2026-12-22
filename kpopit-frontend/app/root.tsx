@@ -16,11 +16,17 @@ import PuffTitle from "../src/components/PageShell/PuffTitle";
 import { PressAnchor, PressButton } from "../src/components/buttons/PressButton";
 import { safeReload } from "../src/utils/safeReload";
 import { THEME_INIT_SCRIPT } from "../src/utils/theme";
+import { NOTICES } from "../src/content/notices";
+import { latestNotice, newTagInitScript, noticeInitScript } from "../src/utils/notices";
 import { fetchFeatures, orNothing } from "./prerender-api";
+
+const MAINTENANCE = import.meta.env.VITE_MAINTENANCE_MODE === "true";
+const NOTICE_BAR = import.meta.env.VITE_GLOBAL_NOTICE === "true" ? latestNotice(NOTICES, "bar") : null;
+const PATCH_NOTICE = NOTICES.find((notice) => notice.id === "2026-12-ink-the-stage");
 
 // Build time only: the feature flags the prerendered navbar and pages render with (useFeatures).
 export async function loader() {
-  return { features: await orNothing(fetchFeatures()) };
+  return { features: MAINTENANCE ? null : await orNothing(fetchFeatures()) };
 }
 
 // There is no server to ask again: the build-time flags stay, and useFeatures refreshes them.
@@ -37,6 +43,8 @@ export function Layout({ children }: { children: ReactNode }) {
         <meta charSet="UTF-8" />
         {/* Applies the saved Day/Night before the first paint (the HTML ships Day). */}
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        {NOTICE_BAR && <script dangerouslySetInnerHTML={{ __html: noticeInitScript(NOTICE_BAR) }} />}
+        <script dangerouslySetInnerHTML={{ __html: newTagInitScript(PATCH_NOTICE) }} />
         <meta name="google-site-verification" content="nUFMUckTn3CptHY3LyumUH3r60ddG2RweN_l40TE6-M" />
         <link rel="icon" type="image/x-icon" href="/favicon.ico" />
         <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
@@ -52,11 +60,15 @@ export function Layout({ children }: { children: ReactNode }) {
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:creator" content="@TgoRoss1" />
         <meta httpEquiv="X-Content-Type-Options" content="nosniff" />
-        <meta name="referrer" content="no-referrer-when-downgrade" />
+        <meta name="referrer" content="strict-origin-when-cross-origin" />
         <link rel="manifest" href="/manifest.json" />
         <meta name="theme-color" content="#e70a7d" />
         {/* The body font: fetched with the HTML instead of after the CSS is parsed. */}
         <link rel="preload" href={dynaPuffLatin} as="font" type="font/woff2" crossOrigin="" />
+        {/* The Korean font: from the head it loads beside the main CSS, not after it as an @import did. */}
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700&display=swap" />
         <Meta />
         <Links />
       </head>
@@ -78,12 +90,15 @@ export default function App() {
     printEasterEgg();
   }, []);
 
+  // Outside the providers: restoring the session would call an API that is off.
+  if (MAINTENANCE) return <MaintenancePage />;
+
   return (
     <>
       <QueryClientProvider client={queryClient}>
         <HelmetProvider>
           <AuthProvider>
-            {import.meta.env.VITE_MAINTENANCE_MODE === "true" ? <MaintenancePage type="collection" /> : <Outlet />}
+            <Outlet />
           </AuthProvider>
         </HelmetProvider>
       </QueryClientProvider>
@@ -97,6 +112,8 @@ export default function App() {
 // __spa-fallback.html (paths that aren't prerendered): the navbar's bar and the loader, in the
 // places the real navbar and page take, so nothing jumps when the app takes over.
 export function HydrateFallback() {
+  if (MAINTENANCE) return <MaintenancePage />;
+
   return (
     <div className="min-h-screen bg-black">
       <div aria-hidden className="sticky top-0 z-100 w-full h-15 max-[760px]:h-13.5 border-b-2 border-ink bg-[#262226] shadow-[0_3px_0_#FF8AC4]" />

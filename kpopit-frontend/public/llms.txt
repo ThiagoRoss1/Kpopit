@@ -1,0 +1,22 @@
+# KpopIt
+
+> KpopIt is a free daily K-pop guessing game. Everyone gets the same puzzles each day, reset at midnight New York time. Classic asks you to guess the idol by comparing attributes, Blurry by a photo that sharpens with each guess, Pixelated asks for the album behind a pixelated cover, and InkIt has you draw on a blank sheet to reveal the idol. Past days can be played from the calendar, every idol has a page, and an optional account keeps your stats, your Idol XP and a public profile.
+
+## Game modes
+
+- [Classic](https://kpopit.net/classic): guess the idol of the day from attribute clues
+- [Blurry](https://kpopit.net/blurry): guess the idol from a blurred photo
+- [Pixelated](https://kpopit.net/pixelated): guess the album from its pixelated cover
+- [InkIt](https://kpopit.net/inkit): draw to reveal the idol of the day
+
+## Learn
+
+- [How to play](https://kpopit.net/how-to-play): rules of every mode
+- [FAQ](https://kpopit.net/faq): common questions
+- [About](https://kpopit.net/about): who makes KpopIt and why
+- [Ink the Stage](https://kpopit.net/ink-the-stage): what Major Patch 2.0 added
+
+## Browse
+
+- [Idols](https://kpopit.net/idols): every idol in the game, with a page each
+- [Blog](https://kpopit.net/blog): updates and dev logs

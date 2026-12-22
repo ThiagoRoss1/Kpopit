@@ -114,7 +114,8 @@ const PixelatedHints = ({ guessCount, releaseYear, artistName, persist = true }:
 
                             <div>
                                 <div className="font-bold text-xl leading-none">{hint.label}</div>
-                                <div className="font-korean text-sm opacity-60 font-bold">{hint.korean}</div>
+                                {/* The sleeve's own colour, faded only as far as 4.5:1 allows (85%: 4.8:1 on the grey sleeve). */}
+                                <div className="font-korean text-sm opacity-85 font-bold">{hint.korean}</div>
                             </div>
                             
                             <div className="font-bold text-[12px] ">

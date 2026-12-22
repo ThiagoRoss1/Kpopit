@@ -1,6 +1,13 @@
 import hashlib
 from utils.dates import utc_now
 
+# Uploaded photos aren't checked by anyone, so only an idol photo (or none) may be shown publicly.
+# Matched against the idols table: anything unknown keeps the profile private.
+PHOTO_ALLOWS_PUBLIC_SQL = """
+    (p.avatar_url IS NULL OR EXISTS (SELECT 1 FROM idols i WHERE i.image_path = p.avatar_url))
+"""
+
+
 class UserRepository:
     def __init__(self, db):
         self.db = db
@@ -84,13 +91,15 @@ class UserRepository:
         )
 
     def find_reservation_owner(self, cursor, username: str) -> dict | None:
-        """The account an active reservation points to (its current username), or None."""
+        """The account an active reservation points to (its current username), or None. Never an
+        account waiting to be deleted: its profile is hidden, so the redirect must be too."""
         cursor.execute(
             """
                 SELECT u.id, u.username FROM username_reservations r
                 JOIN users u ON u.id = r.user_id
                 WHERE LOWER(r.username) = LOWER(%s) AND r.reserved_until > %s
                   AND u.is_authenticated = TRUE AND u.username IS NOT NULL
+                  AND u.deletion_requested_at IS NULL
                 ORDER BY r.reserved_until DESC
                 LIMIT 1
             """, (username, utc_now())
@@ -140,9 +149,12 @@ class UserRepository:
     # Profile
     def get_profile(self, cursor, user_id: int) -> dict | None:
         cursor.execute(
-            "SELECT id, user_id, display_name, avatar_url, created_at, updated_at, bias_idol_id, bias_group_id, "
-            "is_public, show_match_history, show_activity FROM user_profiles WHERE user_id = %s",
-            (user_id,)
+            f"""
+                SELECT p.id, p.user_id, p.display_name, p.avatar_url, p.created_at, p.updated_at, p.bias_idol_id,
+                       p.bias_group_id, p.is_public, p.show_match_history, p.show_activity,
+                       {PHOTO_ALLOWS_PUBLIC_SQL} AS photo_allows_public
+                FROM user_profiles p WHERE p.user_id = %s
+            """, (user_id,)
         )
         return cursor.fetchone()
 
@@ -218,6 +230,18 @@ class UserRepository:
             (user_id,)
         )
 
+    def delete_pending_account_tokens(self, cursor, user_id: int) -> None:
+        """Drop every unused email-change, revert and reset link of the user. Called after any
+        password or email change, so a link issued before it can't undo it later."""
+        cursor.execute(
+            """
+                DELETE FROM email_tokens
+                WHERE user_id = %s
+                AND token_type IN ('email_change', 'email_revert', 'password_reset')
+                AND used_at IS NULL
+            """, (user_id,)
+        )
+
     # Profile changes
     def update_display_name(self, cursor, user_id: int, display_name: str) -> dict:
         cursor.execute(
@@ -242,6 +266,16 @@ class UserRepository:
             """, (username, user_id)
         )
         return cursor.fetchone()
+
+    def lock_avatar(self, cursor, user_id: int) -> str | None:
+        """The current avatar, with the profile row locked until the transaction ends."""
+        cursor.execute("SELECT avatar_url FROM user_profiles WHERE user_id = %s FOR UPDATE", (user_id,))
+        profile = cursor.fetchone()
+        return profile["avatar_url"] if profile else None
+
+    def is_avatar_in_use(self, cursor, avatar_url: str) -> bool:
+        cursor.execute("SELECT 1 FROM user_profiles WHERE avatar_url = %s LIMIT 1", (avatar_url,))
+        return cursor.fetchone() is not None
 
     def update_avatar(self, cursor, user_id: int, avatar_url: str) -> dict:
         cursor.execute(

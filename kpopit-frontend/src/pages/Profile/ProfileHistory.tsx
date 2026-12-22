@@ -6,19 +6,7 @@ import { getProfileHistory } from "../../services/api";
 import { resolveCdnUrl } from "../../utils/imageUrl";
 import type { HistoryEntry } from "../../interfaces/playerInterfaces";
 import { cn } from "../../lib/utils";
-import { modeById, modeName, relativeDay, type ModeFilter } from "./profileData";
-
-// A history row nudges right on hover.
-const ROW = cn(
-    "grid grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-3 py-2 px-2.5 rounded-2xl",
-    "border-2 border-(--ink) bg-(--chip) shadow-[2px_3px_0_var(--ctl-off),var(--in)]",
-    "transition-[translate] duration-400 ease-(--ease-settle) transform-gpu hover:translate-x-1",
-);
-
-const THUMB = cn(
-    "box-border grid place-items-center size-11 overflow-hidden rounded-xl",
-    "border-2 border-[#1A1418] bg-[#FFE3F1] font-bold text-lg text-[#1A1418]",
-);
+import { HISTORY_ROW as ROW, HISTORY_THUMB as THUMB, modeById, modeName, relativeDay, type ModeFilter } from "./profileData";
 
 const RESULT = cn(
     "py-1 px-2.5 rounded-full no-underline whitespace-nowrap",

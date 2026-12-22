@@ -293,3 +293,54 @@ def test_tomorrow_draw_failure_keeps_today(db_conn, make_idol, monkeypatch, capl
     assert _pick(db_conn, today + timedelta(days=1), 1) is None
     assert "future-answer-secret-8675309" not in caplog.text
     assert "Could not draw tomorrow" in caplog.text
+
+
+def test_new_day_deletes_only_old_used_or_expired_email_tokens(db_conn, make_idol, make_user):
+    make_idol("A")
+    make_idol("B")
+    user_id, _ = make_user()
+    rows = {
+        "old_expired": ("password_reset", "NOW() - INTERVAL '2 days'", "NOW() - INTERVAL '25 hours'", "NULL"),
+        "old_used": ("verify_email", "NOW() - INTERVAL '1 day'", "NOW() - INTERVAL '25 hours'", "NOW() - INTERVAL '24 hours'"),
+        "new_expired": ("password_reset", "NOW() - INTERVAL '1 minute'", "NOW() - INTERVAL '23 hours'", "NULL"),
+        "old_active": ("email_revert", "NOW() + INTERVAL '10 days'", "NOW() - INTERVAL '4 days'", "NULL"),
+    }
+    with db_conn.cursor() as cur:
+        for name, (kind, expires, created, used) in rows.items():
+            cur.execute(
+                f"INSERT INTO email_tokens (user_id, token_hash, token_type, expires_at, created_at, used_at) "
+                f"VALUES (%s, %s, %s, {expires}, {created}, {used})",
+                (user_id, name, kind),
+            )
+        steps = []
+        ensure_daily_picks(cur, 1, after_commit=steps)
+    db_conn.commit()
+    assert steps == ["email_tokens_cleanup"]
+    daily_draw.run_after_commit(db_conn, steps)
+    with db_conn.cursor() as cur:
+        cur.execute("SELECT token_hash FROM email_tokens")
+        left = {r["token_hash"] for r in cur.fetchall()}
+    assert left == {"new_expired", "old_active"}
+
+
+def test_a_failing_cleanup_never_touches_any_pick(
+    client, db_conn, make_idol, make_group, make_album, monkeypatch, caplog
+):
+    make_idol("A")
+    make_idol("B")
+    group_id = make_group()
+    make_album("X", group_id)
+    make_album("Y", group_id)
+    monkeypatch.setitem(daily_draw._AFTER_COMMIT_STEPS, "email_tokens_cleanup", "SELECT 1 / 0")
+    tomorrow = get_today_date() + timedelta(days=1)
+
+    client.get("/api/game/classic/daily-idol")
+    assert "Daily step email_tokens_cleanup failed (DivisionByZero)" in caplog.text
+    assert _pick(db_conn, get_today_date(), 1) is not None
+    assert _pick(db_conn, tomorrow, 1) is not None
+
+    # The connection is usable again and the other modes still draw.
+    with db_conn.cursor() as cur:
+        assert ensure_daily_picks(cur, 3) is not None
+    db_conn.commit()
+    assert _pick(db_conn, tomorrow, 3) is not None

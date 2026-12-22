@@ -92,3 +92,27 @@ def test_owner_can_take_the_reserved_name_back(client, db_conn):
         cur.execute("SELECT username FROM username_reservations WHERE reserved_until > NOW()")
         assert [r["username"] for r in cur.fetchall()] == ["alicia"]
     assert client.get("/api/profile/alicia").headers["Location"].endswith("/api/profile/alice")
+
+
+def test_no_redirect_for_an_account_waiting_to_be_deleted(client, db_conn):
+    user_id, auth = register(client, "alice")
+    rename(client, auth, "alicia")
+    db_conn.execute("UPDATE users SET deletion_requested_at = NOW() WHERE id = %s", (user_id,))
+    db_conn.commit()
+    res = client.get("/api/profile/alice")
+    assert res.status_code == 404
+    assert "alicia" not in res.get_data(as_text=True)
+
+
+def test_no_redirect_to_a_private_profile_except_for_its_owner(client, db_conn):
+    user_id, auth = register(client, "alice")
+    rename(client, auth, "alicia")
+    db_conn.execute("UPDATE user_profiles SET is_public = FALSE WHERE user_id = %s", (user_id,))
+    db_conn.commit()
+
+    res = client.get("/api/profile/alice")
+    assert res.status_code == 404
+    assert "alicia" not in res.get_data(as_text=True)
+    _, stranger = register(client, "bobby")
+    assert client.get("/api/profile/alice", headers=stranger).status_code == 404
+    assert client.get("/api/profile/alice", headers=auth).get_json() == {"redirect_to": "alicia"}

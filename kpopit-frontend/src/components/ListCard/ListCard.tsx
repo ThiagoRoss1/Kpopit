@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { cn } from "../../lib/utils";
 import IntentLink from "../Links/IntentLink";
 
@@ -14,20 +14,50 @@ interface ListCardProps {
     children: ReactNode;
 }
 
+// Only the cards a first screen can show play the entrance; on /albums the other ~280 ran it off
+// screen and halved the frames drawn while the page loaded.
+const ENTRANCE_CARDS = 24;
+
 /** The frame of an idol or album card in a list: it enters with the others, sits tilted on its pink
  *  depth, straightens on hover while the face lifts, and presses into the depth on click. The card
  *  carries `group`, so its content can react to the same hover and press. */
 const ListCard = ({ to, label, index, animate = true, stagger = true, onIntent, children }: ListCardProps) => {
+    const cardRef = useRef<HTMLDivElement | null>(null);
     const isEven = index % 2 === 0;
+    const isFirst = index === 0;
+    const enters = animate && index < ENTRANCE_CARDS;
+
+    // Every card in a list is as tall as the first one, which is always drawn: the ones off screen keep
+    // exactly that space, so going back to the list lands on the same card.
+    useLayoutEffect(() => {
+        const card = cardRef.current;
+        const grid = card?.parentElement?.parentElement;
+        if (!isFirst || !card || !grid) return;
+
+        const shareHeight = () => grid.style.setProperty("--card-height", getComputedStyle(card).height);
+        shareHeight();
+
+        const observer = new ResizeObserver(shareHeight);
+        observer.observe(card);
+        return () => observer.disconnect();
+    }, [isFirst]);
 
     return (
         <div
-            className={cn("group", animate && "animate-[puffIn_0.78s_var(--ease-settle)_backwards]")}
-            style={animate ? { animationDelay: stagger ? `${Math.min(260 + index * 45, 900)}ms` : "0ms" } : undefined}
+            className={cn(
+                "group",
+                // Cards off screen skip drawing; the room around them (cancelled by the margin) keeps
+                // the depth, tilt and focus ring inside the clip, and lets no hover start out there.
+                "p-2.5 -m-2.5 pointer-events-none",
+                !isFirst && "[content-visibility:auto] [contain-intrinsic-size:auto_var(--card-height,240px)]",
+                enters && "animate-[puffIn_0.5s_var(--ease-arrive)_backwards]",
+            )}
+            style={enters ? { animationDelay: stagger ? `${Math.min(260 + index * 45, 900)}ms` : "0ms" } : undefined}
         >
             <div
+                ref={cardRef}
                 className={cn(
-                    "relative transition-[rotate] duration-420 ease-(--ease-settle) transform-gpu group-hover:rotate-0",
+                    "relative pointer-events-auto transition-[rotate] duration-420 ease-(--ease-settle) transform-gpu group-hover:rotate-0",
                     // Firefox keeps the tilt on hover: the straightening redrew the card on every frame.
                     isEven ? "rotate-[-0.5deg] firefox:group-hover:rotate-[-0.5deg]" : "rotate-[0.5deg] firefox:group-hover:rotate-[0.5deg]",
                 )}
@@ -90,7 +120,13 @@ export const ListCardName = ({ children, className }: ListCardNameProps) => {
 /** The muted line under the name (group and company, artist and year...). */
 export const ListCardMeta = ({ children }: { children: ReactNode }) => {
     return (
-        <div className="flex items-baseline gap-1.5 min-w-0 pt-1.5 px-1.25 whitespace-nowrap overflow-hidden font-semibold text-[11.5px] @max-[580px]:text-[11px] leading-[1.4] text-(--muted)">
+        <div
+            className={cn(
+                "flex items-baseline gap-1.5 min-w-0 pt-1.5 px-1.25 whitespace-nowrap overflow-hidden",
+                // 12px on phones, the smallest size counted as legible; the fixed line height keeps the card's height.
+                "font-semibold text-[11.5px] leading-[1.4] @max-[580px]:text-xs @max-[580px]:leading-[15.4px] text-(--muted)",
+            )}
+        >
             {children}
         </div>
     );

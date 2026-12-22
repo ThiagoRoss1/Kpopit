@@ -29,7 +29,7 @@ test('skips the preview-build placeholder and escapes XML', () => {
     assert.deepEqual(locs(xml), ['https://kpopit.net/a&amp;b&apos;']);
 });
 
-test('never lists Idol XP, profiles, auth, admin or the Major Patch stub', () => {
-    const xml = buildSitemap(['/about', '/idol-xp', '/profile/thiago', '/login', '/major-patch', '/admin', '/calendar', '/blog/hello']);
-    assert.deepEqual(locs(xml), ['https://kpopit.net/about', 'https://kpopit.net/calendar', 'https://kpopit.net/blog/hello']);
+test('never lists Idol XP, profiles, auth or admin; lists the Major Patch page', () => {
+    const xml = buildSitemap(['/about', '/idol-xp', '/profile/thiago', '/login', '/ink-the-stage', '/admin', '/calendar', '/blog/hello']);
+    assert.deepEqual(locs(xml), ['https://kpopit.net/about', 'https://kpopit.net/ink-the-stage', 'https://kpopit.net/calendar', 'https://kpopit.net/blog/hello']);
 });

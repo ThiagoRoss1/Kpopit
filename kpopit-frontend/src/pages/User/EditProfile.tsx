@@ -11,13 +11,14 @@ import AvatarModal from "./AvatarModal";
 import UsernameModal from "./UsernameModal";
 import PasswordModal from "./PasswordModal";
 import EmailModal from "./EmailModal";
-import BiasModal from "./BiasModal";
-import { useBiasOptions } from "./biasOptions";
+import BiasDialog from "../Profile/BiasDialog";
+import { useBiasOptions } from "../Profile/biasOptions";
 import DeleteAccountModal from "./DeleteAccountModal";
 import "./EditProfile.css";
 import Img from "../../components/Img";
+import { useToast } from "../../components/Toast/Toast";
 
-type SubModal = "none" | "avatar" | "username" | "password" | "email" | "biasIdol" | "biasGroup" | "delete";
+type SubModal = "none" | "avatar" | "username" | "password" | "email" | "bias" | "delete";
 type Visibility = Pick<ProfileSettings, "is_public" | "show_match_history" | "show_activity">;
 
 const PRIVACY: { field: keyof Visibility; label: string; meaning: string }[] = [
@@ -25,6 +26,7 @@ const PRIVACY: { field: keyof Visibility; label: string; meaning: string }[] = [
     { field: "show_match_history", label: "Match history", meaning: "Visitors see your games, and only the answers of days they finished." },
     { field: "show_activity", label: "Activity", meaning: "Visitors see your 18-week activity heatmap." },
 ];
+const UPLOADED_PHOTO_MEANING = "Only profiles with a KpopIt idol photo can be public. Change your avatar to turn this on.";
 
 interface EditProfileProps {
     isOpen: boolean;
@@ -75,8 +77,9 @@ const EditProfileContent = (props: EditProfileProps) => {
     const DISPLAY_NAME_MAX_LENGTH = 30;
 
     const biasOptions = useBiasOptions(true);
-    const biasIdolName = biasOptions.idols.find((i) => i.id === profile?.bias_idol_id)?.name;
-    const biasGroupName = biasOptions.groups.find((g) => g.id === profile?.bias_group_id)?.name;
+    const biasIdol = biasOptions.idols.find((idol) => idol.id === profile?.bias_idol_id) ?? null;
+    const biasGroup = biasOptions.groups.find((group) => group.id === profile?.bias_group_id) ?? null;
+    const toast = useToast();
 
     // Switches save on their own; the shown value follows the click until the server answers.
     const [visibility, setVisibility] = useState<Visibility | null>(profile?.visibility ?? null);
@@ -91,6 +94,7 @@ const EditProfileContent = (props: EditProfileProps) => {
             setSaveError(extractError(err) ?? "Could not save your privacy settings");
         },
     });
+    const isBlockedByPhoto = (field: keyof Visibility) => field === "is_public" && profile?.photo_allows_public === false;
     const toggle = (field: keyof Visibility) => {
         if (!visibility) return;
         setSaveError(null);
@@ -282,11 +286,11 @@ const EditProfileContent = (props: EditProfileProps) => {
                         </div>
                     </div>
 
-                    <EditRow label="Bias Idol" icon={<Heart className="absolute left-4 top-1/2 size-4 -translate-y-1/2 text-neutral-500" />} onEdit={() => setSubModal("biasIdol")}>
-                        {biasIdolName ?? <span className="text-neutral-700">No bias idol yet</span>}
+                    <EditRow label="Bias Idol" icon={<Heart className="absolute left-4 top-1/2 size-4 -translate-y-1/2 text-neutral-500" />} isDisabled={!biasOptions.isReady} onEdit={() => setSubModal("bias")}>
+                        {biasIdol?.name ?? <span className="text-neutral-700">No bias idol yet</span>}
                     </EditRow>
-                    <EditRow label="Bias Group" icon={<Users className="absolute left-4 top-1/2 size-4 -translate-y-1/2 text-neutral-500" />} onEdit={() => setSubModal("biasGroup")}>
-                        {biasGroupName ?? <span className="text-neutral-700">No bias group yet</span>}
+                    <EditRow label="Bias Group" icon={<Users className="absolute left-4 top-1/2 size-4 -translate-y-1/2 text-neutral-500" />} isDisabled={!biasOptions.isReady} onEdit={() => setSubModal("bias")}>
+                        {biasGroup?.name ?? <span className="text-neutral-700">No bias group yet</span>}
                     </EditRow>
 
                     {/* Privacy */}
@@ -295,29 +299,36 @@ const EditProfileContent = (props: EditProfileProps) => {
                             <span className="pl-1 text-[12px] font-black uppercase tracking-[0.15em] text-white/80">
                                 Privacy
                             </span>
-                            {PRIVACY.map(({ field, label, meaning }) => (
-                                <div key={field} className="ep-input flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-ink">
-                                    <span className="flex flex-col gap-0.5 min-w-0">
-                                        <span className="text-sm font-black text-white">{label}</span>
-                                        <span className="text-xs/snug font-bold text-white/50">{meaning}</span>
-                                    </span>
-                                    <button
-                                        type="button"
-                                        role="switch"
-                                        aria-checked={visibility[field]}
-                                        aria-label={label}
-                                        onClick={() => toggle(field)}
-                                        className={`relative shrink-0 w-12 h-7 rounded-full border-2 transition-colors duration-200 hover:cursor-pointer
-                                            ${visibility[field] ? "bg-neon-pink border-neon-pink" : "bg-transparent border-white/25"}`}
-                                    >
-                                        <span
-                                            aria-hidden="true"
-                                            className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white transition-transform duration-200 transform-gpu
-                                                ${visibility[field] ? "translate-x-5" : "translate-x-0"}`}
-                                        />
-                                    </button>
-                                </div>
-                            ))}
+                            {PRIVACY.map(({ field, label, meaning }) => {
+                                const isBlocked = isBlockedByPhoto(field);
+                                const isOn = visibility[field] && !isBlocked;
+
+                                return (
+                                    <div key={field} className="ep-input flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-ink">
+                                        <span className="flex flex-col gap-0.5 min-w-0">
+                                            <span className="text-sm font-black text-white">{label}</span>
+                                            <span className="text-xs/snug font-bold text-white/50">{isBlocked ? UPLOADED_PHOTO_MEANING : meaning}</span>
+                                        </span>
+                                        <button
+                                            type="button"
+                                            role="switch"
+                                            aria-checked={isOn}
+                                            aria-label={label}
+                                            disabled={isBlocked}
+                                            onClick={() => toggle(field)}
+                                            className={`relative shrink-0 w-12 h-7 rounded-full border-2 transition-colors duration-200 hover:cursor-pointer
+                                                disabled:opacity-50 disabled:cursor-not-allowed
+                                                ${isOn ? "bg-neon-pink border-neon-pink" : "bg-transparent border-white/25"}`}
+                                        >
+                                            <span
+                                                aria-hidden="true"
+                                                className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white transition-transform duration-200 transform-gpu
+                                                    ${isOn ? "translate-x-5" : "translate-x-0"}`}
+                                            />
+                                        </button>
+                                    </div>
+                                );
+                            })}
                         </div>
                     )}
 
@@ -380,14 +391,10 @@ const EditProfileContent = (props: EditProfileProps) => {
                     onBack={() => setSubModal("none")}
                 />
             )}
-            {(subModal === "biasIdol" || subModal === "biasGroup") && (
-                <BiasModal
-                    kind={subModal === "biasIdol" ? "idol" : "group"}
-                    isOpen={isOpen}
-                    onClose={onClose}
-                    onBack={() => setSubModal("none")}
-                />
+            {subModal === "bias" && (
+                <BiasDialog saved={{ idol: biasIdol, group: biasGroup }} onClose={() => setSubModal("none")} onSaved={toast.show} />
             )}
+            {toast.node}
             {subModal === "delete" && (
                 <DeleteAccountModal
                     isOpen={isOpen}
@@ -408,7 +415,7 @@ const EditProfileContent = (props: EditProfileProps) => {
 
 export default EditProfile;
 
-function EditRow({ label, icon, onEdit, children }: { label: string; icon: ReactNode; onEdit: () => void; children: ReactNode }) {
+function EditRow({ label, icon, onEdit, isDisabled = false, children }: { label: string; icon: ReactNode; onEdit: () => void; isDisabled?: boolean; children: ReactNode }) {
     return (
         <div className="ep-field flex flex-col gap-2">
             <span className="pl-1 text-[12px] font-black uppercase tracking-[0.15em] text-white/80">
@@ -424,6 +431,8 @@ function EditRow({ label, icon, onEdit, children }: { label: string; icon: React
                 <button
                     type="button"
                     onClick={onEdit}
+                    // The saved bias is only known once the lists are in; opening earlier could save over it.
+                    disabled={isDisabled}
                     aria-label={`Edit ${label.toLowerCase()}`}
                     className="shrink-0 px-4 self-stretch rounded-2xl text-[12px] font-black uppercase tracking-[0.2em]
                         border-2 border-white/20 text-white/80

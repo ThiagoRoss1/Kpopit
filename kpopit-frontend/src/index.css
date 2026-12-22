@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700&display=swap');
 @import "tailwindcss";
 @import "tw-animate-css";
 
@@ -80,6 +79,8 @@
   --tag-text: -0.8px -0.8px 0 #1A1418,0.8px -0.8px 0 #1A1418,-0.8px 0.8px 0 #1A1418,0.8px 0.8px 0 #1A1418,0px 0.8px 0 #1A1418,0px -0.8px 0 #1A1418,0.8px 0px 0 #1A1418,-0.8px 0px 0 #1A1418;
   --cta-text: -1px -1px 0 #1A1418, 1px -1px 0 #1A1418, -1px 1px 0 #1A1418, 1px 1px 0 #1A1418, 0 1px 0 #1A1418, 0 -1px 0 #1A1418, 1px 0 0 #1A1418, -1px 0 0 #1A1418, 0 2px 0 #1A1418, 1px 2px 0 #1A1418, -1px 2px 0 #1A1418;
   --ease-settle: cubic-bezier(.22, 1, .36, 1);
+  /* Entrances of outlined boxes: a short last pixel, where a slow crawl makes the outlines shimmer. */
+  --ease-arrive: cubic-bezier(.25, .6, .6, 1);
   --ease-pop: cubic-bezier(.34, 1.56, .64, 1);
   --ease-bounce: cubic-bezier(.34, 1.3, .64, 1);
 }
@@ -199,7 +200,8 @@
 }
 
 /* Press buttons: lift on hover, sink into their depth on press. Press must beat hover, hence the
-   repeated :active; hover only exists on devices that hover. */
+   repeated :active and the single :not() list (each extra :not() would make hover stronger);
+   hover only exists on devices that hover. */
 .pp-press {
     box-shadow: 2px 3px 0 var(--ctl-off), var(--pp-in, var(--in));
     transition:
@@ -211,16 +213,17 @@
 }
 
 @media (hover: hover) {
-    .pp-press:not(:disabled):not([aria-pressed="true"]):not([aria-current="page"]):hover {
+    .pp-press:not(:disabled):not([aria-pressed="true"], [aria-selected="true"], [aria-current="page"]):hover {
         translate: 0 -2px;
     }
 
-    .pp-press[data-hover="chip"]:not(:disabled):not([aria-pressed="true"]):hover {
+    .pp-press[data-hover="chip"]:not(:disabled):not([aria-pressed="true"], [aria-selected="true"]):hover {
         background-color: var(--chip-hover);
     }
 }
 
 .pp-press[aria-pressed="true"],
+.pp-press[aria-selected="true"],
 .pp-press[aria-current="page"],
 .pp-press.link-pending,
 .pp-press:not(:disabled):active:active:active {
@@ -252,6 +255,10 @@
 .pp-hscroll[data-over="1"] {
     -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 var(--fl, 0px), #000 calc(100% - var(--fr, 0px)), transparent 100%);
     mask-image: linear-gradient(90deg, transparent 0, #000 var(--fl, 0px), #000 calc(100% - var(--fr, 0px)), transparent 100%);
+}
+
+/* The grab cursor sits on the content, so the scrollbar keeps the normal one. */
+.pp-hscroll[data-over="1"] > * {
     cursor: grab;
 }
 
@@ -261,10 +268,17 @@
 }
 
 /* Pink scrollbar on a clear track: webkit pseudo-elements where they exist, the standard
-   properties only elsewhere (setting them turns the pseudo-elements off in Chrome). */
-.pp-bar::-webkit-scrollbar {
+   properties only elsewhere (setting them turns the pseudo-elements off in Chrome).
+   `:horizontal` outranks the global ::-webkit-scrollbar:horizontal rules further down.
+   A list that scrolls down gets the same bar, a little thinner. */
+.pp-bar::-webkit-scrollbar:horizontal {
     width: 14px;
     height: 14px;
+    background: transparent;
+}
+
+.pp-bar::-webkit-scrollbar:vertical {
+    width: 12px;
     background: transparent;
 }
 
@@ -272,26 +286,37 @@
     background: transparent;
 }
 
-.pp-bar::-webkit-scrollbar-track {
+.pp-bar::-webkit-scrollbar-track:horizontal {
     margin: 0 14px;
     border-radius: 999px;
     background: transparent;
     box-shadow: none;
 }
 
-.pp-bar::-webkit-scrollbar-thumb {
+.pp-bar::-webkit-scrollbar-track:vertical {
+    margin: 8px 0;
+    border-radius: 999px;
+    background: transparent;
+    box-shadow: none;
+}
+
+.pp-bar::-webkit-scrollbar-thumb:vertical,
+.pp-bar::-webkit-scrollbar-thumb:horizontal {
     border: 2px solid #1A1418;
     border-radius: 999px;
     background: #FF8AC4;
     box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.55);
 }
 
-.pp-bar::-webkit-scrollbar-thumb:hover {
+.pp-bar::-webkit-scrollbar-thumb:vertical:hover,
+.pp-bar::-webkit-scrollbar-thumb:horizontal:hover {
     background: #FF70B8;
 }
 
-.pp-bar::-webkit-scrollbar-thumb:active {
+.pp-bar::-webkit-scrollbar-thumb:vertical:active,
+.pp-bar::-webkit-scrollbar-thumb:horizontal:active {
     background: #FF3399;
+    box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.55);
 }
 
 @supports not selector(::-webkit-scrollbar) {
@@ -324,6 +349,13 @@
 .pp-scroll::-webkit-scrollbar-thumb:hover {
     background: #FF70B8;
     background-clip: padding-box;
+}
+
+/* Without this the global thumb's glow shows while dragging. */
+.pp-scroll::-webkit-scrollbar-thumb:active {
+    background: #FF3399;
+    background-clip: padding-box;
+    box-shadow: none;
 }
 
 @supports not selector(::-webkit-scrollbar) {

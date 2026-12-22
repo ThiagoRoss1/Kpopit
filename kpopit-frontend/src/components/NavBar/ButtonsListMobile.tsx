@@ -97,6 +97,9 @@ const ButtonsListMobile = ({ page, section, rowsOf, calendar, collections }: But
                                             "pp-focus col-span-2 box-border flex items-center gap-2.5 overflow-hidden h-13 pr-3 pl-2",
                                             "rounded-[15px] border-2 border-[#1A1418] bg-[#FF8AC4] text-[#1A1418] no-underline",
                                             "shadow-[2px_2.5px_0_var(--ctl-off),inset_0_2px_0_rgba(255,255,255,.55)]",
+                                            "active:shadow-[0_0_0_var(--ctl-off),inset_0_2px_0_rgba(255,255,255,.55)]",
+                                            "transition-[translate,box-shadow] duration-450 ease-(--ease-settle) transform-gpu",
+                                            "active:translate-x-0.5 active:translate-y-0.75 active:duration-180",
                                         )}
                                     >
                                         <Sparkles className="flex-none size-4.25" fill="#FF3399" stroke="#1A1418" strokeWidth={2} aria-hidden />

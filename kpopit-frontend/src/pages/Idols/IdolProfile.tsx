@@ -49,6 +49,24 @@ const LETTER_STYLES = [
 const LETTER_ROTATIONS = [-6, 4, -3, 7, -5, 3, -7, 5];
 const LETTER_OFFSETS = ["0px", "-5px", "3px", "-2px", "5px", "-4px"];
 
+// The letters shrink as their line gets longer.
+const lineScale = (length: number) => (length <= 5 ? 1 : length <= 7 ? 0.86 : length <= 9 ? 0.74 : 0.64);
+
+// From this many letters on, one line on a phone leaves them too small to read.
+const TWO_LINE_LETTERS = 10;
+
+/** Where a long name breaks into two lines on phones: the space that leaves the shortest longest line. */
+const phoneBreak = (letters: string[]) => {
+    const countLetters = (part: string[]) => part.filter((character) => character !== " ").length;
+    if (countLetters(letters) < TWO_LINE_LETTERS) return null;
+
+    return letters
+        .flatMap((character, position) => character === " "
+            ? [{ position, longest: Math.max(countLetters(letters.slice(0, position)), countLetters(letters.slice(position))) }]
+            : [])
+        .sort((first, second) => first.longest - second.longest)[0] ?? null;
+};
+
 // Fact chips: three sticker looks (pink, cream, ink) and their tilts.
 const CHIP_STYLES = [
     {
@@ -157,10 +175,11 @@ const IdolPage = ({ data, idols }: IdolPageProps) => {
         },
     };
 
-    // The name's letters shrink as it gets longer.
     const letters = [...artistName.toUpperCase()];
     const letterCount = letters.filter((character) => character !== " ").length;
-    const nameScale = letterCount <= 5 ? 1 : letterCount <= 7 ? 0.86 : letterCount <= 9 ? 0.74 : 0.64;
+    const nameScale = lineScale(letterCount);
+    const lineBreak = phoneBreak(letters);
+    const phoneScale = lineBreak && lineScale(lineBreak.longest);
     let letterIndex = -1;
 
     return (
@@ -251,7 +270,7 @@ const IdolPage = ({ data, idols }: IdolPageProps) => {
                                         src={cdnImage ?? ""}
                                         alt={`${artistName} photo`}
                                         draggable={false}
-                                        className="idol-photo-image block size-full object-cover transition-[scale] duration-800 ease-(--ease-settle) group-hover:scale-104"
+                                        className="idol-photo-image block size-full object-cover transition-[scale] duration-800 ease-(--ease-settle) transform-gpu group-hover:scale-104"
                                     />
 
                                     {/* A light sweep across the photo on hover */}
@@ -296,11 +315,14 @@ const IdolPage = ({ data, idols }: IdolPageProps) => {
 
                             <div className="@container w-full">
                                 {/* The page's heading: the tiles are drawn letters, so the name itself is read from the hidden span. */}
-                                <h1 className="flex flex-nowrap gap-0.75">
+                                <h1 className={cn("flex flex-nowrap gap-0.75", lineBreak && "idol-name-two-lines @max-[561px]/idol:flex-wrap @max-[561px]/idol:gap-y-1.25")}>
                                     <span className="sr-only">{artistName}</span>
 
                                     {letters.map((character, position) => {
-                                        if (character === " ") return <span key={position} aria-hidden className="w-2.5 flex-none" />;
+                                        if (character === " ") {
+                                            const isBreak = position === lineBreak?.position;
+                                            return <span key={position} aria-hidden className={cn("w-2.5 flex-none", isBreak && "@max-[561px]/idol:w-full")} />;
+                                        }
 
                                         letterIndex++;
 
@@ -323,6 +345,10 @@ const IdolPage = ({ data, idols }: IdolPageProps) => {
                                                     "--ls": isOdd ? nameScale * 0.82 : nameScale,
                                                     "--lk": isOdd ? 0.82 : 1,
                                                     "--len": letterCount,
+                                                    ...(lineBreak && phoneScale && {
+                                                        "--phone-ls": isOdd ? phoneScale * 0.82 : phoneScale,
+                                                        "--phone-len": lineBreak.longest,
+                                                    }),
                                                 } as CSSProperties}
                                             >
                                                 {character}
@@ -637,7 +663,7 @@ const RelatedIdols = ({ idols }: { idols: IdolsPageData[] }) => {
                         </span>
 
                         <span className="flex flex-col gap-1.25 min-w-0 px-1">
-                            <span className="block pr-1 pb-1.25 puff-ink font-bold text-2xl leading-none text-white text-shadow-(--puff-value) truncate">
+                            <span className="block -mt-1.25 -mb-1.75 -ml-0.5 pt-1.25 pr-1.5 pb-3 pl-0.5 puff-ink font-bold text-2xl leading-none text-white text-shadow-(--puff-value) truncate">
                                 {idol.artist_name}
                             </span>
 

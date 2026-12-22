@@ -1,17 +1,14 @@
 /// <reference types="node" />
 import { type RouteConfig, index, layout, route } from "@react-router/dev/routes";
-import { loadEnv } from "vite";
-
-// Runs in Node (build, dev start), where Vite hasn't loaded the VITE_* values yet: read them the
-// same way. Isolated E2E runs pass everything through the process env (no .env files).
-const env: Record<string, string | undefined> = process.env.E2E_ISOLATED === "true"
-  ? process.env
-  : { ...loadEnv(process.env.NODE_ENV === "production" ? "production" : "development", process.cwd(), "VITE_"), ...process.env };
+import { buildEnv, MAINTENANCE } from "./build-env.ts";
 
 // Without the flag the route doesn't exist, so the admin code isn't in the build at all.
-const ADMIN_ROUTE = env.VITE_ADMIN_ENABLED === "true" ? env.VITE_ADMIN_ROUTE?.replace(/^\/+/, "") : undefined;
+const ADMIN_ROUTE = buildEnv.VITE_ADMIN_ENABLED === "true" ? buildEnv.VITE_ADMIN_ROUTE?.replace(/^\/+/, "") : undefined;
 
-export default [
+// The dev InkIt catalogue lists every idol by name: dev server only, never in a production build.
+const DEV_TOOLS = process.env.NODE_ENV !== "production";
+
+const siteRoutes: RouteConfig = [
   layout("routes/main-layout.tsx", [
     index("routes/home.tsx"),
     route("login", "routes/auth.tsx", { id: "login" }),
@@ -43,9 +40,19 @@ export default [
     route("calendar", "routes/calendar.tsx"),
     route("idol-xp", "routes/idol-xp.tsx"),
     route("profile/:username", "routes/profile.tsx"),
-    route("major-patch", "routes/major-patch.tsx"),
+    route("ink-the-stage", "routes/ink-the-stage.tsx"),
     ...(ADMIN_ROUTE ? [route(ADMIN_ROUTE, "routes/admin.tsx")] : []),
+    ...(DEV_TOOLS ? [route("dev/inkit-catalogue", "routes/dev-inkit-catalogue.tsx")] : []),
     // Unknown paths get the 404 page.
     route("*", "routes/catch-all.tsx"),
   ]),
-] satisfies RouteConfig;
+];
+
+// Root draws the maintenance page itself; these only make every address reach it, with none of the
+// pages' loaders (which call the API).
+const maintenanceRoutes: RouteConfig = [
+  index("routes/catch-all.tsx"),
+  route("*", "routes/catch-all.tsx", { id: "maintenance" }),
+];
+
+export default MAINTENANCE ? maintenanceRoutes : siteRoutes;

@@ -36,8 +36,7 @@ const BlurryStage = ({ src, blur, color, gameEnded, answerName, isLoading = fals
                     className={cn(
                         "relative flex items-center justify-center overflow-hidden mb-4 rounded-[46px] border-2 border-white",
                         "max-xxs:w-55 max-xxs:h-80 xxs:w-60 xxs:h-88 xs:w-70 xs:h-98 xm:w-70 xm:h-98 zm:w-80 zm:h-108 sm:w-100 sm:h-128",
-                        "transition-all duration-300 transform-gpu",
-                        isLoading ? "bg-gray-600" : "bg-black",
+                        "transition-all duration-300 transform-gpu bg-black",
                         isTouched ? "scale-110 z-50" : "scale-100",
                     )}
                     onTouchEnd={(event) => {
@@ -50,6 +49,9 @@ const BlurryStage = ({ src, blur, color, gameEnded, answerName, isLoading = fals
                     {CORNERS.map((corner) => (
                         <div key={corner} className={cn("absolute z-10 max-xxs:size-4 xxs:size-4 xs:size-6 border-white/20", corner)} />
                     ))}
+
+                    {/* A pulse while the photo loads, so the empty frame reads as loading */}
+                    {isLoading && <div aria-hidden className="absolute inset-0 bg-gray-600 animate-pulse" />}
 
                     <Img
                         priority

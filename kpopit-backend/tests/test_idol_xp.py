@@ -166,6 +166,9 @@ def test_one_current_selection_is_enforced(client, db_conn, make_idol, make_user
     user_id, auth = register(client, "loyal")
     karina, winter = make_idol("Karina"), make_idol("Winter")
     client.post("/api/idol-xp/select", json={"idol_id": karina}, headers=auth)
+    db_conn.execute("INSERT INTO daily_user_history (user_id, date, gamemode_id, guesses_count, won, won_at) "
+                    "VALUES (%s, '2025-06-01', 1, 5, TRUE, NOW())", (user_id,))
+    db_conn.commit()  # a win since the pick, so the switch opens a new row
     client.post("/api/idol-xp/select", json={"idol_id": winter}, headers=auth)
     client.post("/api/idol-xp/select", json={"idol_id": winter}, headers=auth)
     with db_conn.cursor() as cur:
@@ -322,3 +325,137 @@ def test_idol_xp_routes_404_when_the_flag_is_off():
     result = subprocess.run([sys.executable, "-c", script], env=env, capture_output=True, text=True, timeout=60,
                             cwd=os.path.dirname(os.path.dirname(__file__)))
     assert result.stdout.split()[-2:] == ["404", "404"], result.stderr[-2000:]
+
+
+# --- Switching: rows grow with games and pours, not with clicks; XP unchanged ----
+
+def _reference_compute(games, selections, pours):
+    """The XP replay as it was before the one-pass walk: a full scan of the selections per game."""
+    from operator import itemgetter
+
+    def selected_at(when):
+        return next((s["idol_id"] for s in selections
+                     if s["selected_from"] <= when and (s["selected_to"] is None or when < s["selected_to"])), None)
+
+    events = [((g["won_at"] is not None, g["won_at"]), 0, g) for g in games]
+    events += [((True, p["poured_at"]), 1, p) for p in pours]
+    events.sort(key=itemgetter(0, 1))
+    idol_xp, potion = {}, 0.0
+    for _, is_pour, event in events:
+        if is_pour:
+            potion = max(potion - event["amount"], 0.0)
+            idol_xp[event["idol_id"]] = add_xp(idol_xp.get(event["idol_id"], 0.0), event["amount"])
+            continue
+        idol = selected_at(event["won_at"]) if event["won_at"] is not None and event["guesses_origin"] != "backfill" else None
+        if idol is None:
+            potion = min(potion + game_xp(event), POTION_CAP)
+        else:
+            idol_xp[idol] = add_xp(idol_xp.get(idol, 0.0), game_xp(event))
+    return idol_xp, potion
+
+
+def _old_select(db_conn, user_id, idol_id, when):
+    """The selection as it was stored before: close the current row, open a new one, every time."""
+    with db_conn.cursor() as cur:
+        cur.execute("UPDATE idol_selections SET selected_to = %s WHERE user_id = %s AND selected_to IS NULL",
+                    (when, user_id))
+        cur.execute("INSERT INTO idol_selections (user_id, idol_id, selected_from) VALUES (%s, %s, %s)",
+                    (user_id, idol_id, when))
+    db_conn.commit()
+
+
+def test_many_switches_keep_the_same_xp_with_bounded_rows(db_conn, make_user, make_idol, game, monkeypatch):
+    karina, winter = make_idol("Karina"), make_idol("Winter")
+    merged, _ = make_user()   # stores selections the new way
+    legacy, _ = make_user()   # the same clicks stored the old way
+    clock = {"now": at(0)}
+    monkeypatch.setattr(xp_service, "utc_now", lambda: clock["now"])
+
+    def switch(hours, idol_id):
+        clock["now"] = at(hours)
+        with db_conn.cursor() as cur:
+            XpService(db_conn).select(cur, merged, idol_id)
+        db_conn.commit()
+        _old_select(db_conn, legacy, idol_id, at(hours))
+
+    def both(**kwargs):
+        game(merged, **kwargs)
+        game(legacy, **kwargs)
+
+    def pour_both(hours, idol_id, amount):
+        with db_conn.cursor() as cur:
+            for user_id in (merged, legacy):
+                cur.execute("INSERT INTO potion_pours (user_id, idol_id, amount, poured_at) VALUES (%s, %s, %s, %s)",
+                            (user_id, idol_id, amount, at(hours)))
+        db_conn.commit()
+
+    both(hours=-1)                                 # before any selection: potion
+    switch(0, karina)
+    for step in range(40):                         # forty clicks, nothing credited
+        switch(0.5 + step / 100, winter if step % 2 == 0 else karina)
+    both(hours=1)                                  # credited to the idol picked last (karina)
+    for step, idol_id in enumerate((winter, karina, winter)):
+        switch(2 + step / 10, idol_id)
+    both(won=True, attempts=1, hours=3)            # one-shot win for winter
+    game(merged, hours=3.5, origin="backfill")     # never credited to an idol
+    game(legacy, hours=3.5, origin="backfill")
+    with db_conn.cursor() as cur:                  # a win with no won_at (old backfill)
+        for user_id in (merged, legacy):
+            cur.execute("INSERT INTO daily_user_history (user_id, date, gamemode_id, guesses_count, won, guessed_ids) "
+                        "VALUES (%s, '2024-12-01', 1, 3, TRUE, '{}')", (user_id,))
+    db_conn.commit()
+    switch(4, karina)
+    switch(4.1, winter)
+    pour_both(5, karina, 7)                        # a pour blocks the next merge
+    switch(5.5, karina)
+    switch(5.6, winter)
+    both(hours=6, calendar=True)
+    for step in range(30):
+        switch(7 + step / 100, karina if step % 2 == 0 else winter)
+    both(hours=8)
+
+    with db_conn.cursor() as cur:
+        rows = {}
+        for user_id in (merged, legacy):
+            cur.execute("SELECT idol_id, selected_from, selected_to FROM idol_selections WHERE user_id = %s "
+                        "ORDER BY selected_from", (user_id,))
+            rows[user_id] = cur.fetchall()
+        cur.execute("SELECT won, is_calendar, one_shot_win, guesses_count, guesses_origin, won_at FROM daily_user_history "
+                    "WHERE user_id = %s AND won ORDER BY won_at NULLS FIRST, id", (legacy,))
+        legacy_games = cur.fetchall()
+        cur.execute("SELECT idol_id, amount, poured_at FROM potion_pours WHERE user_id = %s ORDER BY poured_at, id", (legacy,))
+        legacy_pours = cur.fetchall()
+
+    before = _reference_compute(legacy_games, rows[legacy], legacy_pours)
+    assert compute(db_conn, legacy) == before
+    assert compute(db_conn, merged) == before
+    assert before[0][karina] > 0 and before[0][winter] > 0 and before[1] > 0
+
+    # One row per credited stretch: 4 credited events (3 wins after a selection + 1 pour) + the current.
+    assert len(rows[legacy]) == 1 + 40 + 3 + 2 + 2 + 30
+    assert len(rows[merged]) <= 5
+    assert rows[merged][-1]["selected_to"] is None and rows[merged][-1]["idol_id"] == rows[legacy][-1]["idol_id"]
+
+
+def test_switch_without_a_new_win_renames_the_current_row(client, db_conn, make_idol):
+    user_id, auth = register(client, "clicker")
+    karina, winter = make_idol("Karina"), make_idol("Winter")
+    for idol_id in (karina, winter, karina, winter):
+        assert client.post("/api/idol-xp/select", json={"idol_id": idol_id}, headers=auth).status_code == 200
+    count = "SELECT COUNT(*) AS n FROM idol_selections WHERE user_id = %s"
+    assert db_conn.execute(count, (user_id,)).fetchone()["n"] == 1
+
+    db_conn.execute("INSERT INTO daily_user_history (user_id, date, gamemode_id, guesses_count, won, won_at) "
+                    "VALUES (%s, '2025-06-01', 1, 5, TRUE, NOW())", (user_id,))
+    db_conn.commit()
+    assert client.post("/api/idol-xp/select", json={"idol_id": karina}, headers=auth).status_code == 200
+    assert db_conn.execute(count, (user_id,)).fetchone()["n"] == 2
+    state = client.get("/api/idol-xp/state", headers=auth).get_json()
+    assert [(i["idol_id"], i["xp"]) for i in state["idols"]] == [(winter, 10)]
+
+
+def test_xp_state_is_rate_limited(client):
+    _, auth = register(client, "reader")
+    for _ in range(60):
+        assert client.get("/api/idol-xp/state", headers=auth).status_code == 200
+    assert client.get("/api/idol-xp/state", headers=auth).status_code == 429

@@ -148,7 +148,7 @@ test.describe('calendar @mobile', () => {
     const previous = page.locator('button[aria-label="Previous month"]:visible').first();
     test.skip(await previous.isDisabled(), 'only one month of challenges');
     await previous.click();
-    await expect(page.locator('[role="grid"]:visible [data-date][tabindex="0"]')).toHaveCount(1);
+    await expect(page.locator('[role="group"]:visible [data-date][tabindex="0"]')).toHaveCount(1);
   });
 
   test('the month picker closes on Escape, outside clicks and its opener', async ({ page }) => {

@@ -74,7 +74,10 @@ def get_public_profile(username):
             # A name renamed in the last 15 days points to the account's current name. Temporary and
             # never cached: once the reservation ends the name may belong to someone else.
             renamed = UserRepository(connect).find_reservation_owner(cursor, username)
-            if renamed:
+            target = service.find_profile_owner(cursor, renamed["username"]) if renamed else None
+            viewer_id = service.viewer_id(cursor, g.auth, user_token_from_header(request))
+            # A private profile shows no link from an old name to the new one (except to its owner).
+            if renamed and target and service.can_view(target, viewer_id):
                 response = jsonify({"redirect_to": renamed["username"]})
                 response.headers["Location"] = url_for("profile.get_public_profile", username=renamed["username"])
                 return _private(response, 302)
@@ -100,7 +103,8 @@ def get_profile_stats(username):
         owner, viewer_id = _viewable_owner(service, cursor, username)
         if owner is None:
             return _not_found()
-        stats = ProfileStats().stats(cursor, owner["id"], get_today_date(), include_today_guesses=owner["id"] == viewer_id)
+        stats = ProfileStats().stats(cursor, owner["id"], get_today_date(),
+                                     include_today_guesses=owner["id"] == viewer_id, viewer_id=viewer_id)
         return _private(jsonify(stats))
     except Exception:
         logger.exception("Failed to load profile stats")

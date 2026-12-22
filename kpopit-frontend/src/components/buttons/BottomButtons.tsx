@@ -16,7 +16,7 @@ interface BottomButtonsProps {
 const BottomButtons = (props: BottomButtonsProps) => {
     const { onSubmitStats, onSubmitShare } = props;
 
-    const ButtonStyle = "inline-flex relative max-xxs:size-8 xxs:size-8 xs:size-9 sm:size-9 overflow-hidden rounded-full p-px focus:outline-none focus:ring-2 focus:ring-[#000000] focus:ring-offset-1 focus:ring-offset-[#242424] hover:brightness-110 firefox:hover:brightness-140 hover:scale-105 firefox:hover:scale-100 transform duration-300";
+    const ButtonStyle = "inline-flex relative max-xxs:size-8 xxs:size-8 xs:size-9 sm:size-9 overflow-hidden rounded-full p-px focus:outline-none focus:ring-2 focus:ring-[#000000] focus:ring-offset-1 focus:ring-offset-[#242424] hover:brightness-110 firefox:hover:brightness-140 hover:scale-105 firefox:hover:scale-100 transform-gpu duration-300";
     const ImageStyle = "flex items-center justify-center max-xxs:size-8 xxs:size-8 xs:size-8 sm:size-8 rounded-full transform-gpu";
 
     return (

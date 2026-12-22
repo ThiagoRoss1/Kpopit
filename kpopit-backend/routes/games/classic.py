@@ -1,6 +1,6 @@
 import logging
 from flask import Blueprint, request, jsonify, g
-from services.daily_draw import ensure_daily_picks
+from services.daily_draw import ensure_daily_picks, run_after_commit
 from services.game_service import GameService
 from services.user_service import UserService
 from utils.dates import get_today_date_str, get_current_timestamp
@@ -8,6 +8,7 @@ from services.idol_guess_service import IdolGuessService
 from utils.analytics import get_analytics_data, get_country_name
 from services.get_db import get_db, get_idol_repo
 from utils.auth_decorators import optional_auth
+from utils.rate_limiter import GUESS_LIMIT, limiter
 
 
 classic_bp = Blueprint('classic', __name__)
@@ -26,8 +27,10 @@ def get_daily_idol():
 
     try:
         # Today's idol (tomorrow's is drawn ahead and never returned)
-        idol_id = ensure_daily_picks(cursor, gamemode_id=1)
+        after_commit: list[str] = []
+        idol_id = ensure_daily_picks(cursor, gamemode_id=1, after_commit=after_commit)
         connect.commit()
+        run_after_commit(connect, after_commit)
 
         """ For testing purposes, you can set a fixed idol_id """
         # idol_id = 1
@@ -95,6 +98,7 @@ def get_daily_idol():
 
 # Create idol guess route
 @classic_bp.route("/game/classic/guess", methods=["POST"])
+@limiter.limit(GUESS_LIMIT)
 @optional_auth
 def guess_idol():
     """Get idol guess and return comparison data as JSON"""

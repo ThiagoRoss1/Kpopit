@@ -86,7 +86,7 @@ const UserDropdown = ({ open, onToggle }: UserDropdownProps) => {
                         src={avatar}
                         alt=""
                         // Firefox: no zoom on hover; the photo glitched while it scaled.
-                        className="block size-full object-cover transition-transform duration-500 ease-(--ease-settle) group-hover:scale-108 firefox:group-hover:scale-100"
+                        className="block size-full object-cover transition-transform duration-500 ease-(--ease-settle) transform-gpu group-hover:scale-108 firefox:group-hover:scale-100"
                         draggable={false}
                     />
                 ) : (

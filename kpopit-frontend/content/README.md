@@ -1,5 +1,7 @@
 # Blog posts
 
+Site notices are [at the end](#notices).
+
 One Markdown file per post in `content/blog/`, named `YYYY-MM-DD-slug.md`. (The changelog is typed data in
 `src/data/changelog.ts`, not Markdown.)
 The file name minus `.md` is the slug. Posts are rendered at build time (`marked`, via the
@@ -19,9 +21,13 @@ pinned: false
 ---
 ```
 
-All fields are required except `pinned` (default `false`) and `ko` (a Korean sticker under the post's title). `tag` is one of `Update`, `Dev log`, `Thoughts`,
+All fields are required except `pinned` (default `false`), `ko` (a Korean sticker under the post's title) and `cover`. `tag` is one of `Update`, `Dev log`, `Thoughts`,
 `News`. `pinned: true` puts the post in the blog's Pinned block (the latest post is always the big card).
 Read time is computed from the body (words / 200, rounded up).
+
+`cover` swaps the thumbnail for a cover drawn by a component, by its key (`POST_COVERS` in
+`src/utils/posts.ts`, drawn in `src/components/CoverArt/CoverArt.tsx`). `patch-banner` is the Major Patch page's own
+banner, so it changes with the page. `image` is still required: link previews can only show a file.
 
 `image` is the thumbnail and the post's `og:image` (made absolute with
 `SITE_URL`). Lines starting with `#` in the frontmatter are comments.
@@ -43,3 +49,42 @@ tables. Raw HTML is escaped and shown as text. A paragraph that is only a link r
 only an image renders as a figure captioned with its alt text.
 
 The `2026-10-23-your-day-follows-you` post is a **placeholder** with a sample thumbnail from the design references; replace both before publishing.
+
+# Notices
+
+Site-wide messages, one file per notice in `content/notices/`, named `YYYY-MM-slug.md`.
+`VITE_GLOBAL_NOTICE=true` at build time turns notices on. Each visitor sees a notice until they close it or open
+its page, then never again in that browser.
+
+`format` picks how it looks:
+
+- `popup`: in the middle of the screen, for big news. Takes a text and an optional picture.
+- `bar`: one line under the navbar, for everything else. Only the title and the button.
+
+```
+---
+format: popup
+title: Ink the Stage is here
+until: 2027-01-31
+button: See Ink the Stage
+href: /ink-the-stage
+cover: patch-banner
+---
+
+A short text in Markdown.
+```
+
+```
+---
+format: bar
+title: KpopIt turns one today!
+until: 2026-12-31
+button: Read the post
+href: /blog/2026-12-26-slug
+---
+```
+
+The newest notice of each format that hasn't ended shows, so a bar and a pop-up can run together. `until` is the
+last day it shows (New York). `href` is the page the button opens; the notice never shows there. The pop-up's
+picture is `cover` (as in a post) or `image` (same rules as a post's images). Closed notices are remembered by
+file name: don't rename a file that is live.

@@ -1,6 +1,7 @@
 """500 responses carry a generic message; the exception text only reaches the logs."""
 
 import logging
+import re
 
 import pytest
 
@@ -73,3 +74,34 @@ def test_user_init_failure_has_no_details(client, monkeypatch, caplog):
 def test_a_non_object_json_body_is_a_json_400(client, url, body):
     res = client.post(url, data=body, content_type="application/json")
     assert (res.status_code, res.get_json()) == (400, {"error": "Request body must be a JSON object"})
+
+
+def test_no_route_leaks_the_error_when_the_database_fails(app, monkeypatch, make_user, make_access_jwt):
+    """Every /api route, signed in, with a database that refuses each connection."""
+    from services import get_db as database
+    from utils.rate_limiter import limiter
+
+    headers = {"Authorization": f"Bearer {make_access_jwt(*make_user())}"}
+
+    def refuse():
+        raise RuntimeError(SECRET)
+
+    monkeypatch.setattr(database.pool, "getconn", refuse)
+    monkeypatch.setattr(limiter, "enabled", False)
+    # As in production: an error no route catches becomes a response instead of reaching the test.
+    monkeypatch.setitem(app.config, "PROPAGATE_EXCEPTIONS", False)
+
+    failed = []
+    for rule in app.url_map.iter_rules():
+        if not rule.rule.startswith("/api"):
+            continue
+        url = re.sub(r"<(?:\w+:)?\w+>", "1", rule.rule)
+        for method in (rule.methods or set()) - {"HEAD", "OPTIONS"}:
+            res = app.test_client().open(url, method=method, headers=headers, json={} if method != "GET" else None)
+            text = res.get_data(as_text=True)
+            assert "secret_table" not in text and "Traceback" not in text, f"{method} {url}"
+            if res.status_code >= 500:
+                failed.append(url)
+
+    # Enough routes really reached the broken database for the check to mean something.
+    assert len(failed) >= 20

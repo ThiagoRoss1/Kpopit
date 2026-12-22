@@ -156,7 +156,6 @@ export class InkItSheet {
     last: Point = { x: 0, y: 0 };
     lastTime = 0;
     speed = 0;
-    spentByTool: Record<ToolId, number> = { pencil: 0, pen: 0, paint: 0 };
 
     /* ---- Rounds and hints (driven by the server's guess count) ---- */
 
@@ -303,7 +302,6 @@ export class InkItSheet {
 
     spend(amount: number): void {
         this.inkLeft -= amount;
-        this.spentByTool[this.tool] += amount;
 
         if (this.inkLeft <= 0) {
             this.inkLeft = 0;

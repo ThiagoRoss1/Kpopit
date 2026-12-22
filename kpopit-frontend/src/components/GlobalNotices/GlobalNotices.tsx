@@ -1,38 +1,93 @@
-import { X } from "lucide-react";
-type NoticeVariant = "info" | "warning";
+import { lazy, Suspense, useEffect, useState, type ComponentType } from "react";
+import { useLocation } from "react-router";
+import { NOTICES } from "../../content/notices";
+import { useHydrated } from "../../hooks/useHydrated";
+import { closeNotice, currentNotice, isNoticeClosed, latestNotice, newYorkToday, type Notice, type NoticeFormat } from "../../utils/notices";
+import NoticeBar from "./NoticeBar";
 
-interface GlobalNoticeProps {
-    variant?: NoticeVariant;
-    children: React.ReactNode;
-    onClose?: () => void;
-    visible?: boolean;
+export interface NoticeProps {
+    notice: Notice;
+    onClose: () => void;
 }
 
-const GlobalNotices = (props: GlobalNoticeProps) => {
-    const { variant = "info", children, onClose, visible } = props;
-    
+const LOOKS: Record<NoticeFormat, ComponentType<NoticeProps>> = {
+    // Its code and pictures load only for the visits that show it.
+    popup: lazy(() => import("./NoticeDialog")),
+    bar: NoticeBar,
+};
+
+const LATEST_BAR = latestNotice(NOTICES, "bar");
+
+/** True once the page has finished loading (only rendered after hydration, so document is there). */
+const usePageLoaded = () => {
+    const [loaded, setLoaded] = useState(() => document.readyState === "complete");
+
+    useEffect(() => {
+        if (loaded) return;
+
+        const onLoad = () => setLoaded(true);
+        window.addEventListener("load", onLoad, { once: true });
+        return () => window.removeEventListener("load", onLoad);
+    }, [loaded]);
+
+    return loaded;
+};
+
+/** The current notice of one format, until the visitor closes it. */
+const OpenNotice = ({ format }: { format: NoticeFormat }) => {
+    const { pathname } = useLocation();
+    const [notice, setNotice] = useState(() => currentNotice(NOTICES, format, newYorkToday()));
+    const isOnItsPage = pathname === notice?.href;
+    const pageLoaded = usePageLoaded();
+
+    // Whoever is already on the page it announces has seen the news.
+    useEffect(() => {
+        if (notice && isOnItsPage) closeNotice(notice.id);
+    }, [notice, isOnItsPage]);
+
+    if (!notice || isOnItsPage || isNoticeClosed(notice.id)) return null;
+
+    // The popup's photos and font would compete with the page's own: they start once it has loaded.
+    if (format === "popup" && !pageLoaded) return null;
+
+    const close = () => {
+        closeNotice(notice.id);
+        setNotice(null);
+    };
+
+    const Look = LOOKS[format];
+
+    return (
+        <Suspense fallback={null}>
+            <Look notice={notice} onClose={close} />
+        </Suspense>
+    );
+};
+
+/** The bar as the prerendered HTML carries it, so it takes its place from the first paint. The date
+ *  and the closed ones are only known in the browser: noticeInitScript hides it there. */
+const PrerenderedBar = () => {
+    const { pathname } = useLocation();
+
+    if (!LATEST_BAR || pathname === LATEST_BAR.href) return null;
+
+    return (
+        <div className="in-data-[notice-bar=off]:hidden">
+            <NoticeBar notice={LATEST_BAR} onClose={() => {}} />
+        </div>
+    );
+};
+
+/** The site-wide notices, each shown until the visitor closes it, once and for all. */
+const GlobalNotices = () => {
+    if (!useHydrated()) return <PrerenderedBar />;
+
     return (
         <>
-        {visible && (
-        <div className={`w-full bg-transparent mt-2 py-2 px-4`}>
-            <div className={`w-full lg:w-200 
-                ${variant === "info" ? "bg-white/10" : "bg-gray-400"} shadow-[0_4px_6px_rgba(0,0,0,0.4)] rounded-2xl mx-auto h-10 
-                flex items-center justify-between px-4 sm:px-4`}>
-                <span className="flex-1 max-sxs:text-[10px] xxs:text-[12px] zm:text-[14px] sm:text-lg text-white [text-shadow:1.2px_1.6px_2.0px_rgba(24,24,24,1)]">
-                    {children}
-                </span>
-                <button 
-                    className="flex items-center justify-center rounded-full bg-white/20 shrink w-6 h-6 sm:w-8 sm:h-8
-                    hover:scale-105 hover:brightness-110 hover:cursor-pointer shadow-[0_2px_4px_rgba(0,0,0,0.3)] transition-all duration-200 transform-gpu"
-                    onClick={onClose}
-                >
-                    <X size={16} color="white" className="sm:5 h:5" />
-                </button>
-            </div>
-        </div>
-        )}
+            <OpenNotice format="bar" />
+            <OpenNotice format="popup" />
         </>
-    )
-}
+    );
+};
 
 export default GlobalNotices;

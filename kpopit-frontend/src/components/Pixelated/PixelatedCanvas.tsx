@@ -140,7 +140,7 @@ const PixelatedCanvas = ({ imageUrl, blockSize, alt, className }: PixelatedCanva
                     type="button"
                     onClick={() => setRetryCount((c) => c + 1)}
                     className="px-4 py-1.5 rounded-full font-bold text-sm text-white bg-neon-pink border-2 border-ink
-                    shadow-[0_3px_0_var(--color-ink)] transition-all duration-150
+                    shadow-[0_3px_0_var(--color-ink)] transition-all duration-150 transform-gpu
                     hover:brightness-110 hover:cursor-pointer active:translate-y-1 active:shadow-[0_1px_0_var(--color-ink)]"
                 >
                     Retry

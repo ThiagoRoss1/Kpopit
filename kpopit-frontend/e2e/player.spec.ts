@@ -110,6 +110,101 @@ test.describe('public profile @mobile', () => {
   });
 });
 
+test.describe('profile bias @mobile', () => {
+  test('pick, cancel, save, share and remove', async ({ page, browser }) => {
+    const owner = newUser();
+    await page.goto('/');
+    await registerViaApi(page, owner);
+    await page.goto(`/profile/${owner.username}`);
+
+    const dialog = page.getByRole('dialog', { name: /bias|group/i });
+    const pickIdol = async () => {
+      await dialog.getByRole('button', { name: 'Pick an idol' }).click();
+      await dialog.getByRole('searchbox').fill('karina');
+      await dialog.getByRole('button', { name: 'Karina, aespa' }).click();
+    };
+
+    // Cancel drops the draft.
+    await page.getByRole('button', { name: 'Pick your bias' }).click();
+    await pickIdol();
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(dialog).toHaveCount(0);
+    await page.reload();
+
+    // Only an idol: the profile asks for the group.
+    await page.getByRole('button', { name: 'Pick your bias' }).click();
+    await pickIdol();
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByText('Bias saved')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Your bias: Karina. Change' })).toBeFocused();
+
+    await page.getByRole('button', { name: 'Add your group' }).click();
+    await dialog.getByRole('button', { name: 'Use aespa as my group' }).click();
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(dialog).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Your bias: Karina. Change' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Your bias group: aespa. Change' })).toBeVisible();
+
+    // A visitor gets links and no prompts.
+    const visitor = newUser();
+    const context = await browser.newContext();
+    const visit = await context.newPage();
+    await visit.goto('/');
+    await registerViaApi(visit, visitor);
+    await visit.goto(`/profile/${owner.username}`);
+    await expect(visit.getByRole('link', { name: 'Bias: Karina' })).toHaveAttribute('href', /^\/idols\/\d+\/karina-aespa$/);
+    await expect(visit.getByRole('link', { name: 'Bias group: aespa' })).toHaveAttribute('href', '/idols?group=aespa');
+
+    // The selected one tapped again clears only its slot.
+    await page.getByRole('button', { name: 'Your bias group: aespa. Change' }).click();
+    await dialog.getByRole('button', { name: 'Bias group: aespa. Change' }).click();
+    await dialog.getByRole('button', { name: 'aespa', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('button', { name: 'Add your group' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Your bias: Karina. Change' }).click();
+    await dialog.getByRole('button', { name: 'Remove my bias' }).click();
+    await expect(page.getByText('Bias removed')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Pick your bias' })).toBeVisible();
+
+    // Without a bias, a visitor sees neither pills nor prompts.
+    await visit.reload();
+    await expect(visit.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(visit.getByText(/your bias|your group/i)).toHaveCount(0);
+    await expect(visit.getByRole('link', { name: /^Bias/ })).toHaveCount(0);
+    await context.close();
+  });
+
+  test('a failed save keeps the dialog and the draft', async ({ page }) => {
+    const user = newUser();
+    await page.goto('/');
+    await registerViaApi(page, user);
+    await page.goto(`/profile/${user.username}`);
+    await page.getByRole('button', { name: 'Edit profile' }).click();
+    await page.getByRole('button', { name: 'Edit bias group' }).click();
+
+    const dialog = page.getByRole('dialog', { name: /bias|group/i });
+    await dialog.getByRole('button', { name: 'Pick a group' }).click();
+    await dialog.getByRole('searchbox').fill('soloist');
+    await expect(dialog.getByRole('button', { name: 'Soloist', exact: true })).toHaveCount(0);
+    await dialog.getByRole('searchbox').fill('aespa');
+    await dialog.getByRole('button', { name: 'aespa', exact: true }).click();
+
+    const settingsUrl = /\/api\/user\/profile\/settings/;
+    await page.route(settingsUrl, (route) => route.fulfill({ status: 500, json: { error: 'Failed to update profile settings' } }));
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(dialog.getByRole('alert')).toHaveText('Failed to update profile settings');
+    await expect(dialog.getByRole('button', { name: 'Bias group: aespa. Change' })).toBeVisible();
+
+    await page.unroute(settingsUrl);
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(dialog).toHaveCount(0);
+    await page.getByRole('button', { name: 'Close' }).click();
+    await expect(page.getByRole('button', { name: 'Your bias group: aespa. Change' })).toBeVisible();
+  });
+});
+
 test.describe('settings', () => {
   test('privacy switches persist', async ({ page }) => {
     const user = newUser();

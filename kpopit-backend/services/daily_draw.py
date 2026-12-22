@@ -11,6 +11,7 @@ from datetime import date, timedelta
 
 from services import inkit_assets
 from services.inkit_mode import DRAFT_KEEP_DAYS, INKIT_GAMEMODE_ID
+from services.password_reset_service import RESET_CAP_WINDOW
 from utils.dates import get_today_date
 
 logger = logging.getLogger(__name__)
@@ -32,6 +33,15 @@ class DrawItem:
     never_picked: bool
 
 
+# Used or expired email links older than the reset cap's window, so the cap still counts every row it needs.
+EMAIL_TOKENS_CLEANUP = f"""
+    DELETE FROM email_tokens
+    WHERE (used_at IS NOT NULL OR expires_at <= NOW())
+      AND created_at < NOW() - INTERVAL '{RESET_CAP_WINDOW}'
+"""
+_AFTER_COMMIT_STEPS = {"email_tokens_cleanup": EMAIL_TOKENS_CLEANUP}
+
+
 # Per mode: the daily_picks column, plus eligible items with their entry date.
 # Eligibility matches what each mode used before this draw. `new_day` runs once a day,
 # when the mode's next pick is drawn (the mode's daily cleanup).
@@ -39,6 +49,9 @@ _MODES = {
     1: {
         "column": "idol_id",
         "eligible": "SELECT i.id, i.release_date AS entry_date FROM idols i WHERE i.is_published = TRUE",
+        # Account housekeeping rides Classic, the mode that is always on; it runs after the pick is
+        # committed (run_after_commit), so a failing cleanup never touches a pick.
+        "after_commit": "email_tokens_cleanup",
     },
     2: {
         "column": "idol_id",
@@ -219,10 +232,13 @@ def ensure_pick(cursor, gamemode_id: int, pick_date: date, rng: random.Random | 
     return _read_pick(cursor, gamemode_id, pick_date)
 
 
-def ensure_daily_picks(cursor, gamemode_id: int, rng: random.Random | None = None) -> int | None:
+def ensure_daily_picks(
+    cursor, gamemode_id: int, rng: random.Random | None = None, after_commit: list[str] | None = None
+) -> int | None:
     """Return today's pick for the mode, making sure tomorrow's is drawn too.
 
-    The caller commits. A failure drawing tomorrow never breaks today's game."""
+    The caller commits. A failure drawing tomorrow never breaks today's game. When tomorrow was just
+    drawn, the mode's after-commit step is added to `after_commit` for run_after_commit."""
     today = get_today_date()
     today_id = ensure_pick(cursor, gamemode_id, today, rng)
 
@@ -241,9 +257,26 @@ def ensure_daily_picks(cursor, gamemode_id: int, rng: random.Random | None = Non
         if is_new_day and _MODES[gamemode_id].get("new_day"):
             cursor.execute(_MODES[gamemode_id]["new_day"])
         cursor.execute("RELEASE SAVEPOINT draw_tomorrow")
+        if is_new_day and after_commit is not None and _MODES[gamemode_id].get("after_commit"):
+            after_commit.append(_MODES[gamemode_id]["after_commit"])
     except Exception as error:
         cursor.execute("ROLLBACK TO SAVEPOINT draw_tomorrow")
         # Database diagnostics can contain tomorrow's failed row/answer ID.
         logger.error("Could not draw tomorrow's pick for gamemode %s (%s)", gamemode_id, type(error).__name__)
 
     return today_id
+
+
+def run_after_commit(connect, steps: list[str]) -> None:
+    """Run the daily steps collected by ensure_daily_picks, each in its own transaction, after the
+    picks are committed. A failure is logged and swallowed: the picks are already saved."""
+    for step in steps:
+        try:
+            with connect.cursor() as cursor:
+                # A held lock fails the step fast instead of holding up the response.
+                cursor.execute("SET LOCAL lock_timeout = '2s'")
+                cursor.execute(_AFTER_COMMIT_STEPS[step])
+            connect.commit()
+        except Exception as error:
+            connect.rollback()
+            logger.error("Daily step %s failed (%s)", step, type(error).__name__)

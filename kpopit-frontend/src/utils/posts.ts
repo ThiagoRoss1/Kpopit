@@ -5,6 +5,10 @@ import { SITE_URL } from "./site.ts";
 export const POST_TAGS = ["Update", "Dev log", "Thoughts", "News"] as const;
 export type PostTag = (typeof POST_TAGS)[number];
 
+/** Covers drawn by a component instead of the post's image (src/components/CoverArt/CoverArt.tsx draws each). */
+export const POST_COVERS = ["patch-banner"] as const;
+export type PostCover = (typeof POST_COVERS)[number];
+
 export interface PostFrontmatter {
     title: string;
     date: string;
@@ -12,6 +16,8 @@ export interface PostFrontmatter {
     /** Thumbnail: a site path (public/blog/<slug>/...) or an image bucket URL. */
     image: string;
     imageAlt: string;
+    /** Replaces the image on the site; the image stays as the link preview. */
+    cover?: PostCover;
     tag: PostTag;
     /** Shown in the blog's Pinned block (never for the latest post). */
     pinned: boolean;

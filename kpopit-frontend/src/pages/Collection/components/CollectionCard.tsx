@@ -84,7 +84,7 @@ export function CollectionCard({ collection, night }: { collection: CollectionLi
                     : 'border-ink bg-white shadow-[6px_6px_0px_#0a0a0a]'
             }`}
         >
-            <IntentLink to={albumHref} onIntent={prefetchAlbum} className="relative flex-none transition-transform duration-150 active:scale-95">
+            <IntentLink to={albumHref} onIntent={prefetchAlbum} className="relative flex-none transition-transform duration-150 transform-gpu active:scale-95">
                 <AlbumCoverThumb />
             </IntentLink>
 
@@ -105,7 +105,7 @@ export function CollectionCard({ collection, night }: { collection: CollectionLi
                     <IntentLink
                         to={albumHref}
                         onIntent={prefetchAlbum}
-                        className={`flex justify-center items-center gap-1 rounded-full border-2 bg-neon-pink px-5.5 py-2.75 text-[14px] font-bold text-white 
+                        className={`flex justify-center items-center gap-1 rounded-full border-2 px-5.5 py-2.75 text-[14px] font-bold text-white ${night ? 'bg-neon-pink' : 'bg-[#C62368]'} 
                         transition-all duration-500 transform-gpu hover:brightness-110 hover:scale-105 active:translate-y-1 ${
                             night
                                 ? 'border-transparent shadow-[0_4px_0_rgba(255,255,255,0.22),0_6px_18px_-6px_rgba(255,51,153,0.7)] active:shadow-[0_1px_0_rgba(255,255,255,0.22),0_6px_18px_-6px_rgba(255,51,153,0.7)]'

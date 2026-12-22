@@ -122,7 +122,7 @@ const VictoryCardSmall = <T = FeedbackData, >(props: VictoryCardSmallProps<T>) =
                     </div>
                     
                     <div className="absolute flex items-center justify-center top-0 left-1/2 transform -translate-x-1/2 size-16 sm:size-16 rounded-full mt-7.5">
-                        <div className="hover:scale-105 transform duration-1000">
+                        <div className="hover:scale-105 transform-gpu duration-1000">
                             <Img src={trophyIcon} alt="Trophy" className="size-12 sm:size-12" draggable={false}/>
                         </div>
                         

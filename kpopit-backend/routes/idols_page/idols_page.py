@@ -20,6 +20,19 @@ def get_idols_page():
     finally:
         cursor.close()
 
+@idols_page_bp.route("/idols-page/groups", methods=["GET"])
+def get_groups():
+    """Return every group with its photo and idol ids as JSON (bias picker)"""
+    connect = get_db()
+    cursor = connect.cursor()
+    try:
+        return jsonify(IdolService(connect).get_groups(cursor))
+    except Exception:
+        logger.exception("Error fetching groups")
+        return jsonify({"error": "Could not load groups"}), 500
+    finally:
+        cursor.close()
+
 @idols_page_bp.route("/idols-page/<int:idol_id>", methods=["GET"])
 def get_idols_page_idol(idol_id):
     """Return detailed information about a specific idol by ID as JSON"""

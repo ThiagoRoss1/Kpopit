@@ -9,11 +9,24 @@ export interface ChangelogEntry {
     items: { type: ChangeType; text: string }[];
     /** Slug of a blog post about this update. */
     post?: string;
+    /** A site page about this update (a major patch's own page). */
+    page?: { to: string; label: string };
 }
 
 export const CHANGE_TYPES: ChangeType[] = ["new", "change", "fix"];
 
 export const CHANGELOG: ChangelogEntry[] = [
+    {
+        date: "2026-12-13",
+        title: "Major Patch 2.0: Ink the Stage",
+        post: "2026-12-13-ink-the-stage",
+        page: { to: "/ink-the-stage", label: "See Ink the Stage" },
+        items: [
+            { type: "new", text: "InkIt, a new daily mode where you draw to reveal the idol." },
+            { type: "new", text: "Idol XP, the calendar for past days and public profiles." },
+            { type: "change", text: "A new look for every page, day and night." },
+        ],
+    },
     {
         date: "2026-07-02",
         title: "New game mode: Pixelated",

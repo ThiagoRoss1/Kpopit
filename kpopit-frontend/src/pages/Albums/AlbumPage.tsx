@@ -123,6 +123,7 @@ const VinylRecord = ({ cover }: { cover: string }) => {
                         "absolute inset-[1%] rounded-full pointer-events-none",
                         "bg-[conic-gradient(from_20deg,rgba(255,255,255,0)_0deg,rgba(255,255,255,.16)_28deg,rgba(255,255,255,0)_64deg,rgba(255,255,255,0)_190deg,rgba(255,255,255,.09)_218deg,rgba(255,255,255,0)_250deg)]",
                         spinOnHover,
+                        "transform-gpu",
                     )}
                 />
 
@@ -265,7 +266,7 @@ const Album = ({ album }: { album: AlbumPageData }) => {
 
             <PageShell width="max-w-340" className="pt-4.5 pb-8">
                 <Link to="/albums" aria-label="Back to all albums" className={cn(PILL_BUTTON, "group w-max box-border h-9 pr-3.5 pl-2.5 font-semibold text-[13px]")}>
-                    <ChevronLeft aria-hidden className="size-4 transition-transform duration-350 ease-(--ease-pop) group-hover:-translate-x-0.5" strokeWidth={2.6} />
+                    <ChevronLeft aria-hidden className="size-4 transition-transform duration-350 ease-(--ease-pop) transform-gpu group-hover:-translate-x-0.5" strokeWidth={2.6} />
                     All albums
                 </Link>
 
@@ -296,7 +297,7 @@ const Album = ({ album }: { album: AlbumPageData }) => {
                                 draggable={false}
                                 src={cover}
                                 alt={`${album.name} cover`}
-                                className="relative block size-full object-cover transition-[scale] duration-700 ease-(--ease-settle) group-hover/hero:scale-105"
+                                className="relative block size-full object-cover transition-[scale] duration-700 ease-(--ease-settle) transform-gpu group-hover/hero:scale-105"
                             />
 
                             {/* A light sweep across the sleeve on hover */}
@@ -593,7 +594,7 @@ const MoreCard = ({ release, artistName, index }: MoreCardProps) => {
                             alt=""
                             loading="lazy"
                             decoding="async"
-                            className="relative block size-full object-cover transition-[scale] duration-600 ease-(--ease-settle) group-hover:scale-108"
+                            className="relative block size-full object-cover transition-[scale] duration-600 ease-(--ease-settle) transform-gpu group-hover:scale-108"
                         />
                     </div>
 

@@ -374,6 +374,10 @@ const AvatarModal = ({ isOpen, onClose, onBack, avatarUrl }: AvatarModalProps) =
                                 </span>
                             </div>
                         </button>
+
+                        <span className="text-center text-xs/snug font-bold text-white/60">
+                            Your profile stays private with an uploaded photo. Pick a KpopIt idol to make it public.
+                        </span>
                         
                         <input
                             ref={fileInputRef}

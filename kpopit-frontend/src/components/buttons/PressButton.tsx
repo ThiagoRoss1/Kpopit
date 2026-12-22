@@ -82,7 +82,8 @@ export const Pill = ({ active, className, children, ...rest }: { active: boolean
     return (
         <button
             type="button"
-            aria-pressed={active}
+            // A tab says it is chosen with aria-selected; aria-pressed isn't allowed on one.
+            aria-pressed={rest.role === "tab" ? undefined : active}
             {...rest}
             data-hover="chip"
             className={cn(

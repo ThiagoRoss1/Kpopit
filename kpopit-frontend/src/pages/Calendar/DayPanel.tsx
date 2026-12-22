@@ -42,7 +42,7 @@ const storyOf = (day: CalendarDay, mode: CalendarMode): DayStory => {
                 status: "You didn't play this day",
                 note: "Calendar games count as wins and never for your streak.",
                 streak: "",
-                cta: { label: `Play Day ${day.no}`, to: playLink, ground: "bg-(--face)" },
+                cta: { label: `Play Day ${day.no}`, to: playLink, ground: "bg-(--face) text-(--face-ink)" },
             };
         case "today":
             return {
@@ -86,6 +86,7 @@ const DayPanel = ({ day, mode }: { day: CalendarDay; mode: CalendarMode }) => {
             to={cta.to}
             className={cn(
                 "pp-focus flex items-center justify-center h-12 rounded-full border-2 border-(--ink) shadow-[0_4px_0_var(--ink)]",
+                // The pink grounds keep dark text in both themes; the face ground brings its own ink.
                 "font-bold text-base text-[#1A1418] no-underline",
                 "transition-[translate,box-shadow] duration-450 ease-(--ease-settle) will-change-transform",
                 "hover:-translate-y-0.5 active:translate-y-1 active:shadow-[0_0_0_var(--ink)] active:duration-180",
@@ -213,7 +214,7 @@ const DayPanel = ({ day, mode }: { day: CalendarDay; mode: CalendarMode }) => {
 
                         <div className="flex flex-col flex-1 gap-0.75 min-w-0">
                             <span className="font-semibold text-xs text-(--group)">{`${dayLabel} · ${formatShort(day.date)}`}</span>
-                            <span className="puff-ink pr-1.5 pb-1.5 pl-0.5 font-bold text-[22px] leading-[1.05] text-white text-shadow-(--puff-value) truncate">
+                            <span className="puff-ink -mt-1.25 -mb-0.75 pt-1.25 pr-1.5 pb-2.25 pl-0.5 font-bold text-[22px] leading-[1.05] text-white text-shadow-(--puff-value) truncate">
                                 {isGuessed ? name : hiddenNote}
                             </span>
                             <span className="font-medium text-xs leading-[1.35] text-(--muted)">{status}</span>

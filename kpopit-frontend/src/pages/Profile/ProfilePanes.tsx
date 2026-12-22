@@ -1,11 +1,13 @@
 import { useState, type ReactNode } from "react";
+import { Lock } from "lucide-react";
 import SlidingPill from "../../components/buttons/SlidingPill";
 import { resolveCdnUrl } from "../../utils/imageUrl";
 import { cn } from "../../lib/utils";
 import { useFeatures } from "../../hooks/useFeatures";
 import type { ModeStats, ProfileStats } from "../../interfaces/playerInterfaces";
+import Ring from "./Ring";
 import {
-    CHART_W, GROUP_COLORS, HEAT_TONES, MODES, chartY, formatDay, formatDuration, heatmapDays, lastRate, linePath,
+    CHART_W, GROUP_COLORS, HISTORY_ROW, HISTORY_THUMB, HEAT_TONES, MODES, chartY, formatDay, formatDuration, heatmapDays, lastRate, linePath,
     modeName, modesFor, type ModeFilter,
 } from "./profileData";
 
@@ -57,6 +59,22 @@ const Section = ({ title, aside, children, className }: { title: string; aside?:
 
 const Footnote = ({ children }: { children: ReactNode }) => <span className="font-medium text-xs text-(--muted)">{children}</span>;
 
+// Guesses from days the visitor hasn't finished stay on the server, as locked history rows do.
+const LockedShares = () => {
+    return (
+        <div className={HISTORY_ROW}>
+            <span className={HISTORY_THUMB}>
+                <Lock size={18} strokeWidth={2.6} />
+            </span>
+
+            <span className="flex flex-col gap-0.5 min-w-0">
+                <span className="font-bold text-[15px]">Locked</span>
+                <span className="font-semibold text-xs text-(--muted)">Finish the same days to see these guesses</span>
+            </span>
+        </div>
+    );
+};
+
 export const OverviewPane = ({ stats, activity, today }: { stats: ProfileStats; activity: { date: string; modes: number }[] | null; today: string }) => {
     const total = stats.all;
     const { features } = useFeatures();
@@ -67,7 +85,7 @@ export const OverviewPane = ({ stats, activity, today }: { stats: ProfileStats; 
     return (
         <div className="profile-pane-enter flex flex-col gap-5">
             <Tiles tiles={[
-                { label: "CURRENT STREAK", value: total.current_streak, sub: streakMode ? `days in ${streakMode.name}` : "no streak yet" },
+                { label: "CURRENT STREAK", value: total.current_streak, sub: streakMode ? `${total.current_streak === 1 ? "day" : "days"} in ${streakMode.name}` : "no streak yet" },
                 { label: "MAX STREAK", value: total.max_streak, sub: "best ever" },
                 { label: "WINS", value: total.wins, sub: `${total.played} games` },
                 { label: "WIN RATE", value: `${total.win_rate}%`, sub: "all modes" },
@@ -157,17 +175,17 @@ export const StatsPane = ({ stats, filter }: { stats: ProfileStats; filter: Mode
 
                             return (
                                 <div key={mode.id} className={cn("flex flex-col items-center gap-2.5 transition-opacity duration-300", !isShown && "opacity-35")}>
-                                    <div
-                                        className={cn(
-                                            "profile-ring-enter box-border grid place-items-center size-23 max-w-full aspect-square rounded-full",
-                                            "border-2 border-(--ink) shadow-[2px_3px_0_var(--ctl-off)]",
-                                        )}
-                                        style={{ background: `conic-gradient(${mode.color} 0 ${winRate}%,var(--track) ${winRate}% 100%)`, animationDelay: `${i * 90}ms` }}
+                                    <Ring
+                                        size={92}
+                                        hole={64}
+                                        shadow={[2, 3]}
+                                        slices={[{ color: mode.color, share: winRate }]}
+                                        divided
+                                        delay={i * 90}
+                                        className="w-23"
                                     >
-                                        <span className="box-border grid place-items-center size-16 rounded-full border-2 border-(--ink) bg-(--face) font-bold text-[15px] whitespace-nowrap">
-                                            {winRate}%
-                                        </span>
-                                    </div>
+                                        <span className="font-bold text-[15px] whitespace-nowrap">{winRate}%</span>
+                                    </Ring>
                                     <span className="font-bold text-[13.5px]">{mode.name}</span>
                                 </div>
                             );
@@ -179,7 +197,7 @@ export const StatsPane = ({ stats, filter }: { stats: ProfileStats; filter: Mode
             <WinRateChart stats={stats} filter={filter} />
             <div className="grid grid-cols-2 @max-[901px]:grid-cols-1 items-stretch gap-5">
                 <MostGuessed stats={stats} filter={filter} />
-                <GroupsPie groups={modeStats.groups} />
+                <GroupsPie groups={modeStats.groups} locked={modeStats.shares_locked} />
             </div>
         </div>
     );
@@ -277,6 +295,7 @@ const MostGuessed = ({ stats, filter }: { stats: ProfileStats; filter: ModeFilte
     return (
         <Section title="Most guessed idols" aside={source === "all" ? "Idol modes" : modeName(source)}>
             <div className="flex flex-col gap-2.5">
+                {stats[source].shares_locked && <LockedShares />}
                 {idols.map((idol, i) => {
                     const imageSource = resolveCdnUrl(idol.image_path);
 
@@ -303,13 +322,13 @@ const MostGuessed = ({ stats, filter }: { stats: ProfileStats; filter: ModeFilte
                         </div>
                     );
                 })}
-                {!idols.length && <p className="m-0 py-4 text-center font-medium text-sm text-(--muted)">No guesses yet...</p>}
+                {!idols.length && !stats[source].shares_locked && <p className="m-0 py-4 text-center font-medium text-sm text-(--muted)">No guesses yet...</p>}
             </div>
         </Section>
     );
 };
 
-const GroupsPie = ({ groups }: { groups: ModeStats["groups"] }) => {
+const GroupsPie = ({ groups, locked }: { groups: ModeStats["groups"]; locked: boolean }) => {
     const total = groups.reduce((sum, group) => sum + group.guesses, 0);
 
     // "Others" (a null name) always takes the last colour.
@@ -319,27 +338,23 @@ const GroupsPie = ({ groups }: { groups: ModeStats["groups"] }) => {
         color: GROUP_COLORS[group.name === null ? 5 : i],
     }));
 
-    let sliceStart = 0;
-    const pie = total
-        ? `conic-gradient(${groups.map((group, i) => {
-            const from = sliceStart;
-            sliceStart += (group.guesses * 100) / total;
-            return `${shares[i].color} ${from}% ${sliceStart}%`;
-        }).join(",")})`
-        : "var(--track)";
+    const slices = groups.map((group, i) => ({ color: shares[i].color, share: total ? (group.guesses * 100) / total : 0 }));
+
+    if (locked) {
+        return (
+            <Section title="Groups you guess" aside="Share of guesses">
+                <LockedShares />
+            </Section>
+        );
+    }
 
     return (
         <Section title="Groups you guess" aside="Share of guesses">
             <div className="flex items-center gap-5.5 flex-wrap flex-1">
-                <div
-                    className="profile-ring-enter box-border grid place-items-center flex-none size-37.5 mx-auto rounded-full border-2 border-(--ink) shadow-[3px_4px_0_var(--ctl-off)]"
-                    style={{ background: pie }}
-                >
-                    <span className="w-[52%] aspect-square box-border rounded-full border-2 border-(--ink) bg-(--face) flex flex-col items-center justify-center gap-px">
-                        <span className="font-bold text-lg leading-none">{shares[0] ? `${shares[0].share}%` : "—"}</span>
-                        <span className="font-semibold text-[10px] text-(--muted) max-w-17.5 truncate">{shares[0]?.name ?? ""}</span>
-                    </span>
-                </div>
+                <Ring size={150} hole={76} shadow={[3, 4]} slices={slices} className="flex-none w-37.5 mx-auto">
+                    <span className="font-bold text-lg leading-none">{shares[0] ? `${shares[0].share}%` : "—"}</span>
+                    <span className="font-semibold text-[10px] text-(--muted) max-w-17.5 truncate">{shares[0]?.name ?? ""}</span>
+                </Ring>
                 <div className="flex-1 min-w-37.5 flex flex-col gap-2">
                     {shares.map((group) => (
                         <div key={group.name} className="grid grid-cols-[14px_minmax(0,1fr)_auto] items-center gap-2.5 font-semibold text-[13.5px]">

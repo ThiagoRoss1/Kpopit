@@ -12,6 +12,7 @@ type Route = { path: string; landsOn?: string; marker: (p: Page) => ReturnType<P
 const STATIC_ROUTES: Route[] = [
   { path: '/', marker: (p) => p.getByRole('button', { name: 'Changelog' }) },
   { path: '/idols', marker: (p) => p.locator('a[href^="/idols/"]').first() },
+  { path: '/ink-the-stage', marker: (p) => p.getByRole('heading', { name: 'Ink the Stage', level: 1 }) },
   { path: '/collections', marker: (p) => p.getByText('Kpopit Collections').first() },
   { path: '/login', marker: (p) => p.getByRole('button', { name: 'Login to KpopIt' }) },
   { path: '/register', marker: (p) => p.getByRole('button', { name: 'Join KpopIt' }) },

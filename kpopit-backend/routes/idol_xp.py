@@ -74,6 +74,8 @@ def current_selection():
 
 @idol_xp_bp.route("/idol-xp/state", methods=["GET"])
 @optional_auth
+# The page reads it once per visit and again after each select or pour (30 per minute at most).
+@limiter.limit("60 per minute")
 def xp_state():
     """XP per idol, levels, the current idol and the potion. Anonymous players only fill the potion,
     so they only get its amount."""

@@ -5,7 +5,8 @@ import PixelatedGuessRow from "./PixelatedGuessRow";
 interface PixelatedGuessGridProps {
     guesses: PixelatedGuessDetail[];
     onAnimationComplete?: () => void;
-    /** Remember animated rows in localStorage (today's game). A calendar day keeps them in memory. */
+    /** Remember animated rows in localStorage (today's game). A calendar day keeps them in memory,
+     *  counting the rows it opened with as played, so a reload doesn't replay the last one. */
     persist?: boolean;
 }
 
@@ -24,7 +25,7 @@ const getStoredAnimatedAlbums = (): Set<number> => {
 const PixelatedGuessGrid = (props: PixelatedGuessGridProps) => {
     const { guesses, onAnimationComplete , persist = true } = props;
 
-    const [animatedAlbums, setAnimatedAlbums] = useState<Set<number>>(() => (persist ? getStoredAnimatedAlbums() : new Set()));
+    const [animatedAlbums, setAnimatedAlbums] = useState<Set<number>>(() => (persist ? getStoredAnimatedAlbums() : new Set(guesses.map((guess) => guess.album_id))));
 
     const handleAlbumAnimated = (albumId: number) => {
         setAnimatedAlbums(prev => {

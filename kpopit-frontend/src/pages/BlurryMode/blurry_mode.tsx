@@ -4,6 +4,8 @@ import { useSharedGameData } from "../../hooks/useSharedGameData";
 import { useGameMode } from "../../hooks/useGameMode";
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import YesterdayLockedPill from "../../components/YesterdayLockedPill";
+import { isRateLimited, RATE_LIMIT_MESSAGE } from "../../utils/rateLimit";
+import { useToast } from "../../components/Toast/Toast";
 import { getBlurryDailyIdol, getBlurryGuessIdol, getUserPosition, getYesterdaysIdol, getDailyUserCount, saveGameState } from "../../services/api";
 import type { 
     GuessResponse, 
@@ -50,6 +52,7 @@ const gameMode = useGameMode();
     const [currentGuess, setCurrentGuess] = useState<string>("");
     const [selectedIdol, setSelectedIdol] = useState<IdolListItem | null>(null);
     const [guesses, setGuesses] = useState<GuessResponse<Partial<FeedbackData>>[]>([]);
+    const toast = useToast();
     const [endGame, setEndGame] = useState<boolean>(false);
     const [showModal, setShowModal] = useState<null | "stats" | "how-to-play-blurry" | "share" | "transfer-data" | "import-data" | "export-data">(null);
     const [dayChecked, setDayChecked] = useState<boolean>(false);
@@ -120,7 +123,8 @@ const gameMode = useGameMode();
 
             img.onerror = () => {
                 if (!isCancelled) {
-                    console.error("Error loading image:", img.src);
+                    // Without the URL: the file name would give the answer away.
+                    console.error("Error loading the blurry image");
                     setIsImageLoading(false);
                 }
             };
@@ -173,7 +177,7 @@ const gameMode = useGameMode();
     const [restoredKey, setRestoredKey] = useState<string | null>(null);
     if (serverDate && restoreKey !== restoredKey && !isNewGameDay(localStorage, "blurry", serverDate)) {
         setRestoredKey(restoreKey);
-        console.log("Same day, restoring cache.");
+        if (import.meta.env.DEV) console.log("Same day, restoring cache.");
 
         const cachedGuesses = localStorage.getItem("blurryGuessesDetails");
         const gameComplete = localStorage.getItem("blurryGameComplete");
@@ -260,6 +264,7 @@ const gameMode = useGameMode();
         },
         onError: (error) => {
             console.error("Error submitting guess:", error);
+            if (isRateLimited(error)) toast.show(RATE_LIMIT_MESSAGE);
         }
     });
 
@@ -410,7 +415,7 @@ const gameMode = useGameMode();
 
     return (
         <>
-
+        {toast.node}
         <BackgroundStyle attempts={attempts} />
         <div className="min-h-full w-full flex flex-col items-center justify-start mt-4">
             <Link 

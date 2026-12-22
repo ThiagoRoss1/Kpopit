@@ -1,7 +1,7 @@
 import "./InkIt.css";
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, Navigate, useSearchParams } from "react-router";
+import { Link, Navigate } from "react-router";
 import { ArrowLeft, CalendarDays, Check, Info } from "lucide-react";
 import { cn } from "../../lib/utils";
 import {
@@ -27,6 +27,7 @@ import { WinnerExplosion } from "../../utils/confetti";
 import PageLoader from "../../components/Loading/PageLoader";
 import PageMeta from "../../components/Seo/PageMeta";
 import { useToast } from "../../components/Toast/Toast";
+import { isRateLimited, RATE_LIMIT_MESSAGE } from "../../utils/rateLimit";
 import { GAME_ROWS } from "../../components/NavBar/navigation";
 import Modal from "../../components/buttons/modals/Modal";
 import TransferDataText from "../../components/buttons/modals/TransferDataContent";
@@ -43,9 +44,6 @@ import InkGuessRows, { type GuessRow } from "../../components/InkIt/InkGuessRows
 import InkVictory, { type ShareState, type YesterdayInfo } from "../../components/InkIt/InkVictory";
 import InkStatsModal from "../../components/InkIt/InkStatsModal";
 import { PAPER_COLOR } from "../../components/InkIt/toolInfo";
-
-// Dev builds only: the playtest panel is never part of a production bundle.
-const InkDebugPanel = import.meta.env.DEV ? lazy(() => import("../../components/InkIt/InkDebugPanel")) : null;
 
 // The winning row drops in and washes green before the sheet starts to resolve.
 const ROW_SETTLE_MS = 1900;
@@ -227,7 +225,6 @@ const viewportSize = () => ({ width: window.innerWidth, height: window.innerHeig
 
 const InkItGame = ({ data, idols, isCalendarDay, onGameChange }: InkItGameProps) => {
     const gameMode = useGameMode();
-    const [searchParams] = useSearchParams();
     const { day } = useGameDay();
     const { initUser, isInitialized, userStatsData, transferData, queryClient } = useSharedGameData();
     const { otherModes } = useAllGameModes(gameMode);
@@ -470,7 +467,7 @@ const InkItGame = ({ data, idols, isCalendarDay, onGameChange }: InkItGameProps)
             }
             celebrate();
         },
-        onError: () => toast.show("That guess didn't go through. Try again."),
+        onError: (error) => toast.show(isRateLimited(error) ? RATE_LIMIT_MESSAGE : "That guess didn't go through. Try again."),
     });
 
     const hintMutation = useMutation({ mutationFn: () => postInkItHint(data.gameDate) });
@@ -594,8 +591,6 @@ const InkItGame = ({ data, idols, isCalendarDay, onGameChange }: InkItGameProps)
     const drawSize = Math.max(200, Math.min(viewport.width - 28, viewport.height - DRAW_TOP_ROOM - DRAW_TOOLS_HEIGHT - 40));
     const drawTop = Math.max(DRAW_TOP_ROOM, Math.round((viewport.height - drawSize - DRAW_GAP - DRAW_TOOLS_HEIGHT) / 2) + 20);
     const fixedRect = drawingMode ? { left: (viewport.width - drawSize) / 2, top: drawTop, size: drawSize } : null;
-
-    const showDebug = InkDebugPanel !== null && searchParams.get("debug") === "1";
 
     const tools = (labelled: boolean) => (
         <ToolLedge
@@ -816,12 +811,6 @@ const InkItGame = ({ data, idols, isCalendarDay, onGameChange }: InkItGameProps)
                         fetchActiveCode={transferData.fetchActiveCode}
                     />
                 </Modal>
-            )}
-
-            {showDebug && InkDebugPanel && (
-                <Suspense fallback={null}>
-                    <InkDebugPanel sheet={ink.sheet} lastStrokeCost={ink.lastStrokeCost} round={round} />
-                </Suspense>
             )}
 
             {toast.node}

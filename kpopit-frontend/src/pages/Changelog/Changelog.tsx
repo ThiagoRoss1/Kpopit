@@ -155,11 +155,21 @@ const Changelog = () => {
                                         );
                                     })}
 
-                                    {entry.post && (
-                                        <PressLink to={`/blog/${entry.post}`} className="self-start h-9.5 mt-1 text-[13px]">
-                                            Read the post
-                                            <ArrowRight className="size-3.25" strokeWidth={3} aria-hidden />
-                                        </PressLink>
+                                    {(entry.page || entry.post) && (
+                                        <div className="flex flex-wrap gap-2.5 mt-1">
+                                            {entry.page && (
+                                                <PressLink to={entry.page.to} variant="pink" className="h-9.5 text-[13px]">
+                                                    {entry.page.label}
+                                                    <ArrowRight className="size-3.25" strokeWidth={3} aria-hidden />
+                                                </PressLink>
+                                            )}
+                                            {entry.post && (
+                                                <PressLink to={`/blog/${entry.post}`} className="h-9.5 text-[13px]">
+                                                    Read the post
+                                                    <ArrowRight className="size-3.25" strokeWidth={3} aria-hidden />
+                                                </PressLink>
+                                            )}
+                                        </div>
                                     )}
                                 </div>
                             </article>

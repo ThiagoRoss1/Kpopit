@@ -3,7 +3,6 @@ import os
 import urllib.error
 import urllib.request
 from flask import Blueprint, Response, g, jsonify, request
-from flask_limiter.util import get_remote_address
 from services.calendar_service import CALENDAR_ENABLED, CalendarError, CalendarService
 from services.daily_draw import ensure_daily_picks
 from services.game_service import GameService
@@ -15,7 +14,7 @@ from utils.analytics import get_analytics_data, get_country_name
 from utils.auth_decorators import optional_auth
 from utils.auth_helpers import detect_user
 from utils.dates import get_today_date_str
-from utils.rate_limiter import limiter
+from utils.rate_limiter import GUESS_LIMIT, INKIT_DRAFT_LIMIT, INKIT_DRAFT_SCOPE, client_ip, limiter
 
 inkit_bp = Blueprint("inkit", __name__)
 
@@ -86,6 +85,8 @@ def get_daily_inkit():
 
 
 @inkit_bp.route("/game/inkit/guess", methods=["POST"])
+@limiter.limit(GUESS_LIMIT)
+@limiter.shared_limit(INKIT_DRAFT_LIMIT, scope=INKIT_DRAFT_SCOPE)
 @optional_auth
 def guess_inkit_idol():
     """One guess plus the drawing it was made with; the server owns the answer and the count."""
@@ -128,6 +129,7 @@ def guess_inkit_idol():
 
 
 @inkit_bp.route("/game/inkit/hint", methods=["POST"])
+@limiter.shared_limit(INKIT_DRAFT_LIMIT, scope=INKIT_DRAFT_SCOPE)
 @optional_auth
 def use_inkit_ink_hint():
     """Hint 1 "More ink" for today, or for a past challenge day while the calendar is on."""
@@ -180,16 +182,18 @@ def _fallback_limit_key() -> str:
     """One allowance per caller and game date: a calendar day never spends today's."""
     auth = detect_user(request)
     who = auth.get("user_id") if auth["source"] == "jwt" else auth.get("token") if auth["source"] == "anonymous" else None
-    return f"{who or get_remote_address()}:{_fallback_game_date()}"
+    return f"{who or client_ip()}:{_fallback_game_date()}"
 
 
 @inkit_bp.route("/game/inkit/fallback-photo", methods=["POST"])
-@limiter.limit("2 per day", key_func=_fallback_limit_key)
+# Only a served photo spends the allowance: an early-round 404 keeps it for when the gate opens.
+@limiter.limit("2 per day", key_func=_fallback_limit_key, deduct_when=lambda response: response.status_code == 200)
 @optional_auth
 def inkit_fallback_photo():
     """Emergency only: the photo path, so a page whose layers failed to load can build them in the
     browser. For an identified caller and a real challenge day (today, or a past day through the
-    calendar), never tomorrow. Logged without the idol or the path."""
+    calendar), never tomorrow, and only once the round gate unlocks the photo. Logged without the
+    idol or the path."""
     connect = get_db()
     cursor = connect.cursor()
 
@@ -209,7 +213,8 @@ def inkit_fallback_photo():
                 return jsonify({"error": "Not found"}), 404
 
         answer_id = GameService(connect, get_idol_repo()).resolve_answer_id(cursor, INKIT_GAMEMODE_ID, day)
-        photo = InkItService(connect, get_idol_repo()).photo(cursor, answer_id) if answer_id is not None else None
+        service = InkItService(connect, get_idol_repo())
+        photo = service.fallback_photo(cursor, user_id, day, answer_id) if answer_id is not None else None
         if not photo:
             return jsonify({"error": "Not found"}), 404
 
@@ -270,4 +275,18 @@ if FLASK_ENV == "development":
 
         response = Response(body, mimetype=mimetype)
         response.headers["Cache-Control"] = "private, max-age=3600"
+        return response
+
+    @inkit_bp.route("/game/inkit/dev/catalogue", methods=["GET"])
+    def dev_catalogue():
+        """Development only: every InkIt row with its idol, for the page that checks the bucket files."""
+        connect = get_db()
+        cursor = connect.cursor()
+        try:
+            rows = InkItService.dev_catalogue(cursor)
+        finally:
+            cursor.close()
+
+        response = jsonify(rows)
+        response.headers["Cache-Control"] = "no-store"
         return response

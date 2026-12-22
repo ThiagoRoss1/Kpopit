@@ -83,6 +83,7 @@ const ButtonsDroplist = ({ menu, rows, page }: ButtonsDroplistProps) => {
                         "pp-focus group col-span-2 mt-0.75 box-border flex items-center gap-3 h-15 pr-3.5 pl-2.5",
                         "rounded-2xl border-2 border-[#1A1418] bg-[#FF8AC4] text-[#1A1418] no-underline",
                         "shadow-[2px_3px_0_#1A1418,inset_0_2px_0_rgba(255,255,255,.55),inset_0_-3px_0_rgba(198,35,104,.22)]",
+                        "pressed:shadow-[0_0_0_#1A1418,inset_0_2px_0_rgba(255,255,255,.55),inset_0_-3px_0_rgba(198,35,104,.22)]",
                         "transition-[translate,box-shadow] duration-450 ease-(--ease-settle) transform-gpu",
                         "hover:-translate-y-0.5 pressed:translate-x-0.5 pressed:translate-y-0.75 pressed:duration-180",
                     )}

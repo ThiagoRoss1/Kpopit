@@ -105,7 +105,7 @@ export default function AlbumInfoModal(props: AlbumInfoModalProps) {
                         type="button"
                         onClick={onReplayTour}
                         className={`collections-press mt-4.5 flex flex-row h-10 w-full flex-none cursor-pointer items-center justify-center gap-2 rounded-xl border-2 
-                        text-[12.5px] font-bold uppercase tracking-[0.04em] transition-all duration-150 active:translate-x-0.5 active:translate-y-0.5 ${
+                        text-[12.5px] font-bold uppercase tracking-[0.04em] transition-all duration-150 transform-gpu active:translate-x-0.5 active:translate-y-0.5 ${
                             night
                                 ? 'border-neon-pink text-white shadow-[3px_3px_0px_rgba(255,51,153,0.5)] active:shadow-none'
                                 : 'border-ink text-ink shadow-[3px_3px_0px_#0a0a0a] active:shadow-none'

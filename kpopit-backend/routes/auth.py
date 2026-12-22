@@ -8,7 +8,7 @@ from services.auth_service import AuthService
 from repositories.user_repository import UserRepository
 from utils.auth_decorators import require_auth
 from utils.auth_helpers import detect_user, validate_username, validate_and_normalize_email, validate_password
-from utils.rate_limiter import limiter
+from utils.rate_limiter import client_ip, limiter
 
 load_local_env()
 
@@ -116,8 +116,15 @@ def register():
 @auth_bp.route("/auth/login", methods=["POST"])
 @limiter.limit("10 per minute; 60 per hour")
 def login():
+    # Temporary: shows which address the limits count behind Cloudflare and Railway.
+    if os.getenv("LOG_CLIENT_IP") == "1":
+        # ProxyFix keeps the header as it arrived; %r keeps odd values on one line.
+        logger.info("login client ip: x_real_ip=%r x_forwarded_for=%r key=%s",
+                    request.headers.get("X-Real-IP"), request.headers.get("X-Forwarded-For"), client_ip())
+
     data = request.get_json() or {}
-    identifier = (data.get("identifier") or "").strip()
+    identifier = data.get("identifier")
+    identifier = identifier.strip() if isinstance(identifier, str) else ""
     password = data.get("password", "")
     remember_me = bool(data.get("remember_me", False))
 
@@ -250,6 +257,7 @@ def me():
                 "updated_at": profile["updated_at"].isoformat() if profile and profile.get("updated_at") else None,
                 "bias_idol_id": profile["bias_idol_id"] if profile else None,
                 "bias_group_id": profile["bias_group_id"] if profile else None,
+                "photo_allows_public": bool(profile["photo_allows_public"]) if profile else True,
                 "visibility": {
                     "is_public": bool(profile["is_public"]),
                     "show_match_history": bool(profile["show_match_history"]),

@@ -4,6 +4,8 @@ import { useSharedGameData } from "../../hooks/useSharedGameData";
 import { useGameMode } from "../../hooks/useGameMode";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import YesterdayLockedPill from "../../components/YesterdayLockedPill";
+import { isRateLimited, RATE_LIMIT_MESSAGE } from "../../utils/rateLimit";
+import { useToast } from "../../components/Toast/Toast";
 import { getPixelatedDailyAlbum, getPixelatedGuessAlbum, getAllAlbums, getYesterdaysAlbum, getUserPosition, getDailyUserCount, saveGameState}  from "../../services/api";
 import type { PixelatedGameData, AlbumSearchResult, PixelatedGuessDetail, YesterdayAlbum } from "../../interfaces/gameInterfaces";
 import { decryptToken } from "../../utils/tokenEncryption";
@@ -39,6 +41,7 @@ function PixelatedMode() {
     const [currentGuess, setCurrentGuess] = useState<string>("");
     const [selectedAlbum, setSelectedAlbum] = useState<AlbumSearchResult | null>(null);
     const [guesses, setGuesses] = useState<PixelatedGuessDetail[]>([]);
+    const toast = useToast();
     const [endGame, setEndGame] = useState<boolean>(false);
     const [showVictory, setShowVictory] = useState<boolean>(false);
     const [dayChecked, setDayChecked] = useState<boolean>(false);
@@ -183,6 +186,7 @@ function PixelatedMode() {
         },
         onError: (error) => {
             console.error("Error submitting pixelated guess:", error);
+            if (isRateLimited(error)) toast.show(RATE_LIMIT_MESSAGE);
         },
     });
 
@@ -318,7 +322,7 @@ function PixelatedMode() {
 
     return (
         <>
-
+            {toast.node}
             <div className="pixelmode min-h-full w-full">
                 <div className="pixelmode__bg" aria-hidden="true">
                     <div className="pixelmode__margin" />

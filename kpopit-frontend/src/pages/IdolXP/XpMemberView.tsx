@@ -182,7 +182,7 @@ const XpMemberView = ({ state, stateKey, idols: idolList, username }: MemberView
 
                         <div className="flex flex-col flex-1 gap-1.5 min-w-0">
                             <span className={cn(LABEL, "text-(--group)")}>{current ? "LEVELING NOW" : "NO IDOL PICKED"}</span>
-                            <span className="puff-ink pb-2 font-bold text-[40px] @max-[581px]:text-[30px] leading-[1.2] text-white text-shadow-(--puff-value) truncate">
+                            <span className="puff-ink -ml-0.5 pr-1.5 pb-2 pl-0.5 font-bold text-[40px] @max-[581px]:text-[30px] leading-[1.2] text-white text-shadow-(--puff-value) truncate">
                                 {current?.name ?? "Pick one below"}
                             </span>
                             <span className="font-semibold text-sm text-(--group)">{current?.group ?? "Your finished games fill the potion meanwhile."}</span>
@@ -298,7 +298,7 @@ const XpMemberView = ({ state, stateKey, idols: idolList, username }: MemberView
                         <Search
                             size={18}
                             strokeWidth={2.6}
-                            className="shrink-0 transition-[rotate,scale] duration-450 ease-(--ease-pop) group-focus-within/search:-rotate-12 group-focus-within/search:scale-110"
+                            className="shrink-0 transition-[rotate,scale] duration-450 ease-(--ease-pop) transform-gpu group-focus-within/search:-rotate-12 group-focus-within/search:scale-110"
                         />
 
                         <input

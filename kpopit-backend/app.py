@@ -2,6 +2,7 @@ import logging
 import os
 from flask import Flask, request, g, jsonify
 from flask_cors import CORS
+from werkzeug.exceptions import RequestEntityTooLarge
 from werkzeug.middleware.proxy_fix import ProxyFix
 from routes.admin import admin_bp
 from routes.tasks import tasks_bp
@@ -12,6 +13,8 @@ from routes.games.classic import classic_bp
 from routes.games.inkit import inkit_bp
 from routes.games.pixelated import pixelated_bp
 from routes.games.restore import restore_bp
+from services.restore_service import GAME_STATE_MAX_BYTES
+from utils.convert_to_webp import AVATAR_MAX_BYTES
 from routes.users import user_bp
 from routes.idols import idol_bp
 from routes.game_logic import game_logic_bp
@@ -60,8 +63,8 @@ app = Flask(__name__)
 app.json.sort_keys = False
 app.config["MAX_CONTENT_LENGTH"] = 20 * 1024 * 1024 # 20 MB limit for incoming requests to prevent attacks and accidental overload. Adjust as needed.
 
-# Trust one proxy hop (Railway) so remote_addr is the real client IP and Flask-Limiter keys
-# per user instead of per platform proxy.
+# Trust one proxy hop (Railway) for scheme, host and address. Behind Cloudflare that address may be a
+# proxy's, so the rate limits read the player's IP through client_ip (utils/rate_limiter.py).
 app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
 init_app(app)
@@ -92,6 +95,23 @@ def check_maintenance_mode():
         if request.method == "OPTIONS":
             return
         return jsonify({"error": "The service is currently under maintenance. Please try again later."}), 503 
+
+# Routes whose real bodies are far below the global cap get their own, set before any hook reads
+# the body, so werkzeug answers 413 without buffering the rest.
+ROUTE_BODY_CAPS = {
+    "users.get_game_state": GAME_STATE_MAX_BYTES,
+    "users.update_avatar_webp": AVATAR_MAX_BYTES,
+}
+
+@app.before_request
+def cap_route_body():
+    cap = ROUTE_BODY_CAPS.get(request.endpoint or "")
+    if cap is not None:
+        request.max_content_length = cap
+
+@app.errorhandler(RequestEntityTooLarge)
+def handle_request_too_large(_error):
+    return jsonify({"error": "Request body is too large"}), 413
 
 @app.before_request
 def reject_non_object_json():

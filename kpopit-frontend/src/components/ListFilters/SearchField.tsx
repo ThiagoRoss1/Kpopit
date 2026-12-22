@@ -29,7 +29,7 @@ const SearchField = ({ value, onChange, placeholder, label, className }: SearchF
         >
             <Search
                 aria-hidden
-                className="flex-none size-4.5 transition-transform duration-450 ease-(--ease-pop) group-focus-within:-rotate-12 group-focus-within:scale-110"
+                className="flex-none size-4.5 transition-transform duration-450 ease-(--ease-pop) transform-gpu group-focus-within:-rotate-12 group-focus-within:scale-110"
                 strokeWidth={2.6}
             />
 

@@ -13,7 +13,9 @@ from datetime import timedelta
 
 import pytest
 
-from services.inkit_mode import DRAFT_MAX_BYTES, DRAFT_RAW_LENGTH
+from utils.rate_limiter import limiter
+
+from services.inkit_mode import DRAFT_MAX_BYTES, DRAFT_RAW_LENGTH, PHOTO_ROUND
 from utils import dates
 
 MODE = 4
@@ -825,6 +827,44 @@ def test_dev_file_absent_in_production():
     assert result.returncode != 0 or result.stdout.split()[-3:-1] == ["404", "404"], result.stderr[-2000:]
 
 
+
+def test_dev_catalogue_lists_every_row_with_its_idol(client, db_conn, inkit_idol, make_idol, make_group, make_career):
+    grouped = inkit_idol("Grouped Idol")
+    make_career(grouped, make_group("Catalogue Group"))
+    retired = inkit_idol("Retired Idol", active=False)
+    unpublished = make_idol("Hidden Idol", is_published=False)
+    with db_conn.cursor() as cur:
+        cur.execute("INSERT INTO inkit_mode_data (idol_id, image_path, image_file, image_version) "
+                    "VALUES (%s, '/images/inkit/hidden.webp', 'hidden.webp', '3')", (unpublished,))
+    db_conn.commit()
+
+    res = client.get("/api/game/inkit/dev/catalogue")
+    assert res.status_code == 200
+    assert res.headers["Cache-Control"] == "no-store"
+    rows = {row["idol_id"]: row for row in res.get_json()}
+    assert set(rows) == {grouped, retired, unpublished}
+    assert rows[grouped] == {
+        "idol_id": grouped, "artist_name": "Grouped Idol", "group_name": "Catalogue Group",
+        "is_published": True, "is_active": True, "image_file": None,
+        "image_path": photo_path(grouped), "pencil_path": pencil_path(grouped), "pen_path": pen_path(grouped),
+        "image_version": "1",
+    }
+    assert (rows[retired]["is_active"], rows[retired]["group_name"]) == (False, None)
+    assert rows[unpublished] == {
+        "idol_id": unpublished, "artist_name": "Hidden Idol", "group_name": None, "is_published": False,
+        "is_active": True, "image_file": "hidden.webp", "image_path": "/images/inkit/hidden.webp",
+        "pencil_path": None, "pen_path": None, "image_version": "3",
+    }
+
+
+def test_dev_catalogue_absent_in_production():
+    script = ("import app; c = app.app.test_client(); "
+              "print(c.get('/api/game/inkit/dev/catalogue').status_code, c.get('/api/game/inkit/daily').status_code)")
+    result = _run_app(script, FLASK_ENV="production", INKIT_ENABLED="true", FRONTEND_URL="http://localhost:5173",
+                      PYTHON_DOTENV_DISABLED="", FLASK_SKIP_DOTENV="")
+    # Startup refuses a local test DB outside the isolated runners, or serves no dev route at all.
+    assert result.returncode != 0 or result.stdout.split()[-2] == "404", result.stderr[-2000:]
+
 # --- Many days ---------------------------------------------------------------
 
 
@@ -839,6 +879,7 @@ def test_thirty_days_of_play(client, db_conn, inkit_idol, make_user, monkeypatch
     for offset in range(30):
         monkeypatch.setattr(dates, "TEST_MODE", True)
         monkeypatch.setattr(dates, "TEST_DATE_OFFSET", offset)
+        limiter.reset()  # a month of guesses runs in a second; the per-minute guess limit is real time
 
         payload = daily(client, token).get_json()
         answer = by_path[payload["files"]["pencil"]]
@@ -1244,8 +1285,42 @@ def fallback(client, token=None, game_date=None):
                        headers={"Authorization": token} if token else {})
 
 
-def test_fallback_photo_only_for_own_game(client, game):
+def played(db_conn, user_id, guessed_ids, game_date=None, won=False):
+    """A daily_user_history row for `game_date` (today by default) with these guesses."""
+    with db_conn.cursor() as cur:
+        cur.execute(
+            "INSERT INTO daily_user_history (user_id, date, gamemode_id, guesses_count, won, guessed_ids) "
+            "VALUES (%s, %s, %s, %s, %s, %s)",
+            (user_id, game_date or dates.get_today_date_str(), MODE, len(guessed_ids), won, guessed_ids),
+        )
+    db_conn.commit()
+
+
+def at_photo_round(db_conn, game, game_date=None):
+    played(db_conn, game["user_id"], game["wrong"][:PHOTO_ROUND - 1], game_date)
+
+
+def test_fallback_photo_waits_for_the_photo_round(client, db_conn, game):
+    """Before PHOTO_ROUND the emergency photo would skip the drawing: 404, and no allowance spent."""
+    assert [fallback(client, game["token"]).status_code for _ in range(3)] == [404, 404, 404]
+
+    for wrong in game["wrong"][:PHOTO_ROUND - 2]:
+        assert guess(client, game["token"], wrong).status_code == 200
+    assert fallback(client, game["token"]).status_code == 404  # round PHOTO_ROUND - 1
+
+    assert guess(client, game["token"], game["wrong"][PHOTO_ROUND - 2]).status_code == 200
+    res = fallback(client, game["token"])
+    assert res.status_code == 200 and res.get_json()["photo"] == photo_path(game["answer"])
+
+
+def test_fallback_photo_after_a_win(client, game):
+    assert guess(client, game["token"], game["answer"]).status_code == 200
+    assert fallback(client, game["token"]).status_code == 200
+
+
+def test_fallback_photo_only_for_own_game(client, db_conn, game):
     daily(client)  # draws today's and tomorrow's picks
+    at_photo_round(db_conn, game)
     assert fallback(client).status_code == 400
     assert fallback(client, game["token"], day(-40)).status_code == 404
     assert fallback(client, game["token"], day(1)).status_code == 404  # tomorrow is drawn but never served
@@ -1257,19 +1332,23 @@ def test_fallback_photo_only_for_own_game(client, game):
     assert res.headers["Cache-Control"] == "private, no-store"
 
 
-def test_fallback_photo_limited_per_game(client, game, pin, make_user):
+def test_fallback_photo_limited_per_game(client, db_conn, game, pin, make_user):
     pin(game["wrong"][9], offset=-2)
     today = dates.get_today_date_str()
+    at_photo_round(db_conn, game)
+    at_photo_round(db_conn, game, day(-2))
 
     assert [fallback(client, game["token"], today).status_code for _ in range(3)] == [200, 200, 429]
     other_day = fallback(client, game["token"], day(-2))
     assert other_day.status_code == 200 and other_day.get_json()["photo"] == photo_path(game["wrong"][9])
 
-    _, other_token = make_user()
+    other_id, other_token = make_user()
+    played(db_conn, other_id, game["wrong"][:PHOTO_ROUND - 1])
     assert fallback(client, other_token, today).status_code == 200
 
 
-def test_fallback_photo_log_has_no_id(client, game, caplog):
+def test_fallback_photo_log_has_no_id(client, db_conn, game, caplog):
+    at_photo_round(db_conn, game)
     with caplog.at_level("INFO"):
         assert fallback(client, game["token"]).status_code == 200
 
@@ -1306,9 +1385,37 @@ def test_calendar_day_whose_idol_left_the_mode_is_a_404(client, game, pin, inkit
     assert res.get_json()["error"] == "This day can't be played"
 
 
-def test_fallback_photo_only_for_idols_in_the_mode(client, game, pin, inkit_idol):
+def test_fallback_photo_only_for_idols_in_the_mode(client, db_conn, game, pin, inkit_idol):
     left = inkit_idol("Not In The Mode", active=False)
     pin(left, offset=-2)
+    at_photo_round(db_conn, game)
+    at_photo_round(db_conn, game, day(-2))
 
     assert fallback(client, game["token"], day(-2)).status_code == 404
     assert fallback(client, game["token"]).status_code == 200  # today's answer is in the mode
+
+
+def test_inkit_draft_writes_share_one_rate_limit(client):
+    from utils.rate_limiter import INKIT_DRAFT_LIMIT
+
+    per_minute = int(INKIT_DRAFT_LIMIT.split()[0])
+    network = {"X-Forwarded-For": "203.0.113.30"}
+    paths = ("/api/game/inkit/guess", "/api/game/inkit/hint", "/api/calendar/inkit/2026-01-01/guess")
+    for i in range(per_minute):
+        assert client.post(paths[i % 3], json={}, headers=network).status_code != 429
+    for path in paths:
+        assert client.post(path, json={}, headers=network).status_code == 429
+    # A Classic calendar guess carries no drawing and keeps its own allowance.
+    assert client.post("/api/calendar/classic/2026-01-01/guess", json={}, headers=network).status_code != 429
+    assert client.post(paths[1], json={}, headers={"X-Forwarded-For": "203.0.113.31"}).status_code != 429
+
+
+def test_game_limit_daily_caps_never_bind_before_the_hourly_cap():
+    from limits import parse_many
+
+    from utils import rate_limiter
+
+    for name in ("GUESS_LIMIT", "GAME_STATE_LIMIT", "CALENDAR_READ_LIMIT", "INKIT_DRAFT_LIMIT"):
+        caps = {item.GRANULARITY.name: item.amount for item in parse_many(getattr(rate_limiter, name))}
+        if "day" in caps:
+            assert caps["day"] == 24 * caps["hour"], name

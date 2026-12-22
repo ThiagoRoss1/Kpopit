@@ -2,9 +2,10 @@ import axios from 'axios';
 import type { AddIdolRequest, CompleteGuessTrafficRequest, RestoreSessionResponse, PixelatedGameData, PixelatedGuessPayload, AlbumSearchResult, AlbumsPageItem, AlbumPageData, CalendarDayData, CalendarMode, CalendarTimeline, InkItCalendarDay, InkItDay, InkItGuessResult } from '../interfaces/gameInterfaces';
 import type { CollectionAlbumGroup, CollectionListItem } from '../interfaces/albumInterfaces';
 import type { MeResponse, UpdateProfilePayload } from '../interfaces/authInterfaces';
-import type { IdolXpState, PourResult, ProfileHistory, ProfileSettings, ProfileStats, PublicProfile } from '../interfaces/playerInterfaces';
+import type { BiasGroupData, IdolXpState, PourResult, ProfileHistory, ProfileSettings, ProfileStats, PublicProfile } from '../interfaces/playerInterfaces';
 import { decryptToken } from '../utils/tokenEncryption';
 import { setAccessToken, getAccessToken, clearAccessToken } from './tokenStore';
+import { CLOSED_NOTICES_KEY } from "../utils/notices";
 import { safeReload } from '../utils/safeReload';
 import { GAME_DAY_CHANGED_EVENT } from '../contexts/game_day_context';
 import { isSessionRejected } from '../utils/authErrors';
@@ -56,7 +57,9 @@ api.interceptors.response.use(
                 console.warn("Invalid user token detected. Removing from localStorage.");
                 const session = localStorage.getItem("kpopit_session");
                 const wasAuth = localStorage.getItem("kpopit_was_authenticated");
+                const closedNotices = localStorage.getItem(CLOSED_NOTICES_KEY);
                 localStorage.clear();
+                if (closedNotices) localStorage.setItem(CLOSED_NOTICES_KEY, closedNotices);
                 if (session) localStorage.setItem("kpopit_session", session);
                 if (wasAuth) localStorage.setItem("kpopit_was_authenticated", wasAuth);
 
@@ -325,6 +328,12 @@ export const getUserAnalytics = async () => {
 // Get minimum idol data for idol page
 export const getIdolsPage = async () => {
     const response = await api.get('/idols-page');
+    return response.data;
+}
+
+// Every group with its photo and idol ids, for the bias picker
+export const getBiasGroups = async (): Promise<BiasGroupData[]> => {
+    const response = await api.get('/idols-page/groups');
     return response.data;
 }
 

@@ -50,7 +50,8 @@ test.describe('NavBar @mobile', () => {
     await expect(about).toHaveAttribute('data-st', 'cur');
     await about.click();
     await expect(nav.getByRole('menu')).toBeVisible();
-    await expect(nav.getByRole('menuitem', { name: /InkIt/ })).toHaveCount(0);
+    // The InkIt game row stays out with the flag off (the patch card's tagline may still name it).
+    await expect(nav.getByRole('menuitem', { name: /^InkIt/ })).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(nav.getByRole('menu')).toHaveCount(0);
 

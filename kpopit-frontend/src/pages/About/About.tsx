@@ -40,8 +40,14 @@ const DATA_LINKS = [
 ];
 
 const TODO: [string, boolean][] = [
-    ["A dedicated page for idols", true],
-    ["A new game mode: guess an idol by their blurred face card", true],
+    ["A dedicated page for every idol", true],
+    ["Blurry: guess the idol from a blurred photo", true],
+    ["Pixelated: guess the album from its cover", true],
+    ["Accounts, so your stats follow you", true],
+    ["Collections: a sticker album to fill as you win", true],
+    ["A calendar to play the days you missed", true],
+    ["Idol XP and public profiles", true],
+    ["InkIt: draw to reveal the idol", true],
     ["More K-pop groups and idols", false],
     ["And more!", false],
 ];
