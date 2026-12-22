@@ -21,6 +21,9 @@ inkit_bp = Blueprint("inkit", __name__)
 logger = logging.getLogger(__name__)
 
 FLASK_ENV = os.getenv("FLASK_ENV", "production").lower()
+# Railway sets RAILWAY_ENVIRONMENT_NAME in every deploy. Its dev and preview backends also run as
+# "development", and the dev routes name every idol's files, so they exist only on a developer's machine.
+DEV_ROUTES = FLASK_ENV == "development" and not os.getenv("RAILWAY_ENVIRONMENT_NAME")
 
 
 def _caller_id(cursor, required: bool = True):
@@ -227,7 +230,7 @@ def inkit_fallback_photo():
         cursor.close()
 
 
-if FLASK_ENV == "development":
+if DEV_ROUTES:
     R2_PUBLIC_URL = os.getenv("R2_PUBLIC_URL", "").rstrip("/")
 
     def _dev_source(cursor, path: str) -> str | None:
