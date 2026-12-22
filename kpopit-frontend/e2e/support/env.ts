@@ -72,6 +72,7 @@ export function testBackendEnv(extra: Record<string, string> = {}): Record<strin
     ADMIN_ENABLED: 'true',
     MAINTENANCE_MODE: 'false',
     LOG_CLIENT_IP: '',
+    CROSS_SITE_COOKIE: '',
     RESEND_API_KEY: '',
     EMAIL_DELIVERY: 'outbox',
     EMAIL_OUTBOX_DIR,

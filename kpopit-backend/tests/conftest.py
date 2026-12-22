@@ -76,6 +76,7 @@ for _name in ("R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET_NAME", "R2_
     os.environ[_name] = ""
 os.environ["MAINTENANCE_MODE"] = "false"
 os.environ["LOG_CLIENT_IP"] = ""
+os.environ["CROSS_SITE_COOKIE"] = ""
 
 # The app and every module that reads env vars at import are imported lazily, inside the
 # fixtures, so the environment above is always in place first.

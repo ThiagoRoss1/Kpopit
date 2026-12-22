@@ -1,5 +1,6 @@
 """Auth hardening: refresh errors, enumeration timing on forgot-password / register / claim."""
 
+import importlib.util
 import json
 import logging
 import re
@@ -10,6 +11,7 @@ import pytest
 
 from services import auth_service as auth_service_module
 from services.email_service import EmailService
+from routes import auth as auth_routes
 from routes import email as email_routes
 
 PASSWORD = "password123"
@@ -21,6 +23,33 @@ def register(client, username, email=None):
 
 def refresh_cookie_headers(res):
     return [h for h in res.headers.getlist("Set-Cookie") if h.startswith("refresh_token=")]
+
+
+# --- refresh cookie -------------------------------------------------------------
+
+@pytest.mark.parametrize("flask_env, cross_site, samesite, secure", [
+    ("production", "", "Lax", True),
+    ("production", "1", "Lax", True),
+    ("development", "", "Lax", False),
+    ("development", "1", "None", True),
+])
+def test_only_a_preview_sends_a_cross_site_cookie(app, monkeypatch, flask_env, cross_site, samesite, secure):
+    monkeypatch.setenv("FLASK_ENV", flask_env)
+    monkeypatch.setenv("CROSS_SITE_COOKIE", cross_site)
+    # A separate copy of the module: the settings are read at import, and the app keeps its own.
+    spec = importlib.util.spec_from_file_location("auth_cookie_copy", auth_routes.__file__)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    with app.app_context():
+        response = app.make_response("")
+        module._set_refresh_cookie(response, "token", True)
+        module._clear_refresh_cookie(response)
+
+    for cookie in refresh_cookie_headers(response):
+        assert f"SameSite={samesite}" in cookie
+        assert ("Secure" in cookie) is secure
+    assert len(refresh_cookie_headers(response)) == 2
 
 
 # --- refresh -----------------------------------------------------------------

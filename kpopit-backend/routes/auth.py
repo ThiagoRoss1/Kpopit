@@ -18,13 +18,15 @@ FLASK_ENV = os.getenv("FLASK_ENV", "production").lower()
 IS_PRODUCTION = FLASK_ENV != "development"
 JWT_REFRESH_EXPIRES_SECONDS = int(os.getenv("JWT_REFRESH_TOKEN_EXPIRES", "2592000"))
 COOKIE_DOMAIN = os.getenv("COOKIE_DOMAIN") if IS_PRODUCTION else None
+# Preview deploys only: the site and its API are on different domains. Production ignores it.
+CROSS_SITE_COOKIE = not IS_PRODUCTION and os.getenv("CROSS_SITE_COOKIE") == "1"
 
 auth_bp = Blueprint("auth", __name__)
 
 # Local dev runs over plain HTTP, where Safari rejects Secure cookies (and SameSite=None needs Secure):
 # use a plain first-party cookie locally; production stays Secure.
-samesite = "Lax"
-secure = IS_PRODUCTION
+samesite = "None" if CROSS_SITE_COOKIE else "Lax"
+secure = IS_PRODUCTION or CROSS_SITE_COOKIE
 
 def _set_refresh_cookie(response, raw_refresh_token: str, remember_me: bool) -> None:
     response.set_cookie(
