@@ -359,6 +359,8 @@ const InkItGame = ({ data, idols, isCalendarDay, onGameChange }: InkItGameProps)
         refetchOnWindowFocus: false,
     });
 
+    const winnerCount = dailyUserCount.data?.user_count ?? 0;
+
     const userPosition = useQuery({
         queryKey: ["inkitUserPosition", gameMode, day],
         queryFn: async () => getUserPosition((await initUser()) || ""),
@@ -742,16 +744,25 @@ const InkItGame = ({ data, idols, isCalendarDay, onGameChange }: InkItGameProps)
                     )}
                 </div>
 
-                <div className="relative z-20 w-full max-w-140 justify-self-center [grid-area:search]">
+                <div className="relative z-20 flex w-full max-w-140 flex-col gap-3 justify-self-center [grid-area:search] max-[900px]:gap-2">
                     {phase !== "won" && (
                         <InkSearch
                             idols={guessable}
                             triedIds={triedIds}
                             isPending={guessMutation.isPending}
                             finished={finished}
-                            winnerCount={isCalendarDay ? null : dailyUserCount.data?.user_count ?? 0}
+                            isCalendarDay={isCalendarDay}
                             onGuess={(idol) => guessMutation.mutate(idol)}
                         />
+                    )}
+                    {!isCalendarDay && (
+                        <span
+                            className="text-center text-[15px] leading-[1.3] font-medium text-(--muted) max-[900px]:text-[13px]"
+                            data-testid="inkit-user-count"
+                        >
+                            <b className="font-bold text-(--ik-num)">{winnerCount.toLocaleString("en-US")}</b>
+                            {winnerCount === 1 ? " person" : " people"} already found today's idol!
+                        </span>
                     )}
                 </div>
 
@@ -770,6 +781,7 @@ const InkItGame = ({ data, idols, isCalendarDay, onGameChange }: InkItGameProps)
                             answerHref={idolHref(answer.idol_id, answer.artist_name)}
                             guessCount={guesses.length}
                             position={userPosition.data?.position ?? null}
+                            rank={userPosition.data?.rank ?? null}
                             score={userPosition.data?.score ?? null}
                             yesterday={yesterday}
                             countdown={timeRemaining !== null ? formattedTime : null}

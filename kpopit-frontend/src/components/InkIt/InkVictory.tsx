@@ -40,6 +40,7 @@ interface InkVictoryProps {
     guessCount: number;
     /** Live games only: place among today's winners and the score. */
     position: number | null;
+    rank: number | null;
     score: number | null;
     yesterday: YesterdayInfo | null;
     countdown: string | null;
@@ -108,7 +109,7 @@ const PINK_DEPTH = "shadow-[0_6px_0_-2px_#FF8AC4,0_6px_0_0_var(--ink),var(--in)]
 
 /** The win: today's idol, the numbers, yesterday's idol, share, countdown and the other modes. */
 const InkVictory = ({
-    cardRef, answer, answerHref, guessCount, position, score, yesterday, countdown, otherModes, shareState, onShare, canShare, calendarDay,
+    cardRef, answer, answerHref, guessCount, position, rank, score, yesterday, countdown, otherModes, shareState, onShare, canShare, calendarDay,
 }: InkVictoryProps) => {
     const isCalendarDay = calendarDay !== null;
     const stats: { label: string; icon: string | null; value: string }[] = [
@@ -117,7 +118,7 @@ const InkVictory = ({
             { label: "DAY", icon: null, value: calendarDay.dayNumber != null ? String(calendarDay.dayNumber) : "-" },
             { label: "XP", icon: TrendIcon, value: calendarDay.xp != null ? `+${calendarDay.xp}` : "-" },
         ] : [
-            { label: "POSITION", icon: RankIcon, value: position ? `#${position}` : "-" },
+            { label: "POSITION", icon: RankIcon, value: rank ? `#${rank}` : "-" },
             { label: "SCORE", icon: TrendIcon, value: score != null ? String(Number(score.toFixed(2))) : "-" },
         ]),
     ];

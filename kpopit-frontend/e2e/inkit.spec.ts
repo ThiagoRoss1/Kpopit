@@ -304,6 +304,38 @@ test.describe('inkit', () => {
     expect(total / before.length).toBeLessThan(1.5);
   });
 
+  test('daily standings keep arrival order and refresh rank and winner count @mobile', async ({ page, consoleErrors }) => {
+    let winners = 1;
+    let rank = 1;
+    await page.route('**/api/daily-users-count*', route => route.fulfill({ json: { user_count: winners } }));
+    await page.route('**/api/daily-rank*', route => route.fulfill({ json: { position: 2, rank, score: 9.05 } }));
+
+    await openInkIt(page);
+    const count = page.getByTestId('inkit-user-count');
+    const arrival = page.getByText('You were the 2nd fan to find her!');
+    const standing = page.getByTestId('inkit-stat-position');
+    await expect(count).toHaveText("1 person already found today's idol!");
+
+    const { answer } = await todaysAnswer(page);
+    winners = 2;
+    await guess(page, answer);
+    await expect(arrival).toBeVisible();
+    await expect(standing).toContainText('#1');
+    await expect(searchInput(page, 'inkit')).toHaveCount(0);
+    await expect(count).toHaveText("2 people already found today's idol!");
+    await expect(count).toBeVisible();
+
+    winners = 4;
+    rank = 3;
+    await page.evaluate(() => localStorage.setItem('kpopit-theme', 'night'));
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'night');
+    await expect(arrival).toBeVisible();
+    await expect(standing).toContainText('#3');
+    await expect(count).toHaveText("4 people already found today's idol!");
+    expect(consoleErrors.list).toEqual([]);
+  });
+
   test('reduced motion: the win shows the photo and the card at once', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openInkIt(page);
@@ -349,6 +381,7 @@ test.describe('inkit', () => {
     const idols = await idolsList(page);
     await guess(page, idols.find((idol) => idol.id === pastAnswer)!);
     await expect(page.getByTestId('inkit-answer-name')).toHaveText(await idolName(pastAnswer), { timeout: 15_000 });
+    await expect(page.getByTestId('inkit-user-count')).toHaveCount(0);
     await expect(page.getByTestId('inkit-stat-position')).toHaveCount(0);
     await expect(page.getByTestId('inkit-stat-day')).toContainText(/\d+/);
     await expect(page.getByTestId('inkit-stat-xp')).toContainText(/\+\d+/);

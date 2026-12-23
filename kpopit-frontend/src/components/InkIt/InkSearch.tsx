@@ -15,8 +15,7 @@ interface InkSearchProps {
     isPending: boolean;
     /** The game is over: the field takes no text. */
     finished: boolean;
-    /** Winners so far today; null hides the line (calendar days). */
-    winnerCount: number | null;
+    isCalendarDay: boolean;
     onGuess: (idol: IdolListItem) => void;
 }
 
@@ -64,7 +63,7 @@ const findSuggestions = (idols: IdolListItem[], query: string, triedIds: number[
 
 /** Guess today's idol like the other modes: type a name or a group, pick a suggestion (the first is
  *  picked by default), then Enter or the button sends it. Guessed idols leave the list. */
-const InkSearch = ({ idols, triedIds, isPending, finished, winnerCount, onGuess }: InkSearchProps) => {
+const InkSearch = ({ idols, triedIds, isPending, finished, isCalendarDay, onGuess }: InkSearchProps) => {
     const listId = useId();
     const [query, setQuery] = useState("");
     const [picked, setPicked] = useState<IdolListItem | null>(null);
@@ -125,8 +124,7 @@ const InkSearch = ({ idols, triedIds, isPending, finished, winnerCount, onGuess 
     return (
         <div className="flex flex-col gap-3 max-[900px]:gap-2">
             <span className="text-center font-medium text-base text-(--muted) max-[900px]:text-sm">
-                {/* No winner count = a past day from the calendar. */}
-                {winnerCount === null ? "Guess this day's idol..." : "Guess today's idol..."}
+                {isCalendarDay ? "Guess this day's idol..." : "Guess today's idol..."}
             </span>
 
             <div className="relative">
@@ -232,13 +230,6 @@ const InkSearch = ({ idols, triedIds, isPending, finished, winnerCount, onGuess 
                     )}
                 </AnimatePresence>
             </div>
-
-            {winnerCount !== null && (
-                <span className="text-center font-medium text-[15px] leading-[1.3] text-(--muted) max-[900px]:text-[13px]" data-testid="inkit-user-count">
-                    <b className="font-bold text-(--ik-num)">{winnerCount.toLocaleString("en-US")}</b>
-                    {winnerCount === 1 ? " person already found today's idol!" : " people already found today's idol!"}
-                </span>
-            )}
         </div>
     );
 };
