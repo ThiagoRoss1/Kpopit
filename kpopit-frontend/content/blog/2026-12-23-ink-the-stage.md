@@ -1,8 +1,8 @@
 ---
 title: Major Patch 2.0: Ink the Stage
-date: 2026-12-22
+date: 2026-12-23
 description: The biggest update yet: InkIt, a new look for every page and Idol XP.
-image: /blog/2026-12-22-ink-the-stage/banner.jpg
+image: /blog/2026-12-23-ink-the-stage/banner.jpg
 imageAlt: The Ink the Stage banner, Major Patch 2.0
 cover: patch-banner
 tag: Update
