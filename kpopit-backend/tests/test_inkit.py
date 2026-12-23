@@ -145,8 +145,8 @@ def matches_only(check, answer_id, others) -> bool:
 
 def test_answer_check_matches_the_frontend():
     """The same vector as tests/inkit/answerCheck.test.mjs."""
-    assert answer_check(42, "00ff") == {
-        "salt": "00ff", "hash": "a4818b44675e4485803cf94abb357f54cc0eb68812eaa513af32aed9cc73d2a7"}
+    assert answer_check(42, "00ff00ff00ff00ff00ff00ff00ff00ff") == {
+        "salt": "00ff00ff00ff00ff00ff00ff00ff00ff", "hash": "ed28337ab634a1fa4fa83bac4225d36d2c836c90146bb054d28fe78735ea1025"}
 
 
 def test_day_payload_carries_the_hashed_answer_with_a_new_salt_each_time(client, game):

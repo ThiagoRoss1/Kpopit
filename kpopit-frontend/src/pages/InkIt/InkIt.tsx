@@ -8,9 +8,9 @@ import {
     getDailyUserCount, getInkItCalendarDay, getInkItDaily, getUserPosition, getYesterdaysIdol, inkitDevFileUrl,
     postInkItFallbackPhoto, postInkItGuess, postInkItHint,
 } from "../../services/api";
-import type { IdolListItem, InkItAnswer, InkItAnswerCheck, InkItCalendarDay, InkItDay, InkItFiles, InkItGame, InkItGuess, YesterdayIdol } from "../../interfaces/gameInterfaces";
+import type { IdolListItem, InkItAnswer, AnswerCheck, InkItCalendarDay, InkItDay, InkItFiles, InkItGame, InkItGuess, YesterdayIdol } from "../../interfaces/gameInterfaces";
 import type { CardGranted } from "../../interfaces/albumInterfaces";
-import { isAnswer } from "../../features/inkit/answerCheck.ts";
+import { isAnswer } from "../../utils/answerCheck.ts";
 import { useInkIt } from "../../features/inkit/useInkIt.ts";
 import { fileUrl, onceByKey, type LayerUrls } from "../../features/inkit/layerLoader.ts";
 import { addDays, formatShort } from "../Calendar/calendarData";
@@ -66,7 +66,7 @@ interface DayData {
     /** The files the caller's round unlocks (stored paths). */
     files: InkItFiles;
     /** The hashed answer, to show a guess before the server confirms it. */
-    answerCheck?: InkItAnswerCheck;
+    answerCheck?: AnswerCheck;
     dayNumber: number | null;
     /** The challenge day guesses and hints are recorded on. */
     gameDate: string;
