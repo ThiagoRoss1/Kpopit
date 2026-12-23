@@ -1,14 +1,15 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { addGeneratedCodes, redeemTransferCode, fetchGameState, getActiveTransferCode } from '../services/api';
+import { addGeneratedCodes, redeemTransferCode, getActiveTransferCode, restoreSession } from '../services/api';
+import { applyRestoredSession } from '../utils/applyRestoredSession';
+import { clearModeKeys } from '../utils/gameStorage';
 import { encryptToken, decryptToken } from '../utils/tokenEncryption';
 import { safeReload } from '../utils/safeReload';
-import type { GeneratedCodes, GuessResponse, RedeemUserToken } from '../interfaces/gameInterfaces';
+import type { GeneratedCodes, RedeemUserToken } from '../interfaces/gameInterfaces';
 import type { AxiosError } from 'axios';
+import { useNow } from './useNow';
 
 export const useTransferDataLogic = () => {
-    const [generatedCodes, setGeneratedCodes] = useState<string | null>(null);
-    const [expiresAt, setExpiresAt] = useState<string | null>(null);
     const [redeemError, setRedeemError] = useState<string | null>(null);
 
     const queryClient = useQueryClient();
@@ -26,17 +27,9 @@ export const useTransferDataLogic = () => {
         staleTime: 1000 * 60 * 5,
     });
 
-    useEffect(() => {
-        if (activeCodeData?.transfer_code) {
-            setGeneratedCodes(activeCodeData.transfer_code);
-            setExpiresAt(activeCodeData.expires_at);
-           
-        } else if (activeCodeData && !activeCodeData.transfer_code) {
-            setGeneratedCodes(null);
-            setExpiresAt(null);
-
-        }
-    }, [activeCodeData]);
+    // The active code is the query's data; generating a code writes it there.
+    const generatedCodes = activeCodeData?.transfer_code || null;
+    const expiresAt = generatedCodes ? activeCodeData?.expires_at ?? null : null;
 
     const generateMutation = useMutation<GeneratedCodes>({
         mutationKey: ['generateCodes'],
@@ -46,12 +39,9 @@ export const useTransferDataLogic = () => {
             return addGeneratedCodes(decrypted);
         },
         onSuccess: (data) => {
-            setGeneratedCodes(data.transfer_code);  
-            setExpiresAt(data.expires_at);
-            queryClient.invalidateQueries({ queryKey: ['activeTransferCode'] }); // Refetch without the need to reload
-            
-            console.log("Generated Codes:", data.transfer_code);
-            console.log("Expires at:", data.expires_at);
+            queryClient.setQueryData(['activeTransferCode'], data);
+
+            if (import.meta.env.DEV) console.log("Generated code:", data.transfer_code, "expires at:", data.expires_at);
         }
     });
 
@@ -59,41 +49,18 @@ export const useTransferDataLogic = () => {
         mutationKey: ['redeemCode'],
         mutationFn: async (code) => redeemTransferCode(code),
         onSuccess: async (data) => {
-            const gameState = await fetchGameState(data.user_token);
-            console.log("Fetched game state after redeem:", gameState);
-
-            if (gameState && gameState.today_guesses_details) {
-                localStorage.setItem("todayGuessesDetails", JSON.stringify(gameState.today_guesses_details));
-                localStorage.setItem("animatedIdols", JSON.stringify(gameState.animated_idols || []));
-                localStorage.setItem("gameDate", gameState.game_date || "");
-                localStorage.setItem("gameComplete", String(gameState.game_complete || false));
-                localStorage.setItem("gameWon", String(gameState.game_won || false));
-                localStorage.setItem("guessedIdols", JSON.stringify(gameState.guessed_idols || []));
-
-                if (gameState.hints_revealed) {
-                    localStorage.setItem("hint1Revealed", JSON.stringify(gameState.hints_revealed.hint1 || false));
-                    localStorage.setItem("hint2Revealed", JSON.stringify(gameState.hints_revealed.hint2 || false));
-                }
-
-                if (gameState.show_hints) {
-                    localStorage.setItem("showHint1", JSON.stringify(gameState.show_hints.hint1 || false));
-                    localStorage.setItem("showHint2", JSON.stringify(gameState.show_hints.hint2 || false));
-                }
-
-                if (gameState.colorize_hints) {
-                    localStorage.setItem("colorize1", JSON.stringify(gameState.colorize_hints.hint1 || false));
-                    localStorage.setItem("colorize2", JSON.stringify(gameState.colorize_hints.hint2 || false));
-                }
-
-                const animatedIdols = gameState.today_guesses_details.map(
-                    (guess: GuessResponse) => guess.guessed_idol_data.idol_id
-                );
-                localStorage.setItem("animatedIdols", JSON.stringify(animatedIdols));
+            // The code's account replaces this device's day in every mode, not just Classic.
+            (["classic", "blurry", "pixelated", "inkit"] as const).forEach((mode) => clearModeKeys(localStorage, mode));
+            try {
+                applyRestoredSession(await restoreSession(data.user_token));
+            } catch (error) {
+                // With the keys cleared, each page restores its day from the server on load.
+                if (import.meta.env.DEV) console.warn("Could not restore the transferred day:", error);
             }
 
             const encrypted = await encryptToken(data.user_token);
             localStorage.setItem('userToken', encrypted);
-            console.log("Redeemed user token", data.user_token);
+            if (import.meta.env.DEV) console.log("Redeemed user token", data.user_token);
 
             safeReload();
         },
@@ -120,10 +87,12 @@ export const useTransferDataLogic = () => {
     const manipulatedDate = new Date();
     if (canManipulate) manipulatedDate.setDate(manipulatedDate.getDate() + 0);
 
-    const timeLeft = expiresAt ? Math.ceil((new Date(expiresAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24)) : null;
+    const now = useNow();
+    const timeLeft = expiresAt && now > 0 ? Math.ceil((new Date(expiresAt).getTime() - now) / (1000 * 60 * 60 * 24)) : null;
 
     const fetchActiveCodeWrapper = async () => {
-        await refetchActiveCode();
+        const result = await refetchActiveCode();
+        return result.data?.transfer_code || null;
     }
 
     return {

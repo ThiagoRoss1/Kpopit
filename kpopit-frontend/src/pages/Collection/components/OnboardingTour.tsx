@@ -68,7 +68,7 @@ const STEPS: readonly TourStep[] = [
         key: 'sticker',
         target: '.album-card-isolate, [data-treatment]',
         title: 'Your stickers',
-        body: 'Win Classic or Blurry to collect a sticker. Win again to level it up: Base → Gold → Holo. Tap any sticker to zoom in.',
+        body: 'Win a daily idol game to collect that idol\'s sticker. Win again to level it up: Base → Gold → Holo. Tap any sticker to zoom in.',
     },
     {
         key: 'done',
@@ -91,8 +91,8 @@ interface Rect {
     height: number;
 }
 
-function readRect(selector: string): Rect | null {
-    const el = document.querySelector(selector);
+function readRect(selector: string, doc: Document = document): Rect | null {
+    const el = doc.querySelector(selector);
 
     if (!el) return null;
 
@@ -166,8 +166,17 @@ export default function OnboardingTour({ night, onClose, onShowSticker }: Onboar
         setRect(step.target ? readRect(step.target) : null);
     }, [step.target]);
 
+    // First measure before paint, read through the tour's own node (a layout measurement);
+    // later ones come from resize events.
     useLayoutEffect(() => {
-        measure();
+        const doc = rootRef.current?.ownerDocument;
+        const view = doc?.defaultView;
+        if (!doc || !view) return;
+        setViewport({ w: view.innerWidth, h: view.innerHeight });
+        setRect(step.target ? readRect(step.target, doc) : null);
+    }, [step.target]);
+
+    useEffect(() => {
         window.addEventListener('resize', measure);
         return () => window.removeEventListener('resize', measure);
     }, [measure]);
@@ -194,9 +203,13 @@ export default function OnboardingTour({ night, onClose, onShowSticker }: Onboar
         rootRef.current?.focus();
     }, []);
 
-    // Keyboard: Esc skips, arrows/Enter navigate.
+    // Keyboard: Esc skips, arrows/Enter navigate. Enter on a button reached with Tab (Skip, Back)
+    // presses that button; a clicked button keeps focus without :focus-visible, so Enter stays Next.
     useEffect(() => {
         const onKey = (event: KeyboardEvent) => {
+            const target = event.target as HTMLElement;
+            if (event.key === 'Enter' && target instanceof HTMLButtonElement && target.matches(':focus-visible')) return;
+
             if (event.key === 'Escape') {
                 event.preventDefault();
                 finish();
@@ -339,7 +352,7 @@ export default function OnboardingTour({ night, onClose, onShowSticker }: Onboar
                             type="button"
                             onClick={goNext}
                             className={`collections-press h-8 w-20 cursor-pointer rounded-lg border-2 text-[11px] font-bold uppercase tracking-[0.04em] 
-                            transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon-pink active:translate-x-0.5 active:translate-y-0.5 ${
+                            transition-all duration-150 transform-gpu focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon-pink active:translate-x-0.5 active:translate-y-0.5 ${
                                 night
                                     ? 'border-neon-pink bg-neon-pink text-white shadow-[2px_2px_0px_rgba(255,51,153,0.5)] active:shadow-none'
                                     : 'border-ink bg-neon-pink text-white shadow-[2px_2px_0px_#0a0a0a] active:shadow-none'

@@ -1,23 +1,27 @@
 import "./PixelatedMode.css";
-import { AxiosError } from "axios";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Helmet } from "react-helmet-async";
 import { useSharedGameData } from "../../hooks/useSharedGameData";
 import { useGameMode } from "../../hooks/useGameMode";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import YesterdayLockedPill from "../../components/YesterdayLockedPill";
+import { isRateLimited, RATE_LIMIT_MESSAGE } from "../../utils/rateLimit";
+import { useToast } from "../../components/Toast/Toast";
 import { getPixelatedDailyAlbum, getPixelatedGuessAlbum, getAllAlbums, getYesterdaysAlbum, getUserPosition, getDailyUserCount, saveGameState}  from "../../services/api";
 import type { PixelatedGameData, AlbumSearchResult, PixelatedGuessDetail, YesterdayAlbum } from "../../interfaces/gameInterfaces";
 import { decryptToken } from "../../utils/tokenEncryption";
 import { resolveCdnUrl } from "../../utils/imageUrl";
 import PixelatedSearchBar from "../../components/Pixelated/PixelatedSearchBar";
-import PixelatedCanvas from "../../components/Pixelated/PixelatedCanvas";
+import PixelatedStage from "../../components/Pixelated/PixelatedStage";
 import PixelatedGuessGrid from "../../components/Pixelated/PixelatedGuessGrid";
-import PixelatedHints from "../../components/Pixelated/PixelatedHints";
 import PixelatedVictory from "../../components/Pixelated/PixelatedVictory";
 import {GetPixelLevel, PIXEL_LEVELS} from "../../utils/pixelLevels";
 import { WinnerExplosion } from "../../utils/confetti";
 import { useClearGameStorage } from "../../hooks/useClearGameStorage";
-import { safeReload } from "../../utils/safeReload";
+import { isNewGameDay, startFirstGameDay } from "../../utils/gameStorage";
+import { useServerDayRestore } from "../../hooks/useServerDayRestore";
+import { DAILY_REFETCH, useGameDay } from "../../contexts/game_day_context";
+import PageLoader from "../../components/Loading/PageLoader";
+import { ALL_ALBUMS_KEY, persistingFetch, readPersistedList } from "../../utils/persistedList";
 import { useIsLg } from "../../hooks/useIsDevice";
 import { useAllGameModes } from "../../hooks/useAllGameModes";
 import { BarChart3 } from "lucide-react";
@@ -26,9 +30,10 @@ import StatsText from "../../components/buttons/modals/StatsContent";
 import TransferDataText from "../../components/buttons/modals/TransferDataContent";
 import ImportDataText from "../../components/buttons/modals/ImportDataContent";
 import ExportDataText from "../../components/buttons/modals/ExportDataContent";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 
 const REVEAL_LEVEL = PIXEL_LEVELS[PIXEL_LEVELS.length - 1];
+
 
 function PixelatedMode() {
     const gameMode = useGameMode();
@@ -36,17 +41,18 @@ function PixelatedMode() {
     const [currentGuess, setCurrentGuess] = useState<string>("");
     const [selectedAlbum, setSelectedAlbum] = useState<AlbumSearchResult | null>(null);
     const [guesses, setGuesses] = useState<PixelatedGuessDetail[]>([]);
+    const toast = useToast();
     const [endGame, setEndGame] = useState<boolean>(false);
     const [showVictory, setShowVictory] = useState<boolean>(false);
     const [dayChecked, setDayChecked] = useState<boolean>(false);
     const [confetti, setConfetti] = useState<boolean>(false);
     const [attempts, setAttempts] = useState<number>(0);
     const [sessionRestored, setSessionRestored] = useState<number>(0);
+    const submittingRef = useRef(false);
     const [showModal, setShowModal] = useState<null | "stats" | "transfer-data" | "import-data" | "export-data">(null);
-    const [zoom, setZoom] = useState<"closed" | "open" | "closing">("closed");
-    const touchStartRef = useRef<{ x: number; y: number } | null>(null);
 
-    const { initUser, decryptedTokenRef, isInitialized, queryClient, userStatsData, transferData } = useSharedGameData();
+    const { userToken, initUser, decryptedTokenRef, isInitialized, queryClient, userStatsData, transferData } = useSharedGameData();
+    const { day, onNewDay } = useGameDay();
     const { clearPixelated } = useClearGameStorage();
 
     const isLg = useIsLg();
@@ -71,7 +77,7 @@ function PixelatedMode() {
     }, [isCorrect, endGame, guesses.length]);
 
     const dailyUserCount = useQuery({
-        queryKey: ["dailyUserCount", gameMode],
+        queryKey: ["dailyUserCount", gameMode, day],
         queryFn: getDailyUserCount,
         staleTime: 1000 * 60 * 5,
         refetchOnWindowFocus: false,
@@ -79,57 +85,61 @@ function PixelatedMode() {
 
     const {
         data: pixelatedGameData,
-        isLoading: isLoadingPixelatedGameData,
         isError: isErrorPixelatedGameData,
-        error: pixelatedGameDataError,
+        refetch: refetchPixelatedGameData,
     } = useQuery<PixelatedGameData>({
-        queryKey: ["pixelatedDailyAlbum", gameMode],
+        queryKey: ["pixelatedDailyAlbum", gameMode, day],
         queryFn: getPixelatedDailyAlbum,
-        enabled: isInitialized || !!decryptedTokenRef.current,
+        enabled: isInitialized,
         staleTime: 1000 * 60 * 60 * 4,
-        refetchOnWindowFocus: false,
-        placeholderData: (previousData) => previousData,
+        ...DAILY_REFETCH,
     });
 
-    const { data: allAlbumsData, isLoading: isLoadingAllAlbums } = useQuery<AlbumSearchResult[]>({
+    const { data: allAlbumsData, isError: isErrorAllAlbums, refetch: refetchAllAlbums } = useQuery<AlbumSearchResult[]>({
         queryKey: ["allAlbums"],
-        queryFn: getAllAlbums,
+        queryFn: persistingFetch(ALL_ALBUMS_KEY, getAllAlbums),
+        // Last visit's copy shows at once and counts as stale, so each visit refreshes it once.
+        initialData: () => readPersistedList<AlbumSearchResult>(ALL_ALBUMS_KEY),
+        initialDataUpdatedAt: 0,
         staleTime: 1000 * 60 * 60 * 24 * 5,
         gcTime: 1000 * 60 * 60 * 24 * 6,
         refetchOnWindowFocus: false,
     });
 
     const { data: yesterdayAlbumData } = useQuery<YesterdayAlbum>({
-        queryKey: ["yesterdaysAlbum"],
+        queryKey: ["yesterdaysAlbum", day],
         queryFn: getYesterdaysAlbum,
         staleTime: 1000 * 60 * 60 * 24,
         refetchOnWindowFocus: false,
     });
 
-    const yesterdayAlbum = yesterdayAlbumData?.past_album_id ? yesterdayAlbumData.album_name : null;
-    const yesterdayAlbumCover = yesterdayAlbumData?.cover_path ?? null;
-    const yesterdayAlbumArtist = yesterdayAlbumData?.artist ?? null;
+    const yesterdayPick = yesterdayAlbumData?.locked ? undefined : yesterdayAlbumData;
+    const yesterdayAlbum = yesterdayPick?.past_album_id ? yesterdayPick.album_name : null;
+    const yesterdayAlbumCover = yesterdayPick?.cover_path ?? null;
+    const yesterdayAlbumArtist = yesterdayPick?.artist ?? null;
 
+    const serverDate = pixelatedGameData?.server_date;
+
+    // First visit: nothing to reset, just record today (while rendering, so the restore below runs now).
+    if (serverDate) startFirstGameDay(localStorage, "pixelated", serverDate);
+    useServerDayRestore("pixelated", serverDate, initUser);
+
+    // New day: drop yesterday's local state and remount on the new day (no page reload).
     useEffect(() => {
-        if (!pixelatedGameData?.server_date) return;
+        if (!serverDate || !isNewGameDay(localStorage, "pixelated", serverDate)) return;
+        if (import.meta.env.DEV) console.log("New day detected, clearing pixelated cache.");
+        clearPixelated();
+        localStorage.setItem("pixelatedGameDate", serverDate);
+        onNewDay(serverDate);
+    }, [serverDate, clearPixelated, sessionRestored, onNewDay]);
 
-        const serverDate = pixelatedGameData.server_date;
-        const lastGameDate = localStorage.getItem("pixelatedGameDate");
-
-        if (lastGameDate !== serverDate) {
-            console.log("New day detected, clearing pixelated cache.");
-            clearPixelated();
-
-            setGuesses([]);
-            setAttempts(0);
-
-            localStorage.setItem("pixelatedGameDate", serverDate);
-
-            safeReload();
-            return;
-        }
-
-        console.log("Same day, restoring pixelated cache.");
+    // Same day: restore the cached game once per server date / session restore, while rendering
+    // (React's "adjust state when a value changes"), so no effect has to copy storage into state.
+    const restoreKey = serverDate ? `${serverDate}#${sessionRestored}` : null;
+    const [restoredKey, setRestoredKey] = useState<string | null>(null);
+    if (serverDate && restoreKey !== restoredKey && !isNewGameDay(localStorage, "pixelated", serverDate)) {
+        setRestoredKey(restoreKey);
+        if (import.meta.env.DEV) console.log("Same day, restoring pixelated cache.");
 
         const cachedGuesses = localStorage.getItem("pixelatedGuessesDetails");
         const gameComplete = localStorage.getItem("pixelatedGameComplete");
@@ -153,8 +163,9 @@ function PixelatedMode() {
             }
         }
         setDayChecked(true);
-        setConfetti(confettiShown);
-    }, [pixelatedGameData, clearPixelated, sessionRestored]);
+        // A game that was already over when the page opened never replays its confetti.
+        setConfetti(confettiShown || gameComplete === "true");
+    }
 
     const guessMutation = useMutation({
         mutationFn: getPixelatedGuessAlbum,
@@ -175,11 +186,12 @@ function PixelatedMode() {
         },
         onError: (error) => {
             console.error("Error submitting pixelated guess:", error);
+            if (isRateLimited(error)) toast.show(RATE_LIMIT_MESSAGE);
         },
     });
 
     const userPosition = useQuery({
-        queryKey: ["pixelatedUserPosition", gameMode],
+        queryKey: ["pixelatedUserPosition", gameMode, day],
         queryFn: async () => getUserPosition((await initUser()) || ""),
         enabled: isInitialized,
         refetchOnWindowFocus: false,
@@ -202,7 +214,7 @@ function PixelatedMode() {
     const handleSubmit = useCallback(async () => {
         const { selectedAlbum, pixelatedGameData, guesses, attempts, guessMutation } = stableDataRef.current;
 
-        if (!selectedAlbum || !pixelatedGameData || guessMutation.isPending) return;
+        if (!selectedAlbum || !pixelatedGameData || submittingRef.current || guessMutation.isPending) return;
 
         const gameDate = pixelatedGameData.server_date;
 
@@ -213,6 +225,17 @@ function PixelatedMode() {
         }
 
         const guessCorrect = selectedAlbum.id === pixelatedGameData.answer_id;
+        submittingRef.current = true;
+        let token: string;
+
+        try {
+            const encrypted = localStorage.getItem("userToken") || "";
+            token = decryptedTokenRef.current || await decryptToken(encrypted);
+        } catch (error) {
+            submittingRef.current = false;
+            console.error("Could not prepare the guess:", error);
+            return;
+        }
 
         const localGuessResult: PixelatedGuessDetail = {
             album_id: selectedAlbum.id,
@@ -230,14 +253,15 @@ function PixelatedMode() {
         localStorage.setItem("pixelatedGameComplete", guessCorrect ? "true" : "false");
         localStorage.setItem("pixelatedGameWon", guessCorrect ? "true" : "false");
 
-        const encrypted = localStorage.getItem("userToken") || "";
-        const token = decryptedTokenRef.current || (await decryptToken(encrypted));
-
         guessMutation.mutate({
             album_id: selectedAlbum.id,
             current_attempt: attempts + 1,
             game_date: gameDate,
             user_token: token,
+        }, {
+          onSettled: () => {
+            submittingRef.current = false;
+          },
         });
 
         setCurrentGuess("");
@@ -260,26 +284,16 @@ function PixelatedMode() {
     const userCount = dailyUserCount?.data?.user_count ?? 0;
     const winningGuess = guesses.find((g) => g.guess_correct);
 
-    // Loading / error states
-    if ((isLoadingPixelatedGameData || isLoadingAllAlbums || !isInitialized) && !pixelatedGameData) {
-        return (
-            <div className="fixed inset-0 z-100 flex w-full h-screen bg-black justify-center items-center">
-                <span className="text-white animate-pulse">Loading Kpopit...</span>
-            </div>
-        );
+    // One loader until the game, its day check and the album list are all in; then the page renders whole.
+    if (!pixelatedGameData || !dayChecked || !allAlbumsData) {
+        const listError = isErrorAllAlbums && !allAlbumsData;
+        const retry = () => {
+            if (userToken.isError) userToken.refetch();
+            if (isErrorPixelatedGameData) refetchPixelatedGameData();
+            if (listError) refetchAllAlbums();
+        };
+        return <PageLoader error={isErrorPixelatedGameData || userToken.isError || listError} onRetry={retry} />;
     }
-
-    if (isErrorPixelatedGameData || !pixelatedGameData) {
-        const error = pixelatedGameDataError as AxiosError;
-        console.error("Error loading Pixelated Mode data:", error?.response?.data || error?.message);
-        return (
-            <div className="fixed inset-0 z-100 flex w-full h-screen bg-black justify-center items-center">
-                <span className="text-white animate-pulse">Error loading Kpopit. Please try again later.</span>
-            </div>
-        );
-    }
-
-    if (!dayChecked) return null;
 
     const coverUrl = resolveCdnUrl(pixelatedGameData.cover_path);
 
@@ -293,7 +307,7 @@ function PixelatedMode() {
             hover:brightness-110 hover:cursor-pointer hover:scale-105 active:translate-y-1 active:shadow-[0_1px_0_var(--color-ink)]
             focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
         >
-            <BarChart3 className="w-5 h-5 sm:w-6 sm:h-6" />
+            <BarChart3 className="size-5 sm:size-6" />
         </button>
     );
 
@@ -308,26 +322,11 @@ function PixelatedMode() {
 
     return (
         <>
-            <Helmet>
-                <title>KpopIt Pixelated - K-pop Album Cover Guessing Game</title>
-                <meta name="description" content="Guess today's K-pop album from its pixelated cover art in KpopIt's daily Pixelated mode." />
-                <link rel="canonical" href={`https://kpopit.net/pixelated`} />
-                <meta property="og:title" content="KpopIt Pixelated - K-pop Album Cover Guessing Game" />
-                <meta property="og:description" content="Guess today's K-pop album from its pixelated cover art in KpopIt's daily Pixelated mode." />
-            </Helmet>
-
+            {toast.node}
             <div className="pixelmode min-h-full w-full">
                 <div className="pixelmode__bg" aria-hidden="true">
                     <div className="pixelmode__margin" />
                 </div>
-
-                {/* Mobile zoom backdrop */}
-                {zoom !== "closed" && (
-                    <div
-                        className={`fixed inset-0 z-40 bg-black/60 ${zoom === "closing" ? "pixel-zoom-backdrop-out" : "pixel-zoom-backdrop-in"}`}
-                        onTouchEnd={() => setZoom((z) => (z === "open" ? "closing" : z))}
-                    />
-                )}
 
                 <div className={`mx-auto max-w-340 px-4 zm:px-6 sm:px-12 md:px-20 lg:px-10 ${isLg ? "py-10" : "py-4"}`}>
                     <div className={`flex flex-col lg:flex-row gap-4 lg:gap-10 ${isLg ? "items-start" : "items-center"}`}>
@@ -338,7 +337,7 @@ function PixelatedMode() {
                                 to="/"
                                 className="inline-block bg-transparent border-0 p-0 cursor-pointer hover:scale-105
                                 transition-all duration-500 transform-gpu">
-                                <h1 className="text-5xl font-bold text-neon-pink leading-tight">
+                                <h1 className="text-5xl/tight font-bold text-neon-pink">
                                     <span
                                         className="kpop-part"
                                         style={{ '--kpop-color': 'var(--color-neon-pink)' } as React.CSSProperties}
@@ -358,102 +357,14 @@ function PixelatedMode() {
                         </div>  
                         )}
                         
-                        {/* ── LEFT: album sleeve + vinyl + hints ── */}
-                        <div className="flex flex-col w-full lg:w-1/2 xl:w-160">
-                                <div
-                                    className={`pixel-stage relative w-full h-70 xxs:h-75 xs:h-80 xm:h-85 zm:h-95 sm:h-100 md:h-110 xl:h-130 mx-auto select-none
-                                    ${zoom !== "closed" ? "z-50" : ""}`}
-                                >
-                                    {/* Vinyl disc */}
-                                    <div
-                                        className={`absolute flex left-1/2 -translate-x-[35%] xs:-translate-x-[30%] top-5 w-55 zm:-translate-x-[30%]
-                                        xxs:w-60 xs:w-65 xm:w-70 zm:w-76 sm:w-80 md:-translate-x-[25%] md:top-3 md:w-90 lg:-translate-x-[2%] lg:left-32 lg:w-90 xl:translate-x-[5%] xl:left-36 xl:w-110 aspect-square z-1
-                                        transition-opacity duration-300 ${zoom === "open" ? "opacity-0" : "opacity-100"}`}
-                                    >
-                                        <div className="pixel-vinyl">
-                                            <div className="pixel-vinyl__spin">
-                                                <div className="pixel-vinyl__label overflow-hidden">
-                                                    <PixelatedCanvas
-                                                        imageUrl={coverUrl ?? undefined}
-                                                        blockSize={blockSize}
-                                                        alt="Pixelated album cover"
-                                                        className="w-full h-full object-cover block rounded-full"
-                                                    />
-                                                </div>
-                                            </div>
-                                            <div className="pixel-vinyl__light" />
-                                            <div className="pixel-vinyl__hole" />
-                                        </div>
-                                    </div>
-
-                                    {/* Sleeve */}
-                                    <div
-                                        className={`pixel-sleeve absolute flex z-2 bg-ink border-2 border-cream -rotate-4 left-1/2 -translate-x-[55%] xs:-translate-x-[65%] top-[2%] w-55 h-65 xxs:w-60 xxs:h-70 xs:w-65 xs:h-75 xm:w-70 xm:h-80 zm:w-76 zm:h-86
-                                        shadow-[0_14px_30px_rgba(0,0,0,0.35),0_4px_10px_rgba(0,0,0,0.2)] rounded-2xl rounded-b-3xl
-                                        sm:w-80 sm:h-90 md:-translate-x-[60%] md:w-90 md:h-100 lg:left-0 lg:translate-x-0 lg:w-90 lg:h-100 xl:w-110 xl:h-120
-                                        ${zoom === "open" ? "pixel-sleeve-zoom-in" : zoom === "closing" ? "pixel-sleeve-zoom-out" : ""}`}
-                                        onTouchStart={(e) => {
-                                            const t = e.touches[0];
-                                            if (t) touchStartRef.current = { x: t.clientX, y: t.clientY };
-                                        }}
-                                        onTouchEnd={(e) => {
-                                            if (isLg || !window.matchMedia("(orientation: portrait)").matches) return;
-                                            const start = touchStartRef.current;
-                                            touchStartRef.current = null;
-                                            const t = e.changedTouches[0];
-                                            if (!start || !t) return;
-                                            if (Math.hypot(t.clientX - start.x, t.clientY - start.y) > 10) return;
-                                            e.stopPropagation();
-                                            setZoom((z) => (z === "open" ? "closing" : "open"));
-                                        }}
-                                        onAnimationEnd={(e) => {
-                                            if (e.animationName === "pixelSleeveZoomOut") setZoom("closed");
-                                        }}
-                                    >
-                                        <div className="relative flex items-center justify-center p-4 w-full h-fit">
-                                            <span className="pixel-washi absolute top-0 -left-6 w-[22%] h-5.5 z-4 rotate-[-34.8deg]" />
-                                            <span className="pixel-washi absolute top-0 -right-6 w-[22%] h-5.5 z-5 rotate-[34.8deg]" />
-
-                                            {/* Cover */}
-                                            <div className="relative w-full aspect-square rounded-xl overflow-hidden flex flex-col bg-transparent">
-                                                <PixelatedCanvas
-                                                    imageUrl={coverUrl ?? undefined}
-                                                    blockSize={blockSize}
-                                                    alt="Pixelated album cover"
-                                                    className="w-full h-full object-cover block"
-                                                />
-                                                {!endGame && (
-                                                    <div className="absolute inset-0 z-1 flex items-center justify-center font-bold text-white/40
-                                                        mix-blend-overlay pointer-events-none text-[clamp(56px,15vw,120px)] [text-shadow:0_4px_20px_rgba(0,0,0,0.5)]">
-                                                        {guesses.length === 0 ? "?" : ""}
-                                                    </div>
-                                                )}
-                                                {/* Corner brackets */}
-                                                <span className="absolute top-2.5 left-2.5 w-3.5 h-3.5 z-3 pointer-events-none border-l-2 border-t-2 border-white/55" />
-                                                <span className="absolute top-2.5 right-2.5 w-3.5 h-3.5 z-3 pointer-events-none border-r-2 border-t-2 border-white/55" />
-                                                <span className="absolute bottom-2.5 left-2.5 w-3.5 h-3.5 z-3 pointer-events-none border-l-2 border-b-2 border-white/55" />
-                                                <span className="absolute bottom-2.5 right-2.5 w-3.5 h-3.5 z-3 pointer-events-none border-r-2 border-b-2 border-white/55" />
-                                            </div>
-                                        </div>
-
-                                        <div className="absolute left-0 right-0 bottom-4 z-3 justify-center items-center text-center text-white text-xl xs:text-2xl leading-none
-                                            tracking-[0.02em] font-['Caveat',cursive] [text-shadow:0_2px_8px_rgba(0,0,0,0.6)]">
-                                            Guess the album
-                                        </div>
-                                    </div>
-                                </div>
-
-                                {!endGame && (
-                                    <div className="mt-2 lg:mt-6 flex items-center justify-center">
-                                        <PixelatedHints
-                                            guessCount={guesses.length}
-                                            releaseYear={pixelatedGameData.release_year}
-                                            artistName={pixelatedGameData.group_name}
-                                        />
-                                    </div>
-                                )}
-                       
-                        </div>
+                        <PixelatedStage
+                            coverUrl={coverUrl ?? undefined}
+                            blockSize={blockSize}
+                            guessCount={guesses.length}
+                            gameEnded={endGame}
+                            releaseYear={pixelatedGameData.release_year}
+                            artistName={pixelatedGameData.group_name}
+                        />
 
                         {/* ── RIGHT: title - if lg (1024px +), search, status, guesses ── */}
                         <div className="flex-1 min-w-0 w-full">
@@ -465,7 +376,7 @@ function PixelatedMode() {
                                             className="inline-block bg-transparent border-0 p-0 cursor-pointer hover:scale-105
                                             transition-all duration-500 transform-gpu"
                                         >
-                                            <h1 className="text-5xl font-bold text-neon-pink leading-tight">
+                                            <h1 className="text-5xl/tight font-bold text-neon-pink">
                                                 <span
                                                     className="kpop-part"
                                                     style={{ '--kpop-color': 'var(--color-neon-pink)' } as React.CSSProperties}
@@ -494,13 +405,14 @@ function PixelatedMode() {
                             {!endGame && (
                                 <div className="flex justify-center mb-3">
                                     <PixelatedSearchBar
-                                        allAlbums={allAlbumsData ?? []}
+                                        allAlbums={allAlbumsData}
                                         value={currentGuess}
                                         onAlbumSelect={handleAlbumSelect}
                                         onAlbumSelectId={handleAlbumSelectId}
                                         onSubmit={handleSubmit}
                                         excludedAlbums={excludedIds}
                                         disabled={isCorrect || endGame}
+                                        submitting={guessMutation.isPending}
                                     />
                                 </div>
                             )}
@@ -526,13 +438,24 @@ function PixelatedMode() {
 
                             {!showVictory && yesterdayAlbum && yesterdayAlbumArtist && yesterdayAlbumCover && (
                                 <div className="w-full flex flex-col items-center justify-center mt-10 lg:mt-20">
-                                    <span className="font-['Caveat',cursive] text-xl sm:text-2xl leading-tight">
+                                    <span className="font-caveat text-xl/tight sm:text-2xl">
                                         <span className="text-ink/70">
                                             Yesterday's album was
                                         </span>{" "}
                                         <span className="text-neon-pink font-bold [text-shadow:1.2px_1.2px_2px_rgba(0,0,0,0.6),0_0_4px_rgba(255,51,153,1)]">
                                             {yesterdayAlbum}
                                         </span>
+                                    </span>
+                                </div>
+                            )}
+
+                            {!showVictory && yesterdayAlbumData?.locked && (
+                                <div className="w-full flex flex-col items-center justify-center mt-10 lg:mt-20">
+                                    <span className="font-caveat text-xl/tight sm:text-2xl">
+                                        <span className="text-ink/70">
+                                            Yesterday's album was
+                                        </span>{" "}
+                                        <YesterdayLockedPill mode="pixelated" date={yesterdayAlbumData.yesterdays_pick_date} dayNumber={yesterdayAlbumData.day_number} />
                                     </span>
                                 </div>
                             )}
@@ -546,9 +469,12 @@ function PixelatedMode() {
                     {endGame && isCorrect && showVictory && winningGuess && (
                         <div className="mt-25">
                             <PixelatedVictory
+                                albumId={winningGuess.album_id}
+                                yesterdayLocked={yesterdayAlbumData?.locked ? yesterdayAlbumData : undefined}
                                 albumName={winningGuess.album_name}
                                 groupName={pixelatedGameData.group_name}
                                 coverPath={pixelatedGameData.cover_path}
+                                yesterdayAlbumId={yesterdayPick?.past_album_id ?? null}
                                 yesterdayAlbum={yesterdayAlbum}
                                 yesterdayAlbumCover={yesterdayAlbumCover}
                                 yesterdayAlbumArtist={yesterdayAlbumArtist}

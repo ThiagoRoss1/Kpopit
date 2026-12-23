@@ -3,11 +3,13 @@ import { AnimatePresence, motion } from "motion/react";
 import type { AlbumSearchResult } from "../../interfaces/gameInterfaces";
 import { resolveCdnUrl } from "../../utils/imageUrl";
 import SearchIcon from "../../assets/icons/magnifying-glass-fill.svg";
+import Img from "../Img";
 
 interface PixelatedSearchBarProps {
   allAlbums: AlbumSearchResult[];
   value: string;
   disabled?: boolean;
+  submitting?: boolean;
   excludedAlbums?: number[];
   onAlbumSelect: (text: string) => void;
   onAlbumSelectId?: (album: AlbumSearchResult) => void;
@@ -18,7 +20,7 @@ interface PixelatedSearchBarProps {
 const formatDisplayName = (album: AlbumSearchResult) => `${album.name} (${album.group_name})`;
 
 const PixelatedSearchBar = (props: PixelatedSearchBarProps) => {
-  const { allAlbums, value, disabled, excludedAlbums, onAlbumSelect, onAlbumSelectId, onSubmit, onClose } = props;
+  const { allAlbums, value, disabled, submitting, excludedAlbums, onAlbumSelect, onAlbumSelectId, onSubmit, onClose } = props;
 
   const [suggestions, setSuggestions] = useState<AlbumSearchResult[]>([]);
   const [showList, setShowList] = useState<boolean>(false);
@@ -86,7 +88,7 @@ const PixelatedSearchBar = (props: PixelatedSearchBarProps) => {
   };
 
   const submit = () => {
-    if (!disabled && selectedAlbum) {
+    if (!disabled && !submitting && selectedAlbum) {
       onSubmit?.();
       setShowList(false);
       setSelectedAlbum(null);
@@ -119,14 +121,15 @@ const PixelatedSearchBar = (props: PixelatedSearchBarProps) => {
             />
             <button
               type="button"
+              aria-label="Guess"
               onClick={submit}
-              disabled={disabled || !selectedAlbum}
+              disabled={disabled || submitting || !selectedAlbum}
               className="flex items-center gap-1.5 w-14.5 h-11 px-4 sm:px-4 p-2 rounded-full font-bold 
-              bg-neon-pink border-b-2 border-ink shadow-[0_4px_0_var(--color-ink)] firefox:shadow-none firefox:drop-shadow-[0_4px_0_var(--color-ink)] firefox:active:drop-shadow-[0_1px_0_var(--color-ink)] transition-all duration-150
+              bg-neon-pink border-b-2 border-ink shadow-[0_4px_0_var(--color-ink)] firefox:shadow-none firefox:drop-shadow-[0_4px_0_var(--color-ink)] firefox:active:drop-shadow-[0_1px_0_var(--color-ink)] transition-all duration-150 transform-gpu
                 hover:brightness-110 hover:cursor-pointer active:translate-y-1 active:shadow-[0_1px_0_var(--color-ink)]
                 disabled:opacity-50 disabled:pointer-events-none"
             >
-              <img src={SearchIcon} alt="Search Icon" aria-hidden="true" className="w-full h-full" draggable={false} />
+              <Img src={SearchIcon} alt="" aria-hidden="true" className="size-full" draggable={false} />
             </button>
 
             <AnimatePresence>
@@ -140,19 +143,24 @@ const PixelatedSearchBar = (props: PixelatedSearchBarProps) => {
                     searchbar-scroll border-2 border-ink/60 bg-[#fffaf3] shadow-[0_10px_30px_rgba(0,0,0,0.18)] z-50 max-h-60 sm:max-h-72 transform-gpu"
                 >
                   {suggestions.map((album) => (
+                    // Hover moves the inner row, never the li: a moving hit area loops hover on WebKit.
                     <motion.li
                       key={album.id}
                       onClick={() => handleSuggestionClick(album)}
-                      whileHover={{ x: 4 }}
+                      whileHover="hover"
+                      className="group select-none cursor-pointer border-b border-ink/10 last:border-b-0"
+                    >
+                    <motion.div
+                      variants={{ hover: { x: 4 } }}
                       transition={{ type: "spring", stiffness: 300, damping: 25 }}
-                      className="relative px-3 py-2.5 select-none cursor-pointer transition-colors duration-150 transform-gpu
-                        hover:bg-neon-pink/20 flex gap-3 items-center text-ink border-b border-ink/10 last:border-b-0"
+                      className="relative px-3 py-2.5 transition-colors duration-150 transform-gpu
+                        group-hover:bg-neon-pink/20 flex gap-3 items-center text-ink"
                     >
                       {album.cover_path && (
-                        <img
+                        <Img
                           src={resolveCdnUrl(album.cover_path) ?? undefined}
                           alt=""
-                          className="w-12 h-12 object-cover rounded-full border-2 border-ink shrink-0"
+                          className="size-12 object-cover rounded-full border-2 border-ink shrink-0"
                           loading="eager"
                           draggable={false}
                         />
@@ -163,6 +171,7 @@ const PixelatedSearchBar = (props: PixelatedSearchBarProps) => {
                           {album.group_name}
                         </span>
                       </p>
+                    </motion.div>
                     </motion.li>
                   ))}
                 </motion.ul>

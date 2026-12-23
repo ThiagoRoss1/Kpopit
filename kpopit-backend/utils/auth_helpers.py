@@ -1,10 +1,10 @@
 import os
 import re
 import jwt
-from dotenv import load_dotenv
+from utils.env import load_local_env
 from email_validator import validate_email as validate_email_format, EmailNotValidError
 
-load_dotenv()
+load_local_env()
 
 JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY")
 if not JWT_SECRET_KEY or len(JWT_SECRET_KEY) < 32:
@@ -15,16 +15,23 @@ _UUID_REGEX = re.compile(
     re.IGNORECASE
 )
 
+# Header for the routes keyed by the anonymous token itself (stats, rank, game state, transfer):
+# the token stays out of URLs and access logs, and a logged-in Bearer header can't replace it.
+USER_TOKEN_HEADER = "X-User-Token"
+
+
+def user_token_from_header(req, path_token: str | None = None) -> str | None:
+    """The X-User-Token value, else the legacy /<user_token> path segment; None when both are blank.
+    The path form stays for one release (deploy window, long-open tabs); the header wins."""
+    return (req.headers.get(USER_TOKEN_HEADER) or "").strip() or (path_token or "").strip() or None
+
+
 def _is_uuid(value: str) -> bool:
     return bool(_UUID_REGEX.match(value))
 
 def decode_jwt(token: str, expected_type: str) -> dict | None:
-    """
-    Decode and validate a JWT.
-    Pins algorithm to HS256 only — prevents alg=none and RS256 confusion attacks.
-    Validates the 'type' claim to prevent token substitution (access vs refresh).
-    Returns the payload dict on success, None on any failure.
-    """
+    """Decode a JWT; returns the payload, or None on any failure.
+    Pins HS256 (no alg=none / RS256 confusion) and checks the 'type' claim (access vs refresh)."""
     try:
         payload = jwt.decode(token, JWT_SECRET_KEY, algorithms=["HS256"])
         if payload.get("type") != expected_type:
@@ -39,32 +46,25 @@ def decode_jwt(token: str, expected_type: str) -> dict | None:
         return None
     
 def detect_user(req) -> dict:
-    """
-    Parse the Authorization header and return a standardized identity dict.
-
-    Returns one of:
-      {"source": "jwt", "user_id": int, "token": str, "username": str,
-       "is_admin": bool, "is_authenticated": True, "payload": dict}
-      {"source": "anonymous", "user_id": None, "token": str,
-       "is_admin": False, "is_authenticated": False}
-      {"source": "none",      "user_id": None, "token": None,
-       "is_admin": False, "is_authenticated": False}
-
-    Does NOT touch the database. Callers needing user_id for anonymous users
-    must resolve it from the DB using the returned token.
-    """
+    """Classify the Authorization header without touching the database. `source` is "jwt" (with
+    user_id, username, is_admin, payload), "anonymous" (bare UUID in `token`; callers resolve the
+    user_id), "none" (no header) or "invalid" (anything else, e.g. an expired/forged Bearer token).
+    Every result also carries is_admin and is_authenticated."""
     auth_header = req.headers.get("Authorization", "").strip()
 
     if not auth_header:
         return _no_auth()
 
-    if auth_header.startswith("Bearer "):
-        raw_token = auth_header[7:]
+    parts = auth_header.split(maxsplit=1)
+    if parts and parts[0].lower() == "bearer":
+        raw_token = parts[1] if len(parts) == 2 else ""
 
         payload = decode_jwt(raw_token, expected_type="access")
 
         if payload is None:
-            return _no_auth()
+            # A token was sent but is expired/forged: not the same as no auth. Callers answer 401
+            # so the client refreshes instead of being served (and caching) anonymous data.
+            return {**_no_auth(), "source": "invalid"}
         
         return {
             "source": "jwt",
@@ -85,7 +85,7 @@ def detect_user(req) -> dict:
             "is_authenticated": False,
         }
 
-    return _no_auth()
+    return {**_no_auth(), "source": "invalid"}
 
 def _no_auth() -> dict:
     return {
@@ -134,10 +134,14 @@ def validate_and_normalize_email(email: str) -> str | None:
     
 def validate_password(password: str) -> str | None:
     """Returns None if valid, error string otherwise."""
-    if not password or len(password) < 8:
+    if not isinstance(password, str) or len(password) < 8:
         return "Password must be at least 8 characters."
     # bcrypt runs a cost-12 hash on the input; cap length so an unauthenticated
     # attacker cannot trigger multi-second hashes via giant password payloads.
     if len(password) > 128:
         return "Password must be at most 128 characters."
+    try:
+        password.encode()
+    except UnicodeEncodeError:
+        return "Password contains unsupported characters."
     return None

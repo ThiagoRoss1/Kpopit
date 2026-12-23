@@ -5,6 +5,9 @@ import GuessRow from "./GuessRow";
 interface GuessGridProps {
     guesses: GuessResponse<Partial<FeedbackData>>[];
     onAnimationComplete?: () => void;
+    /** Remember animated rows in localStorage (today's game). A calendar day keeps them in memory,
+     *  counting the rows it opened with as played, so a reload doesn't replay the last one. */
+    persist?: boolean;
 }
 
 const getStoredAnimatedIdols = (): Set<number> => {
@@ -20,9 +23,9 @@ const getStoredAnimatedIdols = (): Set<number> => {
 }
 
 const GuessGrid = (props: GuessGridProps) => {
-    const { guesses, onAnimationComplete } = props;
+    const { guesses, onAnimationComplete , persist = true } = props;
 
-    const [animatedIdols, setAnimatedIdols] = useState<Set<number>>(getStoredAnimatedIdols());
+    const [animatedIdols, setAnimatedIdols] = useState<Set<number>>(() => (persist ? getStoredAnimatedIdols() : new Set(guesses.map((guess) => guess.guessed_idol_data.idol_id))));
 
     const handleIdolAnimated = (idolId: number) => {
         setAnimatedIdols(prev => {
@@ -30,7 +33,7 @@ const GuessGrid = (props: GuessGridProps) => {
 
             const updated = new Set(prev);
             updated.add(idolId);
-            localStorage.setItem("blurryAnimatedIdols", JSON.stringify(Array.from(updated)));
+            if (persist) localStorage.setItem("blurryAnimatedIdols", JSON.stringify(Array.from(updated)));
 
             return updated;
         });
@@ -64,5 +67,5 @@ export default React.memo(GuessGrid, (prev, next) => {
     const prevLast = prev.guesses[prev.guesses.length - 1];
     const nextLast = next.guesses[next.guesses.length - 1];
 
-    return prevLast?.guessed_idol_data.idol_id === nextLast?.guessed_idol_data.idol_id;
+    return prevLast === nextLast;
 });

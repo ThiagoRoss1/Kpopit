@@ -5,6 +5,8 @@ interface PixelatedHintsProps {
     guessCount: number;
     releaseYear: number;
     artistName: string;
+    /** Keep the opened sleeves in localStorage (today's game). A calendar day keeps them in memory. */
+    persist?: boolean;
 }
 
 type HintId = "year" | "artist";
@@ -25,10 +27,10 @@ const HINTS: HintDef[] = [
     { id: "artist", sleeve: "artist", label: "Artist", korean: "가수", unlockGuesses: 6, stampIndex: "#02", storageKey: "pixelatedHint2Revealed" },
 ];
 
-const PixelatedHints = ({ guessCount, releaseYear, artistName }: PixelatedHintsProps) => {
+const PixelatedHints = ({ guessCount, releaseYear, artistName, persist = true }: PixelatedHintsProps) => {
     const [status, setStatus] = useState<Record<HintId, HintStatus>>(() =>
         HINTS.reduce((acc, h) => {
-            acc[h.id] = localStorage.getItem(h.storageKey) === "true" ? "open" : "closed";
+            acc[h.id] = persist && localStorage.getItem(h.storageKey) === "true" ? "open" : "closed";
             return acc;
         }, {} as Record<HintId, HintStatus>)
     );
@@ -64,7 +66,7 @@ const PixelatedHints = ({ guessCount, releaseYear, artistName }: PixelatedHintsP
                             if (!unlocked) return;
                             setStatus((s) => {
                                 const next = s[hint.id] === "open" ? "closing" : "open";
-                                localStorage.setItem(hint.storageKey, next === "open" ? "true" : "false");
+                                if (persist) localStorage.setItem(hint.storageKey, next === "open" ? "true" : "false");
                                 return { ...s, [hint.id]: next };
                             });
                         }}
@@ -112,7 +114,8 @@ const PixelatedHints = ({ guessCount, releaseYear, artistName }: PixelatedHintsP
 
                             <div>
                                 <div className="font-bold text-xl leading-none">{hint.label}</div>
-                                <div className="font-korean text-sm opacity-60 font-bold">{hint.korean}</div>
+                                {/* The sleeve's own colour, faded only as far as 4.5:1 allows (85%: 4.8:1 on the grey sleeve). */}
+                                <div className="font-korean text-sm opacity-85 font-bold">{hint.korean}</div>
                             </div>
                             
                             <div className="font-bold text-[12px] ">

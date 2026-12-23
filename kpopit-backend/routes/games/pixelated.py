@@ -1,11 +1,13 @@
 from flask import Blueprint, g, jsonify, request
 from services.album_service import AlbumService
+from services.daily_draw import ensure_daily_picks
 from services.get_db import get_db
 from services.user_service import UserService
 from utils.analytics import get_analytics_data, get_country_name
 from utils.auth_decorators import optional_auth
 from utils.dates import get_today_date_str
 import logging
+from utils.rate_limiter import GUESS_LIMIT, limiter
 
 pixelated_bp = Blueprint("pixelated", __name__)
 
@@ -19,7 +21,8 @@ def get_daily_pixelated_album():
 
     try:
         service = AlbumService(connect)
-        service.choose_album_of_the_day(cursor, gamemode_id=3)
+        # Today's album (tomorrow's is drawn ahead and never returned)
+        ensure_daily_picks(cursor, gamemode_id=3)
         connect.commit()
 
         album = service.get_daily_album(cursor, gamemode_id=3)
@@ -33,7 +36,7 @@ def get_daily_pixelated_album():
         user_id = user_service.handle_user_streak(gamemode_id=3)
 
         if user_id:
-            print(f"User {user_id} streak checked/updated for pixelated gamemode.")
+            logger.debug("Pixelated streak checked")
             
         return jsonify({
             "answer_id": album["album_id"],
@@ -49,17 +52,18 @@ def get_daily_pixelated_album():
 
 
 @pixelated_bp.route("/game/pixelated/guess", methods=["POST"])
+@limiter.limit(GUESS_LIMIT)
 @optional_auth
 def guess_pixelated_album():
+    # current_attempt from the body is ignored: the server counts the attempts.
     data = request.get_json() or {}
     guess_album_id = data.get("album_id") or data.get("guessed_album_id")
-    current_attempt = data.get("current_attempt")
     game_date = data.get("game_date")
 
     if game_date and game_date != get_today_date_str():
         return jsonify({"error": "Game date mismatch"}), 400
-    if not guess_album_id or not current_attempt:
-        return jsonify({"error": "Missing album_id or current_attempt"}), 400
+    if not guess_album_id:
+        return jsonify({"error": "Missing album_id"}), 400
 
     connect = get_db()
     cursor = connect.cursor()
@@ -89,8 +93,7 @@ def guess_pixelated_album():
 
         service = AlbumService(connect)
         result = service.process_guess(
-            cursor, connect, user_id, int(guess_album_id), int(current_attempt),
-            analytics_data, gamemode_id=3,
+            cursor, connect, user_id, int(guess_album_id), analytics_data, gamemode_id=3,
         )
         if "error" in result:
             return jsonify(result), 400

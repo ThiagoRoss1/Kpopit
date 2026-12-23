@@ -1,9 +1,12 @@
-import type { GuessedIdolData, YesterdayIdol } from "../../../interfaces/gameInterfaces";
-import { Link } from "react-router-dom";
+import type { CalendarVictoryDay, GuessedIdolData, YesterdayIdolPick, YesterdayLocked } from "../../../interfaces/gameInterfaces";
+import YesterdayLockedCard from "../../VictoryCard/YesterdayLockedCard";
+import { Link } from "react-router";
 import TargetAttempt from "../../../assets/icons/target.svg";
 import RankPosition from "../../../assets/icons/ranking-fill.svg";
 import PositionTrend from "../../../assets/icons/trending-up.svg";
-import { Share2 } from "lucide-react";
+import { ArrowLeft, CalendarDays, Share2 } from "lucide-react";
+import { buildIdolSlug } from "../../../utils/formatters";
+import Img from "../../Img";
 
 interface GameMode {
     id: string;
@@ -19,20 +22,23 @@ interface BlurryVictoryCardBigProps {
     idol_blur_image: string;
     idol_blur_image_version?: string | null;
     yesterdayIdolId: number;
+    yesterdayLocked?: YesterdayLocked;
     yesterdayIdol: string;
     yesterdayIdolGroup?: string[] | null;
-    yesterdayIdolImage?: YesterdayIdol["image_path"];
-    yesterdayIdolImageVersion?: YesterdayIdol["image_version"];
+    yesterdayIdolImage?: YesterdayIdolPick["image_path"];
+    yesterdayIdolImageVersion?: YesterdayIdolPick["image_version"];
     userPosition?: number | null;
     userRank?: number | null;
     userScore?: number | null;
     nextReset: () => { timeRemaining: number | null; formattedTime: string; };
     onShareClick?: () => void;
     otherGameModes?: GameMode[];
+    /** A past day won from the calendar (no ranking, countdown or share). */
+    calendarDay?: CalendarVictoryDay;
 }
 
 const VictoryCardBigBlurry = (props: BlurryVictoryCardBigProps) => {
-    const { cardInfo, attempts, idol_blur_image, idol_blur_image_version, yesterdayIdolId, yesterdayIdol, yesterdayIdolGroup, yesterdayIdolImage, yesterdayIdolImageVersion, userPosition, userRank, userScore, nextReset, onShareClick, otherGameModes } = props;
+    const { cardInfo, attempts, idol_blur_image, idol_blur_image_version, yesterdayIdolId, yesterdayIdol, yesterdayIdolGroup, yesterdayIdolImage, yesterdayIdolImageVersion, userPosition, userRank, userScore, nextReset, onShareClick, otherGameModes, calendarDay } = props;
 
     const yesterdayGroup = yesterdayIdolGroup && yesterdayIdolGroup.length > 0 ? yesterdayIdolGroup.join(", ") : "Soloist";
 
@@ -53,10 +59,10 @@ const VictoryCardBigBlurry = (props: BlurryVictoryCardBigProps) => {
                 <div className="absolute flex items-center justify-center max-xxs:w-24 max-xxs:h-24 xxs:w-27 xxs:h-27 xs:w-30 xs:h-30 sm:w-35 sm:h-35 rounded-[48px] sm:rounded-[50px] top-5 border-2 border-white/80 
                 hover:border-white hover:scale-120 hover:rotate-6 transform duration-1000 will-change-transform 
                 shadow-[0_0_20px_4px_rgba(255,255,255,0.1),0_0_40px_10px_rgba(255,255,255,0.1)]">
-                    <Link to={`/idols/${cardInfo.idol_id}/${cardInfo.artist_name}-${cardInfo.active_group}`.trim().replace(/\s+/g, '-').toLowerCase()}>
-                        <img 
+                    <Link to={`/idols/${cardInfo.idol_id}/${buildIdolSlug(cardInfo.artist_name, cardInfo.active_group)}`}>
+                        <Img 
                             src={`${import.meta.env.VITE_IMAGE_BUCKET_URL}${cardInfo.image_path}?v=${cardInfo.image_version}`} 
-                            alt="Idol" className="max-xxs:w-23 max-xxs:h-23 xxs:w-26 xxs:h-26 xs:w-29 xs:h-29 sm:w-34 sm:h-34 rounded-[48px] sm:rounded-[50px] object-cover object-top transform-gpu" 
+                            alt="Idol" className="max-xxs:size-23 xxs:size-26 xs:size-29 sm:size-34 rounded-[48px] sm:rounded-[50px] object-cover object-top transform-gpu" 
                             draggable={false} 
                         />
                     </Link>
@@ -64,16 +70,18 @@ const VictoryCardBigBlurry = (props: BlurryVictoryCardBigProps) => {
 
                 <div className="absolute flex flex-col items-center justify-center w-full sm:w-145 max-h-20 sm:max-h-20 max-xxs:mt-32 xxs:mt-30 xs:mt-36 sm:mt-44">
                     <span className="max-xxs:text-base xxs:text-base xs:text-base xm:text-[18px] sm:text-[22px] text-center">
-                        Today's Idol was <span className="font-bold bg-linear-to-r from-[#db3189] via-[#e44d86] to-[#ec5e65] text-transparent bg-clip-text max-xxs:text-base xxs:text-base xs:text-[18px] sm:text-[22px] brightness-105">
+                        {calendarDay ? "This day's idol was" : "Today's Idol was"} <span className="font-bold bg-linear-to-r from-[#db3189] via-[#e44d86] to-[#ec5e65] text-transparent bg-clip-text max-xxs:text-base xxs:text-base xs:text-[18px] sm:text-[22px] brightness-105">
                             {cardInfo.artist_name}
                         </span>
                     </span>
 
+                    {!calendarDay && (
                     <span className="max-xxs:text-[14px] xxs:text-[14px] xs:text-base sm:text-[18px] mt-2 text-center">
                         You were the <span className="font-bold bg-linear-to-r from-[#db3189] via-[#e44d86] to-[#ec5e65] text-transparent bg-clip-text brightness-110">
                             {userPosition !== null ? `${userPosition}${userPosition === 1 ? "st" : userPosition === 2 ? "nd" : userPosition === 3 ? "rd" : "th"}` : "..."}
                         </span> fan to guess correctly!
                     </span>
+                    )}
                 </div>
             </div>
 
@@ -82,7 +90,7 @@ const VictoryCardBigBlurry = (props: BlurryVictoryCardBigProps) => {
                 <div className="relative grid grid-cols-3 gap-5">
                     <div className="relative flex flex-col items-center justify-start text-center max-xxs:h-21.5 xxs:h-21.5 xs:w-27 xs:h-25 xm:w-29 xm:h-25 sm:w-45 sm:h-25 bg-linear-to-br from-[#db3189] to-[#511061] 
                         gap-0.5 rounded-[18px] sm:rounded-[20px]">
-                        <img src={TargetAttempt} alt="M" className="max-xxs:w-4 max-xxs:h-4 xxs:w-5 xxs:h-5 xs:w-6 xs:h-6 sm:w-6 sm:h-6 mt-2" draggable={false} /> {/* w-27 */}
+                        <Img src={TargetAttempt} alt="M" className="max-xxs:size-4 xxs:size-5 xs:size-6 sm:size-6 mt-2" draggable={false} /> {/* w-27 */}
                         <span className="max-xxs:text-lg xxs:text-[20px] xs:text-[22px] font-bold">
                             {attempts}
                         </span>
@@ -93,23 +101,27 @@ const VictoryCardBigBlurry = (props: BlurryVictoryCardBigProps) => {
 
                     <div className="relative flex flex-col items-center justify-start text-center max-xxs:h-21.5 xxs:h-21.5 xs:w-27 xs:h-25 xm:w-29 xm:h-25 sm:w-45 sm:h-25 bg-linear-to-br from-[#7a4de4] to-[#1f2686] 
                         gap-0.5 rounded-[18px] sm:rounded-[20px]">
-                        <img src={RankPosition} alt="P" className="max-xxs:w-4 max-xxs:h-4 xxs:w-5 xxs:h-5 xs:w-6 xs:h-6 sm:w-6 sm:h-6 mt-2" draggable={false} />
+                        {calendarDay ? (
+                            <CalendarDays className="max-xxs:size-4 xxs:size-5 xs:size-6 sm:size-6 mt-2" strokeWidth={2.4} aria-hidden />
+                        ) : (
+                            <Img src={RankPosition} alt="P" className="max-xxs:size-4 xxs:size-5 xs:size-6 sm:size-6 mt-2" draggable={false} />
+                        )}
                         <span className="max-xxs:text-lg xxs:text-[20px] xs:text-[22px] font-bold">
-                            {userRank ?? "-"}
+                            {calendarDay ? calendarDay.dayNumber ?? "-" : userRank ?? "-"}
                         </span>
                         <span className="max-xxs:text-[12px] xxs:text-[12px] xs:text-[14px] font-semibold">
-                            Position
+                            {calendarDay ? "Day" : "Position"}
                         </span>
                     </div>
 
                     <div className="relative flex flex-col items-center justify-start text-center max-xxs:h-21.5 xxs:h-21.5 xs:w-27 xs:h-25 xm:w-29 xm:h-25 sm:w-45 sm:h-25 bg-linear-to-br from-[#ec5e65] to-[#802256] 
                         gap-0.5 rounded-[18px] sm:rounded-[20px]">
-                        <img src={PositionTrend} alt="S" className="max-xxs:w-4 max-xxs:h-4 xxs:w-5 xxs:h-5 xs:w-6 xs:h-6 sm:w-6 sm:h-6 mt-2" draggable={false} />
+                        <Img src={PositionTrend} alt="S" className="max-xxs:size-4 xxs:size-5 xs:size-6 sm:size-6 mt-2" draggable={false} />
                         <span className="max-xxs:text-lg xxs:text-[20px] xs:text-[22px] font-bold">
-                            {userScore?.toFixed(2)}
+                            {calendarDay ? (calendarDay.xp != null ? `+${calendarDay.xp}` : "-") : userScore?.toFixed(2)}
                         </span>
                         <span className="max-xxs:text-[12px] xxs:text-[12px] xs:text-[14px] font-semibold">
-                            Score
+                            {calendarDay ? "XP" : "Score"}
                         </span>
                     </div>
                 </div>
@@ -120,7 +132,7 @@ const VictoryCardBigBlurry = (props: BlurryVictoryCardBigProps) => {
                 <div className="hidden absolute sm:flex items-center justify-center bg-transparent border-2 border-white
                 w-fit h-64 sm:w-50 sm:h-64 rounded-[46px] overflow-hidden -rotate-8 z-0 left-40 opacity-30 mb-4">
                 {/* hover:opacity-100 hover:z-30 hover:scale-105 transition-all duration-500 transform-gpu - see it later*/}
-                    <img
+                    <Img
                         src={`${import.meta.env.VITE_IMAGE_BUCKET_URL}${idol_blur_image}?v=${idol_blur_image_version}`}
                         alt={`Blurry image of ${cardInfo.artist_name}`}
                         draggable={false}
@@ -131,8 +143,8 @@ const VictoryCardBigBlurry = (props: BlurryVictoryCardBigProps) => {
                 <div className="absolute flex items-center justify-center bg-transparent border-2 border-white
                 w-fit h-64 sm:w-50 sm:h-64 rounded-[46px] overflow-hidden z-20 mb-4
                 hover:scale-110 hover:z-30 hover:brightness-110 hover:cursor-pointer transition-all duration-500 transform-gpu">
-                    <Link to={`/idols/${cardInfo.idol_id}/${cardInfo.artist_name}-${cardInfo.active_group}`.trim().replace(/\s+/g, '-').toLowerCase()}>
-                        <img
+                    <Link to={`/idols/${cardInfo.idol_id}/${buildIdolSlug(cardInfo.artist_name, cardInfo.active_group)}`}>
+                        <Img
                             src={`${import.meta.env.VITE_IMAGE_BUCKET_URL}${idol_blur_image}?v=${idol_blur_image_version}`}
                             alt={`Blurry image of ${cardInfo.artist_name}`}
                             draggable={false}
@@ -144,7 +156,7 @@ const VictoryCardBigBlurry = (props: BlurryVictoryCardBigProps) => {
                 <div className="hidden absolute sm:flex items-center justify-center bg-transparent border-2 border-white
                 w-fit h-64 sm:w-50 sm:h-64 rounded-[46px] overflow-hidden rotate-8 z-0 right-40 opacity-30 mb-4">
                 {/* hover:opacity-100 hover:z-30 hover:scale-105 transition-all duration-500 transform-gpu - see it later */}
-                    <img
+                    <Img
                         src={`${import.meta.env.VITE_IMAGE_BUCKET_URL}${idol_blur_image}?v=${idol_blur_image_version}`}
                         alt={`Blurry image of ${cardInfo.artist_name}`}
                         draggable={false}
@@ -154,19 +166,20 @@ const VictoryCardBigBlurry = (props: BlurryVictoryCardBigProps) => {
             </div>
             
             {/* Yesterday's idol container */}
+            {props.yesterdayLocked && <YesterdayLockedCard mode="blurry" day={props.yesterdayLocked} />}
             {yesterdayIdol && yesterdayIdolImage && (
             <div className="relative w-full h-fit sm:h-50 mb-5 px-4 sm:px-6">
                 <div className="relative w-full h-full items-center justify-center sm:text-center bg-linear-to-r from-gray-600 to-gray-900 
                 shadow-[0_0_4px_2px_rgba(0,0,0,0.2),inset_2px_2px_4px_2px_rgba(0,0,0,0.2)] border border-white/35 py-2 sm:py-4 rounded-[20px] overflow-hidden
                 hover:scale-102 hover:brightness-110 hover:bg-linear-to-r transition-all duration-500 transform-gpu">
-                    <div className="relative w-full h-full flex flex-col items-center justify-between gap-1">
+                    <div className="relative size-full flex flex-col items-center justify-between gap-1">
                         <span className="max-xxs:text-lg xxs:text-lg xs:text-xl sm:text-2xl font-bold select-none">
                             Yesterday's idol was
                         </span>
 
-                        <div className="flex flex-row w-full h-full items-center justify-start max-xxs:pr-0 pl-8 sm:pl-12 max-xxs:gap-2 xxs:gap-4 sm:gap-8">
-                            <Link to={`/idols/${yesterdayIdolId}/${yesterdayIdol}-${yesterdayGroup}`.trim().replace(/\s+/g, '-').toLowerCase()}>
-                                <img 
+                        <div className="flex flex-row size-full items-center justify-start max-xxs:pr-0 pl-8 sm:pl-12 max-xxs:gap-2 xxs:gap-4 sm:gap-8">
+                            <Link to={`/idols/${yesterdayIdolId}/${buildIdolSlug(yesterdayIdol, yesterdayGroup)}`}>
+                                <Img 
                                     src={`${import.meta.env.VITE_IMAGE_BUCKET_URL}${yesterdayIdolImage}?v=${yesterdayIdolImageVersion}`} 
                                     alt="Idol" 
                                     className="max-xxs:w-16 max-xxs:h-16 xxs:w-20 xxs:h-20 xs:w-22 xs:h-22 sm:w-28 sm:h-28 rounded-full sm:rounded-full object-cover object-center hover:scale-105 
@@ -182,33 +195,46 @@ const VictoryCardBigBlurry = (props: BlurryVictoryCardBigProps) => {
                             </div>
                         </div>
                         
-                        <div className="flex w-full h-full items-center justify-center">
+                        {!calendarDay && (
+                        <div className="flex size-full items-center justify-center">
                             <span className="max-xxs:text-[12px] xxs:text-[12px] xs:text-[14px] sm:text-base">
                                 Next idol in {nextReset().formattedTime}
                             </span>
                         </div>
+                        )}
                     </div>
                 </div>
             </div>
             )}
 
-            {/* Share Container + Opens small card */}
+            {/* Share Container + Opens small card (a calendar day leads back to the calendar instead) */}
             <div className="relative w-full h-12 sm:h-14 mb-5 px-4 sm:px-6">
-                <button 
+                {calendarDay ? (
+                    <Link
+                        to={`/calendar?mode=blurry&date=${calendarDay.date}`}
+                        className="relative flex size-full items-center justify-center gap-3 border border-white/60 rounded-xl text-white no-underline
+                        hover:bg-black hover:brightness-105 hover:scale-105 transition-transform duration-500 transform-gpu"
+                    >
+                        <ArrowLeft className="max-xxs:size-4 xxs:size-4 xs:size-5 sm:size-6" aria-hidden />
+                        <span className="max-xxs:text-base xxs:text-base xs:text-[18px] sm:text-xl">Back to the calendar</span>
+                    </Link>
+                ) : (
+                <button
                     className="relative w-full h-full items-center justify-center text-center bg-linear-to-b from-transparent to-transparent border border-white/60 
                     rounded-xl hover:bg-black hover:brightness-105 hover:scale-105 hover:cursor-pointer transition-transform duration-500 transform-gpu" 
                     onClick={() => onShareClick?.()}
                 >
-                    <div className="relative flex flex-row w-full h-full items-center justify-center text-center gap-3">
-                        <Share2 className="max-xxs:w-4 max-xxs:h-4 xxs:w-4 xxs:h-4 xs:w-5 xs:h-5 sm:w-6 sm:h-6" />
+                    <div className="relative flex flex-row size-full items-center justify-center text-center gap-3">
+                        <Share2 className="max-xxs:size-4 xxs:size-4 xs:size-5 sm:size-6" />
                         <span className="max-xxs:text-base xxs:text-base xs:text-[18px] sm:text-xl">Share Results</span>
                     </div>
                 </button>
+                )}
             </div>
 
             {/* Other Game Modes */}
             <div className="relative w-full sm:h-fit mb-5 px-4 sm:px-6">
-                <div className="relative flex flex-col w-full h-full items-start justify-start text-center gap-1 mt-4">
+                <div className="relative flex flex-col size-full items-start justify-start text-center gap-1 mt-4">
                     <span className="text-[14px] sm:text-base drop-shadow-2xl">Other Game Modes</span>
                     
                     <div className="relative flex w-full h-fit sm:h-fit items-center justify-start text-center px-3.5 bg-transparent 
@@ -222,11 +248,11 @@ const VictoryCardBigBlurry = (props: BlurryVictoryCardBigProps) => {
                                             hover:scale-105 hover:cursor-pointer active:scale-95 ease-[cubic-bezier(0.34,1.56,0.64,1)] transition-all duration-500 transform-gpu
                                             ${mode.won ? "opacity-50" : "opacity-100"}`}
                                         >
-                                            <img
+                                            <Img
                                                 src="/kpopit-icon-svg.svg"
                                                 alt="Kpopit Icon"
                                                 draggable={false}
-                                                className="w-10 h-10 sm:w-11 sm:h-11 object-contain"
+                                                className="size-10 sm:size-11 object-contain"
                                             />
                                             <span className="absolute text-white font-semibold text-sm [text-shadow:1px_1px_4px_rgba(0,0,0,0.7)]">{mode.name}</span>
                                         </div>

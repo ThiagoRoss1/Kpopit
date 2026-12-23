@@ -1,26 +1,25 @@
 import "../../index.css";
 import "./style.css";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Helmet } from "react-helmet-async";
 import { useSharedGameData } from "../../hooks/useSharedGameData.tsx";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import YesterdayLockedPill from "../../components/YesterdayLockedPill";
 import { getDailyIdol, getGuessIdol, getYesterdaysIdol, getDailyUserCount, getUserPosition, saveGameState } from "../../services/api.ts";
 import type {
   GameData,
   IdolListItem,
   GuessResponse,
   YesterdayIdol,
-  GuessedIdolData,
   CompleteGuessRequest,
   CompleteGuessTrafficRequest,
 } from "../../interfaces/gameInterfaces.ts";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { decryptToken } from "../../utils/tokenEncryption.ts";
 import SearchBar from "../../components/GuessSearchBar/SearchBar.tsx";
 import GuessesGrid from "../../components/GuessesGrid/GuessGrid.tsx";
 import VictoryCardHud from "../../components/VictoryCard/VictoryCardHud.tsx";
 import AnswerHintsBox from "../../components/AnswerHints/AnswerHintsBox.tsx";
-import { formatGroupName } from "../../utils/formatters";
+import { formatGroupName, buildIdolSlug } from "../../utils/formatters";
 import TopButtons from "../../components/buttons/TopButtons.tsx";
 import Modal from "../../components/buttons/modals/Modal.tsx";
 import HowToPlayText from "../../components/buttons/modals/HowToPlayContent.tsx";
@@ -34,15 +33,21 @@ import { useGameMode } from "../../hooks/useGameMode.tsx";
 import BackgroundStyle from "../../components/Background/BackgroundStyle.tsx";
 import FeedbackSquares from "../../components/FeedbackSquares/FeedbackSquares.tsx";
 import { WinnerExplosion } from "../../utils/confetti.tsx";
-import { calculateFeedback } from "../../utils/calculateFeedback.ts";
+import { buildLocalClassicGuess } from "../../utils/localGuess.ts";
+import { isRateLimited, RATE_LIMIT_MESSAGE } from "../../utils/rateLimit";
+import { useToast } from "../../components/Toast/Toast";
 import { useAllGameModes } from "../../hooks/useAllGameModes.tsx";
 import { useClearGameStorage } from "../../hooks/useClearGameStorage.tsx";
 import { areGuessesEqual } from "../../utils/areGuessesEqual.ts";
-import { safeReload } from "../../utils/safeReload.ts";
+import { isNewGameDay, startFirstGameDay } from "../../utils/gameStorage.ts";
+import { useServerDayRestore } from "../../hooks/useServerDayRestore.ts";
+import { DAILY_REFETCH, useGameDay } from "../../contexts/game_day_context.ts";
+import PageLoader from "../../components/Loading/PageLoader.tsx";
 import CardGrantedReveal from "../Collection/components/CardGrantedReveal.tsx";
 import type { CardGranted } from "../../interfaces/albumInterfaces.ts";
 
 const NO_IDOLS: IdolListItem[] = [];
+
 
 function ClassicMode() {
   const gameMode = useGameMode()
@@ -50,6 +55,7 @@ function ClassicMode() {
   const [currentGuess, setCurrentGuess] = useState<string>("");
   const [selectedIdol, setSelectedIdol] = useState<IdolListItem | null>(null);
   const [guesses, setGuesses] = useState<GuessResponse[]>([]);
+  const toast = useToast();
   const [endGame, setEndGame] = useState<boolean>(false);
   const [showModal, setShowModal] = useState<null | "how-to-play" | "stats" | "streak" | "share" | "transfer-data" | "import-data" | "export-data">(null);
   const [showVictoryCard, setShowVictoryCard] = useState<boolean>(false);
@@ -61,11 +67,14 @@ function ClassicMode() {
   // Counter
   const [attempts, setAttempts] = useState<number>(0);
   const [sessionRestored, setSessionRestored] = useState<number>(0);
+  const submittingRef = useRef(false);
 
   // Transfer data logic hook
   
-  const { userToken, initUser, decryptedTokenRef, allIdolsData, isLoadingAllIdols, isErrorAllIdols,
+  const { userToken, initUser, decryptedTokenRef, allIdolsData, isErrorAllIdols,
     isInitialized, userStatsData, transferData, queryClient } = useSharedGameData();
+
+  const { day, onNewDay } = useGameDay();
 
   const { clearClassic } = useClearGameStorage();
 
@@ -84,7 +93,7 @@ function ClassicMode() {
 
 
   const dailyUserCount = useQuery({
-    queryKey: ["dailyUserCount", gameMode],
+    queryKey: ["dailyUserCount", gameMode, day],
     queryFn: getDailyUserCount,
     staleTime: 1000 * 60 * 5,
     refetchOnWindowFocus: false,
@@ -93,81 +102,87 @@ function ClassicMode() {
   // Daily idol game data
   const {
     data: gameData,
-    isLoading: isLoadingGameData,
     isError: isErrorGameData,
+    refetch: refetchGameData,
   } = useQuery<GameData>({
-    queryKey: ["dailyIdol", gameMode],
+    queryKey: ["dailyIdol", gameMode, day],
     queryFn: getDailyIdol,
     staleTime: 1000 * 60 * 60 * 4,
-    refetchOnWindowFocus: false,
+    ...DAILY_REFETCH,
     enabled: isInitialized,
-    placeholderData: (previousData) => previousData,
   });
 
   const yesterday = useQuery<YesterdayIdol>({
-    queryKey: ["yesterdayIdol", gameMode],
+    queryKey: ["yesterdayIdol", gameMode, day],
     queryFn: getYesterdaysIdol,
     staleTime: 1000 * 60 * 60 * 4,
     refetchOnWindowFocus: false,
     enabled: isInitialized,
   });
 
+  const yesterdayPick = yesterday.data?.locked ? undefined : yesterday.data;
+
   const yesterdayArtist = allIdolsData?.find(
-    (idol) => idol.id === yesterday.data?.past_idol_id
+    (idol) => idol.id === yesterdayPick?.past_idol_id
   )?.artist_name;
 
-  const yesterdayArtistGroup = yesterday.data?.groups ?? null;
+  const yesterdayArtistGroup = yesterdayPick?.groups ?? null;
 
-  const yesterdayIdolImage = yesterday.data?.image_path ?? null;
-  const yesterdayIdolImageVersion = yesterday.data?.image_version ?? null;
+  const yesterdayIdolImage = yesterdayPick?.image_path ?? null;
+  const yesterdayIdolImageVersion = yesterdayPick?.image_version ?? null;
 
+  const serverDate = gameData?.server_date;
+
+  // First visit: nothing to reset, just record today (while rendering, so the restore below runs now).
+  if (serverDate) startFirstGameDay(localStorage, "classic", serverDate);
+  useServerDayRestore("classic", serverDate, initUser);
+
+  // New day: drop yesterday's local state and remount on the new day (no page reload).
   useEffect(() => {
-    if (!gameData) return;
+    if (!serverDate || !isNewGameDay(localStorage, "classic", serverDate)) return;
+    if (import.meta.env.DEV) console.log("New day detected, clearing cache.");
+    clearClassic();
+    localStorage.setItem("gameDate", serverDate);
+    onNewDay(serverDate);
+  }, [serverDate, clearClassic, sessionRestored, onNewDay]);
 
-    const serverDate = gameData?.server_date;
-    const lastGameDate = localStorage.getItem("gameDate");
-   
-    if (lastGameDate !== serverDate) {
-      console.log("New day detected, clearing cache.");
-      clearClassic();
+  // Same day: restore the cached game once per server date / session restore, while rendering
+  // (React's "adjust state when a value changes"), so no effect has to copy storage into state.
+  const restoreKey = serverDate ? `${serverDate}#${sessionRestored}` : null;
+  const [restoredKey, setRestoredKey] = useState<string | null>(null);
+  if (serverDate && restoreKey !== restoredKey && !isNewGameDay(localStorage, "classic", serverDate)) {
+    setRestoredKey(restoreKey);
+    if (import.meta.env.DEV) console.log("Same day, restoring cache.");
+    const cachedGuesses = localStorage.getItem("todayGuessesDetails");
+    const gameComplete = localStorage.getItem("gameComplete");
+    const gameWon = localStorage.getItem("gameWon");
+    const closeFeedbackSquares = localStorage.getItem("closeFeedbackSquares") === "true";
+    const confettiShown = localStorage.getItem("confettiShown") === "true";
 
-      localStorage.setItem("gameDate", serverDate || "");
+    if (cachedGuesses) {
+      try {
+        const parsedGuesses = JSON.parse(cachedGuesses) as GuessResponse[];
 
-      safeReload();
-
-      return;
-    } else {
-      console.log("Same day, restoring cache.");
-      const cachedGuesses = localStorage.getItem("todayGuessesDetails");
-      const gameComplete = localStorage.getItem("gameComplete");
-      const gameWon = localStorage.getItem("gameWon");
-      const closeFeedbackSquares = localStorage.getItem("closeFeedbackSquares") === "true";
-      const confettiShown = localStorage.getItem("confettiShown") === "true";
-
-      if (cachedGuesses) {
-        try {
-          const parsedGuesses = JSON.parse(cachedGuesses) as GuessResponse[];
-
-          setGuesses(prev => areGuessesEqual(prev, parsedGuesses) ? prev : parsedGuesses);
-          setAttempts(parsedGuesses.length);
-        } catch (error) {
-          console.error("Error parsing cached guesses:", error);
-        }
+        setGuesses(prev => areGuessesEqual(prev, parsedGuesses) ? prev : parsedGuesses);
+        setAttempts(parsedGuesses.length);
+      } catch (error) {
+        console.error("Error parsing cached guesses:", error);
       }
-      setCloseFeedbackSquares(closeFeedbackSquares);
-
-      if (gameComplete === "true") {
-        setEndGame(true);
-        if (gameWon === "true") {
-          setIsCorrect(true);
-          setShowVictoryCard(true);
-        }
-      }
-
-      setDayChecked(true);
-      setConfetti(confettiShown);
     }
-  }, [gameData, clearClassic, sessionRestored]);
+    setCloseFeedbackSquares(closeFeedbackSquares);
+
+    if (gameComplete === "true") {
+      setEndGame(true);
+      if (gameWon === "true") {
+        setIsCorrect(true);
+        setShowVictoryCard(true);
+      }
+    }
+
+    setDayChecked(true);
+    // A game that was already over when the page opened never replays its confetti.
+    setConfetti(confettiShown || gameComplete === "true");
+  }
 
   const guessMutation = useMutation({
     mutationFn: async (guessData: CompleteGuessRequest) => {
@@ -232,11 +247,12 @@ function ClassicMode() {
     },
     onError: (error) => {
       console.error("Error during guess:", error);
+      if (isRateLimited(error)) toast.show(RATE_LIMIT_MESSAGE);
     },
   });
 
   const userPosition = useQuery({
-    queryKey: ["userPosition", userToken],
+    queryKey: ["userPosition", userToken, day],
     queryFn: async () => getUserPosition(await initUser() || ""),
     enabled: isInitialized,
     refetchOnWindowFocus: false,
@@ -256,7 +272,7 @@ function ClassicMode() {
 
   // Guess submission handler function
   const handleGuessSubmit = async () => {
-    if (!selectedIdol || !gameData || !allIdolsData || guessMutation.isPending) return;
+    if (!selectedIdol || !gameData || !allIdolsData || submittingRef.current || guessMutation.isPending || isCorrect) return;
 
     // PREVENT DUPLICATE GUESSES - check if idol already guessed
     const alreadyGuessed = guesses.some(g => g.guessed_idol_data.idol_id === selectedIdol.id);
@@ -266,32 +282,32 @@ function ClassicMode() {
       return;
     }
 
-    const guessedIdolData = allIdolsData.find(idol => idol.id === selectedIdol.id);
-    const answerIdolData = allIdolsData.find(idol => idol.id === gameData.answer_id);
+    const localGuessResult = buildLocalClassicGuess(allIdolsData, selectedIdol.id, gameData.answer_id);
 
-    if (!guessedIdolData || !answerIdolData) {
+    if (!localGuessResult) {
       console.error("Idol data not found");
       return;
     }
 
-    // Maps 'id' from list item to 'idol_id' expected calculation types
-    const guessForCalculation: GuessedIdolData = {
-      ...guessedIdolData,
-      idol_id: guessedIdolData.id,
-    };
+    submittingRef.current = true;
+    let token: string | null;
 
-    const answerForCalculation: GuessedIdolData = {
-      ...answerIdolData,
-      idol_id: answerIdolData.id,
-    };
-    
-    const localFeedback = calculateFeedback(guessForCalculation, answerForCalculation);
+    try {
+      const encrypted = localStorage.getItem("userToken") || "";
+      token = decryptedTokenRef.current || await decryptToken(encrypted);
+    } catch (error) {
+      submittingRef.current = false;
+      console.error("Could not prepare the guess:", error);
+      return;
+    }
 
-    const localGuessResult: GuessResponse = {
-      guess_correct: guessedIdolData.id === gameData.answer_id,
-      feedback: localFeedback,
-      guessed_idol_data: guessForCalculation
-    };
+    if (!token) {
+      submittingRef.current = false;
+      await initUser();
+      return;
+    }
+
+    handleGuessAttempts();
 
     setGuesses(prev => {
       const updatedGuesses = [...prev, localGuessResult]
@@ -306,25 +322,16 @@ function ClassicMode() {
       localStorage.setItem("gameWon", "true");
     }
 
-    if (!selectedIdol) {
-      return;
-    }
-
-    const encrypted = localStorage.getItem("userToken") || "";
-    const token = decryptedTokenRef.current || await decryptToken(encrypted);
-
-    if (!token) {
-      console.warn("User token not available, cannot submit guess.");
-      await initUser();
-      return;
-    }
-
     guessMutation.mutate({
       guessed_idol_id: selectedIdol.id,
       answer_id: gameData.answer_id,
       user_token: token,
       current_attempt: attempts + 1,
       game_date: localStorage.getItem("gameDate") || "",
+    }, {
+      onSettled: () => {
+        submittingRef.current = false;
+      },
     });
     // Clear input field after submission
     setCurrentGuess("");
@@ -343,7 +350,6 @@ function ClassicMode() {
   useEffect(() => {
     submitRef.current = () => {
       handleGuessSubmit();
-      handleGuessAttempts();
     };
   });
   const handleSubmit = useCallback(() => submitRef.current(), []);
@@ -351,34 +357,21 @@ function ClassicMode() {
   // All gameModes for victory card
   const { otherModes } = useAllGameModes(gameMode);
   
-  if ((isLoadingGameData || isLoadingAllIdols || !isInitialized) && !gameData) {
-    return (
-      <div className="fixed inset-0 z-100 flex w-full h-screen bg-black justify-center items-center">
-        <span className="text-white animate-pulse">Loading Kpopit...</span>
-      </div>
-    );
+  // One loader until the game, its day check and the idol list are all in; then the page renders whole.
+  if (!gameData || !dayChecked || !allIdolsData) {
+    const listError = isErrorAllIdols && !allIdolsData;
+    const retry = () => {
+      if (userToken.isError) userToken.refetch();
+      if (isErrorGameData) refetchGameData();
+      if (listError) queryClient.refetchQueries({ queryKey: ["allIdols"] });
+    };
+    return <PageLoader tone="dark" error={isErrorGameData || userToken.isError || listError} onRetry={retry} />;
   }
-
-  if (isErrorGameData || isErrorAllIdols) {
-    return (
-      <div className="fixed inset-0 z-100 flex w-full h-screen bg-black justify-center items-center">
-        <span className="text-white animate-pulse">Error: Error fetching game data</span>
-      </div>
-    );
-  }
-
-  if (!dayChecked) return null;
 
   // Main return
   return (
     <>
-    <Helmet>
-      <title>KpopIt Classic - K-pop Idol Guessing Game</title>
-      <meta name="description" content="Guess today's K-pop idol by comparing attributes in KpopIt's daily Classic mode." />
-      <link rel="canonical" href="https://kpopit.net/classic" />
-      <meta property="og:title" content="KpopIt Classic - K-pop Idol Guessing Game" />
-      <meta property="og:description" content="Guess today's K-pop idol by comparing attributes in KpopIt's daily Classic mode." />
-    </Helmet>
+    {toast.node}
     <BackgroundStyle attempts={attempts} />
     <div className="min-h-full w-full flex flex-col items-center justify-start">
       <div className="flex items-center justify-center p-2 w-3xs sm:w-3xs h-9 sm:h-20 mt-12 mb-13 text-center">
@@ -397,14 +390,12 @@ function ClassicMode() {
         <TopButtons
           onSubmitHowToPlay={() => { setShowModal("how-to-play") }}
           onSubmitStats={() => { setShowModal("stats") }}
-          // onSubmitStreak={() => { setShowModal("streak") }}
           onSubmitShare={() => { setShowModal("share") }}
         />
         {showModal === "how-to-play" && <Modal isOpen onClose={() => setShowModal(null)} title="How to Play..."><HowToPlayText /></Modal>}
 
         {showModal === "stats" && <Modal isOpen onClose={() => setShowModal(null)} title="Stats..."><StatsText stats={userStatsData} onSubmitTransferData={() => {setShowModal("transfer-data")}} /></Modal>}
         {showModal === "share" && <Modal isOpen onClose={() => setShowModal(null)} title="Share..."><ShareText guesses={guesses} hasWon={isCorrect} attempts={attempts} gameMode={"classic"} /></Modal>}
-        {/* {showModal === "streak" && <Modal onClose={() => setShowModal(null)} title="Streak..."><p>Working in progress...</p></Modal>} */}
 
         {/* Sub-Stats Modals */}
         {showModal === "transfer-data" && <Modal isOpen onClose={() => setShowModal(null)} title="Transfer Data..." isTransferDataSubPages={true} returnPage={() => {setShowModal("stats")}}><TransferDataText onSubmitImportData={() => {setShowModal("import-data")}} onSubmitExportData={() => {setShowModal("export-data")}} /></Modal>}
@@ -414,9 +405,9 @@ function ClassicMode() {
       </div>
       
       <div className="w-full flex flex-col items-center justify-center mb-10.25">
-        <AnswerHintsBox 
-        memberCount={gameData?.member_count ?? null} 
-        groups={gameData?.groups ?? null} 
+        <AnswerHintsBox
+        memberCount={gameData?.member_count ?? null}
+        groups={gameData?.groups ?? null}
         isFormerGroup={gameData?.is_former_group ?? false}
         attempts={attempts}
         gameEnded={endGame}
@@ -449,7 +440,7 @@ function ClassicMode() {
       )}
       
       <div className="flex flex-row items-center justify-center mb-10">
-        <span className="leading-tight text-base sm:text-base">
+        <span className="text-base/tight sm:text-base">
           <span className="text-[#b43777] [text-shadow:1.2px_1.2px_4px_rgba(0,0,0,1.8),0_0_12px_rgba(180,55,119,1.0)] brightness-110">
             {dailyUserCount?.data?.user_count ?? 0}
           </span> <span className="text-[#d7d7d7]/85 [text-shadow:1.2px_1.2px_4px_rgba(0,0,0,1.8),0_0_12px_rgba(255,255,255,0.2)]">
@@ -481,18 +472,18 @@ function ClassicMode() {
         }}
         />
       )} 
-      {/* See later */}
 
       {endGame && showVictoryCard && <CardGrantedReveal cardGranted={cardGranted} />}
 
       {endGame && guesses.length > 0 && showVictoryCard && (
         <div className="w-full flex items-center justify-center mt-10">
           <VictoryCardHud
+            yesterdayLocked={yesterday.data?.locked ? yesterday.data : undefined}
             cardInfo={guesses[guesses.length - 1].guessed_idol_data}
             guesses={guesses}
             attempts={attempts}
             nextReset={useResetTimer}
-            yesterdayIdolId={yesterday.data?.past_idol_id ?? 0}
+            yesterdayIdolId={yesterdayPick?.past_idol_id ?? 0}
             yesterdayIdol={yesterdayArtist || "Unknown"}
             yesterdayIdolGroup={yesterdayArtistGroup}
             yesterdayIdolImage={yesterdayIdolImage}
@@ -513,12 +504,22 @@ function ClassicMode() {
           <span className="text-white">
             Yesterday's idol was
           </span> <Link 
-                  to={`/idols/${yesterday.data?.past_idol_id}/${yesterdayArtist}-${yesterdayArtistGroup}`.trim().replace(/\s+/g, '-').toLowerCase()}>
+                  to={`/idols/${yesterdayPick?.past_idol_id}/${buildIdolSlug(yesterdayArtist, yesterdayArtistGroup[0])}`}>
               <span 
                   className="text-[#b43777] [text-shadow:1.2px_1.2px_4px_rgba(0,0,0,1.8),0_0_12px_rgba(180,55,119,1.0)] brightness-105 underline hover:brightness-125 transition-all duration-300">
                   {yesterdayArtist ? `${yesterdayArtist} (${yesterdayArtistGroup && yesterdayArtistGroup.length > 0 ? yesterdayArtistGroup : "Soloist"})` : "Unknown"}
               </span>
           </Link>
+        </span>
+      </div>
+      )}
+
+      {!showVictoryCard && yesterday.data?.locked && (
+      <div className={`w-full flex flex-col items-center justify-center mt-10 mb-26`}>
+        <span className="font-semibold max-xxs:text-[14px] xxs:text-[15px] xs:text-base sm:text-[18px] leading-tight">
+          <span className="text-white">
+            Yesterday's idol was
+          </span> <YesterdayLockedPill mode="classic" date={yesterday.data.yesterdays_pick_date} dayNumber={yesterday.data.day_number} />
         </span>
       </div>
       )}
