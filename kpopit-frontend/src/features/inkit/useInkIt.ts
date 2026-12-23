@@ -112,7 +112,9 @@ export const useInkIt = ({
         const sheet = sheetRef.current;
         const share = sheet.inkMax > 0 ? sheet.inkLeft / sheet.inkMax : 0;
 
-        setInkShare((current) => (Math.abs(current - share) >= 0.004 || share === 0 || share === 1 ? share : current));
+        // Throttle during a stroke, but show the exact value at rest and after rollback.
+        const drawing = sheet.drawing;
+        setInkShare((current) => (!drawing || Math.abs(current - share) >= 0.004 || share === 0 || share === 1 ? share : current));
         setTool(sheet.tool);
     }, []);
 

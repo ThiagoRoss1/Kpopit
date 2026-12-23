@@ -1,4 +1,5 @@
 import { expect, type Page, type Locator } from '@playwright/test';
+import { ipHeader } from './fixtures';
 import { albumName, dailyPick, type ModeName } from './db';
 
 export type IdolEntry = {
@@ -75,16 +76,19 @@ export async function serverDate(page: Page, mode: ModeName): Promise<string> {
   return date;
 }
 
-let idolsCache: IdolEntry[] | null = null;
+const idolsCache = new WeakMap<Page, IdolEntry[]>();
 let albumsCache: AlbumEntry[] | null = null;
 
 export async function idolsList(page: Page): Promise<IdolEntry[]> {
-  if (!idolsCache) {
-    const res = await page.request.get('/api/idols-list');
-    expect(res.ok()).toBeTruthy();
-    idolsCache = (await res.json()) as IdolEntry[];
-  }
-  return idolsCache;
+  // A different test can restart the backend with a different set of enabled modes.
+  const cached = idolsCache.get(page);
+  if (cached) return cached;
+
+  const res = await page.request.get('/api/idols-list');
+  expect(res.ok()).toBeTruthy();
+  const idols = (await res.json()) as IdolEntry[];
+  idolsCache.set(page, idols);
+  return idols;
 }
 
 export async function albumsList(page: Page): Promise<AlbumEntry[]> {
@@ -139,6 +143,31 @@ export async function wrongAlbums(page: Page, answerId: number, n: number): Prom
     .filter((a) => a.id !== answerId && names.get(a.name) === 1)
     .sort((a, b) => a.id - b.id)
     .slice(0, n);
+}
+
+// A row may render before draft compression finishes and the POST even starts.
+export async function holdGuess(page: Page, endpoint: string) {
+  let markIntercepted!: () => void;
+  let resume!: (fail: boolean) => void;
+  const intercepted = new Promise<void>((resolve) => { markIntercepted = resolve; });
+  const pending = new Promise<boolean>((resolve) => { resume = resolve; });
+
+  await page.route(endpoint, async (route) => {
+    markIntercepted();
+    if (await pending) {
+      await route.fulfill({ status: 500, json: { error: 'down' } });
+    } else {
+      await route.continue({ headers: { ...route.request().headers(), ...ipHeader() } });
+    }
+  }, { times: 1 });
+
+  return {
+    intercepted,
+    async release(fail = false) {
+      await intercepted;
+      resume(fail);
+    },
+  };
 }
 
 export async function guessIdol(page: Page, mode: 'classic' | 'blurry', idol: IdolEntry): Promise<void> {
