@@ -8,8 +8,9 @@ import {
     getDailyUserCount, getInkItCalendarDay, getInkItDaily, getUserPosition, getYesterdaysIdol, inkitDevFileUrl,
     postInkItFallbackPhoto, postInkItGuess, postInkItHint,
 } from "../../services/api";
-import type { IdolListItem, InkItAnswer, InkItCalendarDay, InkItDay, InkItFiles, InkItGame, InkItGuess, YesterdayIdol } from "../../interfaces/gameInterfaces";
+import type { IdolListItem, InkItAnswer, InkItAnswerCheck, InkItCalendarDay, InkItDay, InkItFiles, InkItGame, InkItGuess, YesterdayIdol } from "../../interfaces/gameInterfaces";
 import type { CardGranted } from "../../interfaces/albumInterfaces";
+import { isAnswer } from "../../features/inkit/answerCheck.ts";
 import { useInkIt } from "../../features/inkit/useInkIt.ts";
 import { fileUrl, onceByKey, type LayerUrls } from "../../features/inkit/layerLoader.ts";
 import { addDays, formatShort } from "../Calendar/calendarData";
@@ -64,6 +65,8 @@ interface InkItProps {
 interface DayData {
     /** The files the caller's round unlocks (stored paths). */
     files: InkItFiles;
+    /** The hashed answer, to show a guess before the server confirms it. */
+    answerCheck?: InkItAnswerCheck;
     dayNumber: number | null;
     /** The challenge day guesses and hints are recorded on. */
     gameDate: string;
@@ -146,6 +149,7 @@ const InkIt = ({ date = null }: InkItProps) => {
         if (isCalendarDay) {
             return past.data ? {
                 files: moreUnlocked(past.data.puzzle.files, past.data.game?.files),
+                answerCheck: past.data.puzzle.answer_check,
                 dayNumber: past.data.day_number,
                 gameDate: past.data.challenge_date,
                 game: past.data.game,
@@ -154,6 +158,7 @@ const InkIt = ({ date = null }: InkItProps) => {
 
         return live.data ? {
             files: moreUnlocked(live.data.files, live.data.game?.files),
+            answerCheck: live.data.answer_check,
             dayNumber: live.data.day_number,
             gameDate: live.data.server_date,
             game: live.data.game,
@@ -269,8 +274,19 @@ const InkItGame = ({ data, idols, isCalendarDay, onGameChange }: InkItGameProps)
         }
     }
 
-    const round = guesses.length + 1;
-    const finished = phase !== "playing";
+    // A guess shows at once, checked against the hashed answer; it joins `guesses` when the server
+    // confirms it, or leaves the page if it couldn't be sent.
+    const [unconfirmed, setUnconfirmed] = useState<InkItGuess | null>(null);
+    const shownGuesses = useMemo(
+        () => (unconfirmed && !guesses.some((guess) => guess.idol_id === unconfirmed.idol_id) ? [...guesses, unconfirmed] : guesses),
+        [guesses, unconfirmed],
+    );
+
+    const round = shownGuesses.length + 1;
+    // The hints open on the server's count: it refuses a hint before the guess that unlocks it.
+    const confirmedRound = guesses.length + 1;
+    const won = phase !== "playing";
+    const finished = won || unconfirmed?.correct === true;
     const onOutOfInk = useCallback(() => setOutOfInkNudge((count) => count + 1), []);
 
     // The files unlocked so far: the day's, or the last guess's when it unlocked more.
@@ -299,9 +315,9 @@ const InkItGame = ({ data, idols, isCalendarDay, onGameChange }: InkItGameProps)
         if (isCalendarDay || guesses.length === 0) return;
 
         localStorage.setItem("inkitGame", JSON.stringify({ guesses, hint_ink_guess: inkHintRound, game_date: data.gameDate }));
-        localStorage.setItem("inkitGameComplete", finished ? "true" : "false");
-        localStorage.setItem("inkitGameWon", finished ? "true" : "false");
-    }, [guesses, inkHintRound, finished, isCalendarDay, data.gameDate]);
+        localStorage.setItem("inkitGameComplete", won ? "true" : "false");
+        localStorage.setItem("inkitGameWon", won ? "true" : "false");
+    }, [guesses, inkHintRound, won, isCalendarDay, data.gameDate]);
 
     // Drawing mode (mobile): the page behind doesn't scroll, Esc closes it, the sheet follows the viewport.
     useEffect(() => {
@@ -401,7 +417,9 @@ const InkItGame = ({ data, idols, isCalendarDay, onGameChange }: InkItGameProps)
         });
     }, [reducedMotion]);
 
-    const celebrate = useCallback(() => {
+    const celebrate = useCallback((rowShownAt: number) => {
+        const settleLeft = Math.max(0, ROW_SETTLE_MS - (performance.now() - rowShownAt));
+
         // 1) the winning row lands, 2) the sheet resolves into the photo, 3) the card and the confetti.
         timers.current.push(window.setTimeout(() => {
             void playReveal(!reducedMotion).then(() => {
@@ -409,7 +427,7 @@ const InkItGame = ({ data, idols, isCalendarDay, onGameChange }: InkItGameProps)
                 if (isCalendarDay || localStorage.getItem("confettiShownInkit") !== "true") setShowConfetti(true);
                 timers.current.push(window.setTimeout(scrollToVictory, 160));
             });
-        }, reducedMotion ? 0 : ROW_SETTLE_MS));
+        }, reducedMotion ? 0 : settleLeft));
     }, [isCalendarDay, playReveal, reducedMotion, scrollToVictory]);
 
     // A day already won when the page opens (coming back later) lands on the victory card, like the other modes.
@@ -423,23 +441,33 @@ const InkItGame = ({ data, idols, isCalendarDay, onGameChange }: InkItGameProps)
 
     const guessMutation = useMutation({
         mutationFn: async (idol: IdolListItem) => {
-            const draft = await ink.captureDraft();
-            // The sheet as it is at this guess: what "Share my drawing" shows if it is the winning one.
+            // Both read the sheet as it is at this guess, before a new round changes it. The snapshot is
+            // what "Share my drawing" shows if this is the winning one.
+            const packing = ink.captureDraft();
             ink.snapshotForShare();
+            setDrawingMode(false);
 
+            let rowShownAt: number | null = null;
+            const correct = await isAnswer(data.answerCheck, idol.id);
+            if (correct !== null) {
+                rowShownAt = performance.now();
+                setUnconfirmed({ idol_id: idol.id, artist_name: idol.artist_name, image_path: idol.image_path, image_version: idol.image_version, correct });
+            }
+
+            const draft = await packing;
             const result = await postInkItGuess(idol.id, data.gameDate, draft, isCalendarDay ? data.gameDate : null);
 
-            return { result, draft };
+            return { result, draft, rowShownAt: rowShownAt ?? performance.now() };
         },
-        onSuccess: ({ result, draft }) => {
+        onSuccess: ({ result, draft, rowShownAt }) => {
             const guess: InkItGuess = { ...result.guessed_idol_data, correct: result.guess_correct };
             const nextGuesses = guesses.some((entry) => entry.idol_id === guess.idol_id) ? guesses : [...guesses, guess];
 
+            setUnconfirmed(null);
             setGuesses(nextGuesses);
             setSyncedCount(result.guesses_count);
             setGroupHint(result.group_hint);
             setGuessFiles(result.files);
-            setDrawingMode(false);
             onGameChange({
                 ...(result.files ? { files: result.files } : {}),
                 inkit_guesses: nextGuesses,
@@ -465,9 +493,12 @@ const InkItGame = ({ data, idols, isCalendarDay, onGameChange }: InkItGameProps)
                 queryClient.invalidateQueries({ queryKey: ["collectionAlbum"] });
                 queryClient.invalidateQueries({ queryKey: ["collectionsList"] });
             }
-            celebrate();
+            celebrate(rowShownAt);
         },
-        onError: (error) => toast.show(isRateLimited(error) ? RATE_LIMIT_MESSAGE : "That guess didn't go through. Try again."),
+        onError: (error) => {
+            setUnconfirmed(null);
+            toast.show(isRateLimited(error) ? RATE_LIMIT_MESSAGE : "That guess didn't go through. Try again.");
+        },
     });
 
     const hintMutation = useMutation({ mutationFn: () => postInkItHint(data.gameDate) });
@@ -544,13 +575,13 @@ const InkItGame = ({ data, idols, isCalendarDay, onGameChange }: InkItGameProps)
         return `/idols/${idolId}/${buildIdolSlug(name, idol ? groupOf(idol) : null)}`;
     }, [idolById]);
 
-    const rows = useMemo<GuessRow[]>(() => guesses.map((guess) => {
+    const rows = useMemo<GuessRow[]>(() => shownGuesses.map((guess) => {
         const idol = idolById.get(guess.idol_id);
 
         return { ...guess, group: idol ? groupOf(idol) : "", href: idolHref(guess.idol_id, guess.artist_name) };
-    }), [guesses, idolById, idolHref]);
+    }), [shownGuesses, idolById, idolHref]);
 
-    const triedIds = useMemo(() => guesses.map((guess) => guess.idol_id), [guesses]);
+    const triedIds = useMemo(() => shownGuesses.map((guess) => guess.idol_id), [shownGuesses]);
     // Only the idols InkIt can draw are worth guessing; the full list still names past rows. A list
     // cached before the field existed has no flags at all and is shown whole until it refreshes.
     const guessable = useMemo(() => idols.filter((idol) => idol.has_inkit_photo !== false), [idols]);
@@ -698,7 +729,7 @@ const InkItGame = ({ data, idols, isCalendarDay, onGameChange }: InkItGameProps)
                     {/* Like Blurry and Pixelated: the hints stay through the reveal and leave with the victory card. */}
                     {phase !== "won" && (
                         <InkHints
-                            round={round}
+                            round={confirmedRound}
                             finished={finished}
                             reducedMotion={reducedMotion}
                             inkHintUsed={inkHintRound !== null}
@@ -715,7 +746,8 @@ const InkItGame = ({ data, idols, isCalendarDay, onGameChange }: InkItGameProps)
                         <InkSearch
                             idols={guessable}
                             triedIds={triedIds}
-                            isPending={guessMutation.isPending || finished}
+                            isPending={guessMutation.isPending}
+                            finished={finished}
                             winnerCount={isCalendarDay ? null : dailyUserCount.data?.user_count ?? 0}
                             onGuess={(idol) => guessMutation.mutate(idol)}
                         />

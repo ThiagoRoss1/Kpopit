@@ -44,8 +44,8 @@ async function sheetPixels(page: Page): Promise<number[]> {
   });
 }
 
-async function guess(page: Page, idol: IdolEntry): Promise<void> {
-  const reply = page.waitForResponse((r) => /\/api\/(game\/inkit|calendar\/inkit\/[\d-]+)\/guess/.test(r.url()) && r.request().method() === 'POST');
+/** Types an idol, picks her suggestion and sends the guess, without waiting for the server. */
+async function sendGuess(page: Page, idol: IdolEntry): Promise<void> {
   const input = searchInput(page, 'inkit');
   await input.fill(idol.artist_name);
   // Like Classic and Blurry: a click picks the idol ("Name (Group)"), Enter sends it.
@@ -53,8 +53,18 @@ async function guess(page: Page, idol: IdolEntry): Promise<void> {
   await page.getByTestId('inkit-suggestion').filter({ hasText: idol.artist_name }).filter({ hasText: idol.active_group || 'Soloist' }).first().click();
   await expect(input).toHaveValue(new RegExp(`^${escapeRe(idol.artist_name)} \\(`));
   await input.press('Enter');
+}
+
+const guessRow = (page: Page, idol: IdolEntry) => page.getByTestId('inkit-guess-row').filter({ hasText: idol.artist_name });
+
+async function guess(page: Page, idol: IdolEntry): Promise<void> {
+  const reply = page.waitForResponse((r) => /\/api\/(game\/inkit|calendar\/inkit\/[\d-]+)\/guess/.test(r.url()) && r.request().method() === 'POST');
+  await sendGuess(page, idol);
   expect((await reply).status()).toBe(200);
-  await expect(page.getByTestId('inkit-guess-row').filter({ hasText: idol.artist_name })).toBeVisible();
+  await expect(guessRow(page, idol)).toBeVisible();
+  // The row shows before the reply: the next guess can only be sent once the server confirmed it.
+  // (A win takes the field away.)
+  await expect(searchInput(page, 'inkit').and(page.locator('[aria-busy="true"]'))).toHaveCount(0);
 }
 
 async function todaysAnswer(page: Page): Promise<{ answer: IdolEntry; wrong: IdolEntry[]; today: string }> {
@@ -92,6 +102,59 @@ test.describe('inkit', () => {
       expect(body).not.toMatch(new RegExp(`"(answer_id|idol_id)":\\s*${answer.id}\\b`));
     }
     expect(consoleErrors.list).toEqual([]);
+  });
+
+  test('a guess shows at once, before the server replies, wrong or right', async ({ page }) => {
+    await openInkIt(page);
+    const { answer, wrong } = await todaysAnswer(page);
+    let release = (): void => undefined;
+    await page.route('**/api/game/inkit/guess**', async (route) => {
+      await new Promise<void>((resolve) => { release = resolve; });
+      await route.fallback();
+    });
+    const search = searchInput(page, 'inkit');
+
+    await draw(page, [0.1, 0.2], [0.9, 0.3]);
+    await sendGuess(page, wrong[0]);
+    await expect(guessRow(page, wrong[0])).toHaveAttribute('data-correct', 'false');
+    expect(await inkLeft(page)).toBe(100);
+    // Still on its way: the next name can be typed already.
+    await expect(search).toHaveAttribute('aria-busy', 'true');
+    await search.fill('next');
+    await expect(search).toHaveValue('next');
+    release();
+    await expect(search).toHaveAttribute('aria-busy', 'false');
+    await expect(search).toHaveValue('next');
+
+    await sendGuess(page, answer);
+    await expect(guessRow(page, answer)).toHaveAttribute('data-correct', 'true');
+    // The win is the server's call: nothing is stored or revealed until it confirms.
+    expect(await page.evaluate(() => localStorage.getItem('inkitGameWon'))).toBe('false');
+    await expect(page.getByTestId('inkit-victory')).toHaveCount(0);
+    release();
+    await expect(page.getByTestId('inkit-victory')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId('inkit-stat-guesses')).toContainText('2');
+  });
+
+  test('a guess that fails to send leaves the page and can be sent again', async ({ page }) => {
+    await openInkIt(page);
+    const { answer } = await todaysAnswer(page);
+    await page.route('**/api/game/inkit/guess**', (route) => route.fulfill({ status: 500, json: { error: 'down' } }), { times: 1 });
+
+    await draw(page, [0.1, 0.2], [0.9, 0.3]);
+    const ink = await inkLeft(page);
+    expect(ink).toBeLessThan(100);
+    await sendGuess(page, answer);
+    await expect(page.getByText("That guess didn't go through. Try again.")).toBeVisible();
+    await expect(page.getByTestId('inkit-guess-row')).toHaveCount(0);
+    // The round comes back as it was: a failed guess is no free refill.
+    expect(await inkLeft(page)).toBe(ink);
+    await expect(searchInput(page, 'inkit')).toBeEditable();
+    expect(await page.evaluate(() => localStorage.getItem('inkitGameWon'))).not.toBe('true');
+
+    await guess(page, answer);
+    await expect(page.getByTestId('inkit-victory')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId('inkit-stat-guesses')).toContainText('1');
   });
 
   test('drawing spends ink, runs out, and a wrong guess refills and unlocks tools', async ({ page, consoleErrors }) => {

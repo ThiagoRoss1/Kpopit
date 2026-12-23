@@ -16,6 +16,7 @@ import pytest
 from utils.rate_limiter import limiter
 
 from services.inkit_mode import DRAFT_MAX_BYTES, DRAFT_RAW_LENGTH, PHOTO_ROUND
+from services.inkit_service import answer_check
 from utils import dates
 
 MODE = 4
@@ -133,7 +134,30 @@ def names_nothing(body, answer_id) -> bool:
             and not re.search(rf'"idol_id": {answer_id}\b', text))
 
 
+def matches_only(check, answer_id, others) -> bool:
+    """True when the hash fits the answer and none of the other idols."""
+    return (answer_check(answer_id, check["salt"]) == check
+            and all(answer_check(other, check["salt"]) != check for other in others))
+
+
 # --- Day payload -----------------------------------------------------------
+
+
+def test_answer_check_matches_the_frontend():
+    """The same vector as tests/inkit/answerCheck.test.mjs."""
+    assert answer_check(42, "00ff") == {
+        "salt": "00ff", "hash": "a4818b44675e4485803cf94abb357f54cc0eb68812eaa513af32aed9cc73d2a7"}
+
+
+def test_day_payload_carries_the_hashed_answer_with_a_new_salt_each_time(client, game):
+    first, second = (daily(client).get_json()["answer_check"] for _ in range(2))
+
+    assert set(first) == {"salt", "hash"}
+    assert matches_only(first, game["answer"], game["wrong"])
+    assert matches_only(second, game["answer"], game["wrong"])
+    assert first["salt"] != second["salt"] and first["hash"] != second["hash"]
+
+
 
 
 def test_day_payload_has_the_pencil_and_never_the_answer(client, game):
@@ -141,7 +165,7 @@ def test_day_payload_has_the_pencil_and_never_the_answer(client, game):
     body = res.get_json()
 
     assert res.status_code == 200
-    assert set(body) == {"files", "day_number", "game", "server_date"}
+    assert set(body) == {"files", "answer_check", "day_number", "game", "server_date"}
     assert body["files"] == {"version": "1", "pencil": pencil_path(game["answer"])}
     assert body["day_number"] == 1 and body["game"] is None
     assert body["server_date"] == dates.get_today_date_str()
@@ -582,7 +606,8 @@ def test_calendar_day_is_played_with_its_own_drawing(client, db_conn, game, pin)
     headers = {"Authorization": game["token"]}
 
     puzzle = client.get(f"/api/calendar/inkit/{day(-2)}", headers=headers).get_json()
-    assert puzzle["puzzle"] == {"files": {"version": "1", "pencil": pencil_path(past_answer)}}
+    assert puzzle["puzzle"]["files"] == {"version": "1", "pencil": pencil_path(past_answer)}
+    assert matches_only(puzzle["puzzle"]["answer_check"], past_answer, [game["answer"], *game["wrong"][:9]])
     assert puzzle["answer"] is None and puzzle["game"] is None and puzzle["day_number"] == 1
     assert "Wrong 9" not in json.dumps(puzzle)
 
@@ -1264,7 +1289,7 @@ def test_calendar_past_day_follows_rounds(client, game, pin):
     headers = {"Authorization": game["token"]}
 
     puzzle = client.get(f"/api/calendar/inkit/{day(-2)}", headers=headers).get_json()
-    assert puzzle["puzzle"] == {"files": {"version": "1", "pencil": pencil_path(past)}}
+    assert puzzle["puzzle"]["files"] == {"version": "1", "pencil": pencil_path(past)}
     _assert_files(puzzle, past, pen=False, photo=False)
 
     for wrong in game["wrong"][:2]:

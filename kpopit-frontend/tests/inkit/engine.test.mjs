@@ -208,6 +208,25 @@ test('ink: the table refills rounds 1 to its length, leftover lost', () => {
     });
 });
 
+test('a guess that could not be sent gives back the round as it was left, not a refill', () => {
+    const sheet = new InkItSheet();
+    sheet.setRound(2, false);
+    sheet.inkLeft = 40;
+
+    sheet.setRound(3, false);
+    assert.equal(sheet.tool, 'pen');
+    assert.equal(sheet.inkLeft, inkForRound(3));
+
+    sheet.setRound(2, false);
+    assert.equal(sheet.inkLeft, 40);
+    assert.equal(sheet.inkMax, inkForRound(2));
+    assert.equal(sheet.tool, 'pencil');
+
+    // Sent again: the new round refills as usual.
+    sheet.setRound(3, false);
+    assert.equal(sheet.inkLeft, inkForRound(3));
+});
+
 test('ink: late rounds add perRound to the last table value per round past it, capped at max', () => {
     const { inkByRound, lateInk } = BALANCE;
     const last = inkByRound[inkByRound.length - 1];

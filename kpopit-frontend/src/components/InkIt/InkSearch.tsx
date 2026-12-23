@@ -11,7 +11,10 @@ interface InkSearchProps {
     idols: IdolListItem[];
     /** Idols already guessed: left out of the suggestions, like the other modes. */
     triedIds: number[];
+    /** A guess is waiting for the server: the next name can be typed, not sent. */
     isPending: boolean;
+    /** The game is over: the field takes no text. */
+    finished: boolean;
     /** Winners so far today; null hides the line (calendar days). */
     winnerCount: number | null;
     onGuess: (idol: IdolListItem) => void;
@@ -61,7 +64,7 @@ const findSuggestions = (idols: IdolListItem[], query: string, triedIds: number[
 
 /** Guess today's idol like the other modes: type a name or a group, pick a suggestion (the first is
  *  picked by default), then Enter or the button sends it. Guessed idols leave the list. */
-const InkSearch = ({ idols, triedIds, isPending, winnerCount, onGuess }: InkSearchProps) => {
+const InkSearch = ({ idols, triedIds, isPending, finished, winnerCount, onGuess }: InkSearchProps) => {
     const listId = useId();
     const [query, setQuery] = useState("");
     const [picked, setPicked] = useState<IdolListItem | null>(null);
@@ -83,7 +86,7 @@ const InkSearch = ({ idols, triedIds, isPending, winnerCount, onGuess }: InkSear
     };
 
     const submit = () => {
-        if (!chosen || isPending || triedIds.includes(chosen.id)) return;
+        if (!chosen || isPending || finished || triedIds.includes(chosen.id)) return;
 
         onGuess(chosen);
         reset();
@@ -147,9 +150,9 @@ const InkSearch = ({ idols, triedIds, isPending, winnerCount, onGuess }: InkSear
                         spellCheck={false}
                         maxLength={60}
                         value={query}
-                        // Read-only, not disabled, while a guess is on its way: a disabled field drops
-                        // the focus, and the next guess would need a click first.
-                        readOnly={isPending}
+                        // Read-only, not disabled: a disabled field drops the focus, and a guess that
+                        // failed to send would need a click before the next one.
+                        readOnly={finished}
                         aria-busy={isPending}
                         data-testid="inkit-search"
                         onChange={(event) => {
@@ -169,7 +172,7 @@ const InkSearch = ({ idols, triedIds, isPending, winnerCount, onGuess }: InkSear
                     <button
                         type="button"
                         aria-label="Guess"
-                        disabled={isPending || !chosen}
+                        disabled={isPending || finished || !chosen}
                         // Keeps the input focused, so the list is still there when the click lands.
                         onPointerDown={(event) => event.preventDefault()}
                         onClick={submit}

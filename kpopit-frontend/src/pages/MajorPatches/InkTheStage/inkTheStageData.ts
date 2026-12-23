@@ -173,7 +173,7 @@ export const NOTES: NoteGroup[] = [
             { tag: "CHANGE", txt: "Password reset emails can't be sent over and over to the same inbox.", ship: "yes" },
             { tag: "CHANGE", txt: "Changing your password, email or username, or deleting your account, now limits wrong password tries.", ship: "yes" },
             { tag: "NEW", txt: "New limits against automated abuse. Normal play isn't affected.", ship: "yes" },
-            // Only InkIt keeps today's answer out of the client; Classic, Blurry and Pixelated still send it.
+            // InkIt sends only a salted hash of today's answer; Classic, Blurry and Pixelated still send its id.
             { tag: "CHANGE", txt: "Today's answer can no longer be read from the site's network traffic.", ship: "planned" },
         ],
     },

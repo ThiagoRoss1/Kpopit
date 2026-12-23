@@ -418,8 +418,15 @@ export interface InkItGame {
   answer: InkItAnswer | null;
 }
 
+/** SHA-256 of `${salt}:${answer id}`: shows a guess at once, before the server confirms it. */
+export interface InkItAnswerCheck {
+  salt: string;
+  hash: string;
+}
+
 export interface InkItDay {
   files: InkItFiles;
+  answer_check?: InkItAnswerCheck;
   day_number: number | null;
   game: InkItGame | null;
   server_date: string;
@@ -430,7 +437,7 @@ export interface InkItCalendarDay {
   is_today: boolean;
   day_number: number | null;
   status: CalendarStatus;
-  puzzle: { files: InkItFiles };
+  puzzle: { files: InkItFiles; answer_check?: InkItAnswerCheck };
   game: InkItGame | null;
   /** The game's XP, once the caller finished the day. */
   xp: number | null;

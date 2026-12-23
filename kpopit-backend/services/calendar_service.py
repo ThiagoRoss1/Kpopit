@@ -5,7 +5,7 @@ from services.album_service import AlbumService
 from services.game_service import GameService
 from services.idol_guess_service import IdolGuessService
 from services.inkit_mode import INKIT_GAMEMODE_ID, INKIT_MODE
-from services.inkit_service import InkItError, InkItService
+from services.inkit_service import InkItError, InkItService, answer_check
 from services.restore_service import RestoreService
 from services.xp_service import game_xp
 from utils.dates import get_current_timestamp, get_today_date
@@ -173,7 +173,7 @@ class CalendarService:
             # A past pick no longer in the mode (no active InkIt row) has nothing to draw on.
             if files is None:
                 raise CalendarError("This day can't be played", 404)
-            return {"files": files}, answer
+            return {"files": files, "answer_check": answer_check(answer_id)}, answer
         if gamemode_id == 2:
             blurry = self.repository.fetch_blurry_idol_data(answer_id) or {}
             career = self.repository.fetch_full_idol_career(answer_id)

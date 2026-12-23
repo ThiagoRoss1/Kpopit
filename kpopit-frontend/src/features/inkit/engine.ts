@@ -147,6 +147,8 @@ export class InkItSheet {
     hint1Used = false;
     inkLeft = roundInk(1, false);
     inkMax = this.inkLeft;
+    /** The round before this one as it was left, for a guess that couldn't be sent. */
+    private leftRound: { round: number; inkLeft: number; inkMax: number; tool: ToolId; hint1Used: boolean } | null = null;
     drawing = false;
     /** The input of the current stroke, read on pointer down. */
     input: InputType = "mouse";
@@ -159,9 +161,27 @@ export class InkItSheet {
 
     /* ---- Rounds and hints (driven by the server's guess count) ---- */
 
-    /** The server's round (wrong guesses + 1). A new round refills to 100% (leftover lost). */
+    /** The round (wrong guesses + 1). A new round refills to 100% (leftover lost); going back to the
+     *  round just left, when its guess couldn't be sent, gives back its ink and tool, not a refill. */
     setRound(round: number, hint1Used: boolean): void {
+        const left = this.leftRound;
+        if (left && round === left.round && round < this.round) {
+            const lateHint = hint1Used && !left.hint1Used ? BALANCE.hint1.bonusInk : 0;
+
+            this.round = round;
+            this.hint1Used = Boolean(hint1Used);
+            this.inkLeft = left.inkLeft + lateHint;
+            this.inkMax = Math.max(left.inkMax, this.inkLeft);
+            this.tool = left.tool;
+            this.leftRound = null;
+            return;
+        }
+
         const changed = round !== this.round;
+        if (changed) {
+            this.leftRound = { round: this.round, inkLeft: this.inkLeft, inkMax: this.inkMax, tool: this.tool, hint1Used: this.hint1Used };
+        }
+
         this.round = round;
         this.hint1Used = Boolean(hint1Used);
 

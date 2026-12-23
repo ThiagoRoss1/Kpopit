@@ -1,6 +1,8 @@
 import base64
 import binascii
+import hashlib
 import logging
+import secrets
 import zlib
 from datetime import date
 from repositories.idol_repository import CURRENT_CAREER_CTE
@@ -28,6 +30,14 @@ class InkItError(Exception):
     def __init__(self, message: str, status: int = 400):
         super().__init__(message)
         self.status = status
+
+
+def answer_check(answer_id: int, salt: str | None = None) -> dict:
+    """A salted hash of the day's answer, so the page can show a guess before the server replies
+    (answerCheck.ts). It keeps the id unreadable in the payload, not secret: there are few idols to
+    try. The server still decides every guess."""
+    salt = salt or secrets.token_hex(16)
+    return {"salt": salt, "hash": hashlib.sha256(f"{salt}:{answer_id}".encode()).hexdigest()}
 
 
 def _valid_draft(raw) -> bytes | None:
@@ -193,14 +203,15 @@ class InkItService:
         }
 
     def day_payload(self, cursor, user_id: int | None, day: str, answer_id: int) -> dict | None:
-        """What the page needs to play `day`: the files its round unlocks (opaque paths), Day N and
-        the caller's game. None if the idol has no InkIt row."""
+        """What the page needs to play `day`: the files its round unlocks (opaque paths), the hashed
+        answer, Day N and the caller's game. None if the idol has no InkIt row."""
         row = self._history(cursor, user_id, day) if user_id is not None else None
         files = self.unlocked_files(cursor, answer_id, *self.round_of(row))
         if not files:
             return None
         return {
             "files": files,
+            "answer_check": answer_check(answer_id),
             "day_number": self.day_number(cursor, date.fromisoformat(day)),
             "game": self.game_state(cursor, user_id, day, answer_id) if user_id is not None else None,
         }
