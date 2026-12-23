@@ -77,6 +77,25 @@ test.describe('every route loads @mobile', () => {
     await expectCleanLoad(page, consoleErrors);
   });
 
+  test('interrupted analytics leaves the page usable and retries on the next load', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    const tracked = () => page.evaluate(() => sessionStorage.getItem('kpopit_analytics_tracked'));
+    const endpoint = '**/api/analytics*';
+    const failed = page.waitForEvent('requestfailed', (request) => new URL(request.url()).pathname === '/api/analytics');
+
+    await page.route(endpoint, (route) => route.abort());
+    await page.goto('/idols');
+    await failed;
+    await expect(page.locator('a[href^="/idols/"]').first()).toBeVisible();
+    expect(await tracked()).toBeNull();
+
+    await page.unroute(endpoint);
+    await page.reload();
+    await expect.poll(tracked).toBe('true');
+    expect(errors).toEqual([]);
+  });
+
   test('an album page loads from the collections list @smoke', async ({ page, consoleErrors }) => {
     await page.goto('/collections');
     // Let the list's requests finish: WebKit reports requests cut by a navigation as errors.

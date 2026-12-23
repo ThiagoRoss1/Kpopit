@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Outlet, useMatches } from "react-router";
 import NavBar from "../NavBar/NavBar";
 import Footer from "../Footer/Footer";
@@ -8,14 +8,20 @@ import { useFeatures } from "../../hooks/useFeatures";
 import type { Features } from "../../utils/features";
 
 const MainLayout = () => {
+    const trackingStarted = useRef(false);
+
     useEffect(() => {
-        // Track only once per session (tab/window)
-        if (!sessionStorage.getItem('kpopit_analytics_tracked')) {
-            getUserAnalytics()
-                .then(() => {
-                    sessionStorage.setItem('kpopit_analytics_tracked', 'true');
-                });
-        }
+        if (trackingStarted.current || sessionStorage.getItem("kpopit_analytics_tracked")) return;
+        trackingStarted.current = true;
+
+        void getUserAnalytics()
+            .then(() => {
+                sessionStorage.setItem("kpopit_analytics_tracked", "true");
+            })
+            .catch(() => {
+                // Navigation can interrupt this request. Leave the tab unmarked for the next load.
+                trackingStarted.current = false;
+            });
     }, []);
 
     // Puff Pop pages (route handle { puff: true }, or a feature flag's name for pages that are
