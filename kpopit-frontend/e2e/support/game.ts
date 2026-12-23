@@ -36,9 +36,34 @@ export const victoryMarker = (page: Page, mode: ModeName): Locator =>
     : mode === 'inkit' ? page.getByTestId('inkit-victory')
     : page.getByText('Share Results', { exact: true });
 
+// Playwright's WebKit draws a game page at 2-6 fps with these decorations, so clicks and row
+// animations time out on CI. Photo filters stay: the specs check them.
+const HEAVY_DECORATION = `
+  .star-twinkle { display: none !important; }
+  .animate-pulse, [class*="animate-[spin"] { animation: none !important; }
+  .kpop-part, .it-part { filter: none !important; }
+  *, *::before, *::after {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+`;
+
+async function dropHeavyDecoration(page: Page): Promise<void> {
+  if (page.context().browser()?.browserType().name() !== 'webkit') return;
+  // A constructed sheet adds no element, so hydration still matches.
+  await page.addInitScript((css) => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(css);
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+  }, HEAVY_DECORATION);
+}
+
 // Wait for the stored server date, then for the usable search (its placeholder changes once the
 // list and game data are in) or the victory card.
 export async function openGame(page: Page, mode: ModeName): Promise<void> {
+  await dropHeavyDecoration(page);
   await page.goto(`/${mode}`);
   await page.waitForFunction((key) => !!localStorage.getItem(key), DATE_KEY[mode], { timeout: 30_000 });
   await expect(searchInput(page, mode).or(victoryMarker(page, mode)).first()).toBeVisible({ timeout: 30_000 });
