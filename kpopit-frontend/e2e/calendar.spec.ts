@@ -1,5 +1,5 @@
-import { test, expect } from './support/fixtures';
-import { openGame, searchInput, serverDate, idolsList } from './support/game';
+import { test, expect, ipHeader } from './support/fixtures';
+import { holdGuess, openGame, searchInput, serverDate, idolsList, albumsList, escapeRe } from './support/game';
 import { dailyPick, ensurePastPick } from './support/db';
 
 const CALENDAR_ON = { CALENDAR_ENABLED: 'true' };
@@ -24,6 +24,50 @@ test.describe('calendar @mobile', () => {
   ] as const;
 
   for (const [mode, name, liveTitle] of gameMetadata) {
+    test(`${name} previews a past guess and waits for confirmation before victory`, async ({ page }) => {
+      await openGame(page, mode);
+      const today = await serverDate(page, mode);
+      const yesterday = minusDays(today, 1);
+      await ensurePastPick(mode, yesterday, today);
+      const id = await dailyPick(mode, yesterday);
+      const entry = mode === 'pixelated'
+        ? (await albumsList(page)).find((album) => album.id === id)!
+        : (await idolsList(page)).find((idol) => idol.id === id)!;
+      await page.goto(`/${mode}?date=${yesterday}`);
+
+      const input = searchInput(page, mode);
+      const send = async () => {
+        if ('artist_name' in entry) {
+          await input.fill(entry.artist_name);
+          const exact = new RegExp(`^\\s*${escapeRe(entry.artist_name)}\\s*\\(${escapeRe(entry.active_group || 'Soloist')}\\)\\s*$`);
+          await page.locator('li').filter({ hasText: exact }).first().click();
+        } else {
+          await input.fill(entry.name);
+          await page.locator('li').filter({ has: page.getByText(entry.name, { exact: true }) })
+            .filter({ has: page.getByText(entry.group_name, { exact: true }) }).first().click();
+        }
+        await input.press('Enter');
+      };
+
+      const row = page.locator(`a[href^="/${mode === 'pixelated' ? 'albums' : 'idols'}/${id}/"]`).first();
+      const victory = page.getByText('Back to the calendar', { exact: true });
+      const endpoint = `**/api/calendar/${mode}/${yesterday}/guess**`;
+      const pending = await holdGuess(page, endpoint);
+      await send();
+      await expect(row).toBeVisible();
+      await expect(victory).toHaveCount(0);
+      await pending.release(true);
+      await expect(page.getByText("That guess didn't go through. Try again.")).toBeVisible();
+      await expect(row).toHaveCount(0);
+
+      await page.route(endpoint, async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        await route.continue({ headers: { ...route.request().headers(), ...ipHeader() } });
+      }, { times: 1 });
+      await send();
+      await expect(victory.first()).toBeVisible({ timeout: 30_000 });
+    });
+
     test(`${name} indexes the live game and labels a past calendar day`, async ({ page }) => {
       const canonical = page.locator('head link[rel="canonical"]');
       const robots = page.locator('head meta[name="robots"]');

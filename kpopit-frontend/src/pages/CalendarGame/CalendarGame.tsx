@@ -1,7 +1,9 @@
-import { useCallback, useRef, useState, type CSSProperties } from "react";
+import { useRef, useState, type CSSProperties } from "react";
 import { Link, Navigate } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, CalendarDays } from "lucide-react";
+import { isAnswer } from "../../utils/answerCheck.ts";
+import { buildLocalClassicGuess, toGuessedIdolData } from "../../utils/localGuess.ts";
 import { useSharedGameData } from "../../hooks/useSharedGameData";
 import { getAllAlbums, getCalendarDay, postCalendarGuess } from "../../services/api";
 import type {
@@ -109,9 +111,32 @@ const CalendarHeader = ({ mode, date, dayNumber }: { mode: PlayableMode; date: s
 
 type IdolGuess = GuessResponse<Partial<FeedbackData>> & { card_granted?: CardGranted };
 
-/** A past challenge day (/<mode>?date=YYYY-MM-DD), played through the calendar API with the live
- *  pages' components and look. The answer never reaches the browser before the day is finished,
- *  so every row comes back from the server; nothing is kept in localStorage. */
+type Preview = IdolGuess | PixelatedGuessDetail;
+
+const previewGuess = async (
+    day: CalendarDayData, id: number, idols: IdolListItem[], albums: AlbumSearchResult[],
+): Promise<Preview | null> => {
+    const { mode, puzzle } = day;
+    if (mode === "classic") {
+        return puzzle.answer_id ? buildLocalClassicGuess(idols, id, puzzle.answer_id) : null;
+    }
+
+    const correct = await isAnswer(puzzle.answer_check, id);
+    if (correct === null) return null;
+
+    if (mode === "pixelated") {
+        const album = albums.find((entry) => entry.id === id);
+        return album ? {
+            album_id: id, album_name: album.name, group_name: album.group_name,
+            cover_path: album.cover_path, guess_correct: correct,
+        } : null;
+    }
+
+    const idol = idols.find((entry) => entry.id === id);
+    return idol ? { guessed_idol_data: toGuessedIdolData(idol), feedback: {}, guess_correct: correct } : null;
+};
+
+/** A past day's provisional row lives only on this page. The server owns history and victory. */
 const CalendarGame = ({ mode, date }: { mode: PlayableMode; date: string }) => {
     const { allIdolsData, isInitialized } = useSharedGameData();
     const queryClient = useQueryClient();
@@ -124,7 +149,8 @@ const CalendarGame = ({ mode, date }: { mode: PlayableMode; date: string }) => {
     const [selected, setSelected] = useState<number | null>(null);
     const [added, setAdded] = useState<{ date: string; idols: IdolGuess[]; albums: PixelatedGuessDetail[] }>({ date, idols: [], albums: [] });
     const [cardGranted, setCardGranted] = useState<CardGranted>(null);
-    const [victoryRevealed, setVictoryRevealed] = useState(false);
+    const [preview, setPreview] = useState<Preview | null>(null);
+    const [animatedIds, setAnimatedIds] = useState(() => new Set<number>());
     const [confettiDone, setConfettiDone] = useState(false);
     const [blurryOptions, setBlurryOptions] = useState({ hardcore: false, color: false });
     const submittingRef = useRef(false);
@@ -145,7 +171,15 @@ const CalendarGame = ({ mode, date }: { mode: PlayableMode; date: string }) => {
     });
 
     const guessMutation = useMutation({
-        mutationFn: (id: number) => postCalendarGuess(mode, date, id),
+        mutationFn: async (id: number) => {
+            if (day.data && allIdolsData) {
+                // Incomplete cached catalogue data must not block a valid server guess.
+                const row = await previewGuess(day.data, id, allIdolsData, albums.data ?? []).catch(() => null);
+                setPreview(row);
+            }
+
+            return postCalendarGuess(mode, date, id);
+        },
         onSuccess: (data) => {
             if (mode === "pixelated") {
                 const album = data.guessed_album_data;
@@ -176,15 +210,10 @@ const CalendarGame = ({ mode, date }: { mode: PlayableMode; date: string }) => {
             if (isRateLimited(error)) toast.show(RATE_LIMIT_MESSAGE);
         },
         onSettled: () => {
+            setPreview(null);
             submittingRef.current = false;
         },
     });
-
-    const revealVictory = useCallback(() => {
-        if (extra.idols.some((guess) => guess.guess_correct) || extra.albums.some((guess) => guess.guess_correct)) {
-            setVictoryRevealed(true);
-        }
-    }, [extra.idols, extra.albums]);
 
     if (day.isError) return <NotFound />;
 
@@ -226,6 +255,24 @@ const CalendarGame = ({ mode, date }: { mode: PlayableMode; date: string }) => {
     const attempts = mode === "pixelated" ? albumGuesses.length : idolGuesses.length;
     const won = finished || idolGuesses.some((guess) => guess.guess_correct) || albumGuesses.some((guess) => guess.guess_correct);
     const wonThisVisit = extra.idols.some((guess) => guess.guess_correct) || extra.albums.some((guess) => guess.guess_correct);
+
+    // A refetch can restore the pending guess before its POST returns.
+    if (preview && !won) {
+        if ("album_id" in preview) {
+            if (!albumGuesses.some((guess) => guess.album_id === preview.album_id)) albumGuesses.push(preview);
+        } else if (!idolGuesses.some((guess) => guess.guessed_idol_data.idol_id === preview.guessed_idol_data.idol_id)) {
+            idolGuesses.push(preview);
+        }
+    }
+
+    // The animation and the server can finish in either order. Hints still use confirmed attempts.
+    const displayedAttempts = mode === "pixelated" ? albumGuesses.length : idolGuesses.length;
+    const latestId = mode === "pixelated" ? albumGuesses.at(-1)?.album_id : idolGuesses.at(-1)?.guessed_idol_data.idol_id;
+    // Grids remember completed animations even if a failed guess is retried later.
+    const markAnimated = () => {
+        if (latestId !== undefined) setAnimatedIds((current) => new Set(current).add(latestId));
+    };
+    const victoryRevealed = latestId !== undefined && animatedIds.has(latestId);
     const showVictory = won && (!wonThisVisit || victoryRevealed);
     // Like InkIt's calendar days: every win made on this visit gets the confetti (reopening a won day doesn't).
     const confetti = wonThisVisit && victoryRevealed && !confettiDone && <WinnerExplosion onComplete={() => setConfettiDone(true)} />;
@@ -358,7 +405,7 @@ const CalendarGame = ({ mode, date }: { mode: PlayableMode; date: string }) => {
     const header = <CalendarHeader mode={mode} date={date} dayNumber={day.data.day_number} />;
 
     if (mode === "pixelated") {
-        const blockSize = showVictory ? PIXEL_LEVELS[PIXEL_LEVELS.length - 1] : GetPixelLevel(attempts);
+        const blockSize = showVictory ? PIXEL_LEVELS[PIXEL_LEVELS.length - 1] : GetPixelLevel(displayedAttempts);
         return (
             <div className="pixelmode min-h-full w-full">
                 {metadata}
@@ -380,7 +427,7 @@ const CalendarGame = ({ mode, date }: { mode: PlayableMode; date: string }) => {
                         <div className="flex-1 min-w-0 w-full">
                             <div className="hidden lg:block mb-6">{header}</div>
                             {search}
-                            <PixelatedGuessGrid guesses={albumGuesses} onAnimationComplete={revealVictory} persist={false} />
+                            <PixelatedGuessGrid guesses={albumGuesses} onAnimationComplete={markAnimated} persist={false} />
                         </div>
                     </div>
 
@@ -395,7 +442,7 @@ const CalendarGame = ({ mode, date }: { mode: PlayableMode; date: string }) => {
             {metadata}
             {confetti}
             {toast.node}
-            <BackgroundStyle attempts={attempts} />
+            <BackgroundStyle attempts={displayedAttempts} />
             <div className={cn("flex flex-col items-center justify-start w-full min-h-full pb-24", mode === "classic" ? "mt-12" : "mt-4")}>
                 <div className="mb-10">{header}</div>
 
@@ -408,7 +455,7 @@ const CalendarGame = ({ mode, date }: { mode: PlayableMode; date: string }) => {
                 {mode === "blurry" && blurUrl && (
                     <BlurryStage
                         src={blurUrl}
-                        blur={blurryOptions.hardcore ? BLUR_LEVELS[0] : GetBlurLevel(attempts)}
+                        blur={blurryOptions.hardcore ? BLUR_LEVELS[0] : GetBlurLevel(displayedAttempts)}
                         color={blurryOptions.color}
                         gameEnded={showVictory}
                         answerName={day.data.answer?.artist_name}
@@ -430,8 +477,8 @@ const CalendarGame = ({ mode, date }: { mode: PlayableMode; date: string }) => {
                 {search}
 
                 <div className="w-full flex items-center justify-center">
-                    {mode === "classic" && <GuessesGrid guesses={idolGuesses as GuessResponse[]} allIdols={allIdolsData} onAllAnimationsComplete={revealVictory} persist={false} />}
-                    {mode === "blurry" && <BlurryGuessGrid guesses={idolGuesses} onAnimationComplete={revealVictory} persist={false} />}
+                    {mode === "classic" && <GuessesGrid guesses={idolGuesses as GuessResponse[]} allIdols={allIdolsData} onAllAnimationsComplete={markAnimated} persist={false} />}
+                    {mode === "blurry" && <BlurryGuessGrid guesses={idolGuesses} onAnimationComplete={markAnimated} persist={false} />}
                 </div>
 
                 {idolVictory}

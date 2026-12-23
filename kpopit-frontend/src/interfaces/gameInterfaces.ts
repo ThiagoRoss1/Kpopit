@@ -487,6 +487,8 @@ export interface CalendarDayData {
   status: CalendarStatus;
   /** What the day needs to be played (hints, blurred photo or pixelated cover). */
   puzzle: {
+    answer_id?: number;
+    answer_check?: AnswerCheck;
     member_count?: number | null;
     groups?: string[];
     is_former_group?: boolean;

@@ -1,11 +1,12 @@
 """T50: the calendar. Any day from a mode's first pick up to today; past days are recorded like live
 games and marked is_calendar when finished there; they count in win stats and grant the Album 1
-card, never the streak or ranking; the answer stays hidden until the player finishes the day."""
+card, never the streak or ranking; named results stay hidden until the player finishes the day."""
 
 from datetime import timedelta
 
 import pytest
 
+from services.inkit_service import answer_check
 from utils import dates
 from utils.dates import get_today_date
 
@@ -178,12 +179,15 @@ def test_calendar_win_grants_the_album_card(client, db_conn, make_user, collecti
         assert [r["card_id"] for r in cur.fetchall()] == [page["card_ids"][0]]
 
 
-def test_answer_hidden_until_the_day_is_finished(client, make_user, week):
+def test_named_result_hidden_until_the_day_is_finished(client, make_user, week):
     _, token = make_user()
     url = f"/api/calendar/classic/{day(-2)}"
     before = client.get(url, headers={"Authorization": token}).get_json()
     assert before["status"] == "not_played" and before["answer"] is None and before["game"] is None
-    assert "Answer" not in str(before)  # no name, id or photo of the answer
+    assert "Answer" not in str(before)
+    assert before["puzzle"]["answer_id"] == week[-2]
+    today = client.get(f"/api/calendar/classic/{day(0)}", headers={"Authorization": token}).get_json()
+    assert "answer_id" not in today["puzzle"]
     assert before["puzzle"]["categories"]
     cal_guess(client, token, -2, week["wrong"])
     mid = client.get(url, headers={"Authorization": token}).get_json()
@@ -222,6 +226,16 @@ def test_timeline_statuses(client, db_conn, make_user, week):
     assert timeline["pixelated"] == []
 
 
+def test_blurry_past_day_check(client, make_user, idol, pick):
+    _, token = make_user()
+    right = idol("Blurry")
+    pick(right, -1, 2)
+    view = client.get(f"/api/calendar/blurry/{day(-1)}", headers={"Authorization": token}).get_json()
+    check = view["puzzle"]["answer_check"]
+    assert check == answer_check(right, check["salt"])
+    assert "answer_id" not in view["puzzle"]
+
+
 def test_pixelated_calendar_day(client, db_conn, make_user, make_group, make_album):
     user_id, token = make_user()
     gid = make_group("Pixie")
@@ -231,6 +245,9 @@ def test_pixelated_calendar_day(client, db_conn, make_user, make_group, make_alb
     db_conn.commit()
     view = client.get(f"/api/calendar/pixelated/{day(-1)}", headers={"Authorization": token}).get_json()
     assert view["answer"] is None and view["puzzle"]["cover_path"]
+    check = view["puzzle"]["answer_check"]
+    assert check == answer_check(right, check["salt"])
+    assert "answer_id" not in view["puzzle"]
     cal_guess(client, token, -1, wrong, mode="pixelated")
     assert cal_guess(client, token, -1, right, mode="pixelated").get_json()["guess_correct"] is True
     r = row(db_conn, user_id, -1, gamemode_id=3)

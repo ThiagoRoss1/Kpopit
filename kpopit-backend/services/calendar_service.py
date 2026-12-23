@@ -114,7 +114,7 @@ class CalendarService:
         return result
 
     def day(self, cursor, user_id: int, mode: str, raw_day: str) -> dict:
-        """A day's puzzle (hints only), the caller's game and, once they finished it, the answer."""
+        """Return play data and the caller's game. Named results require a finished day."""
         gamemode_id = MODES[mode]
         day = self.challenge_day(cursor, gamemode_id, raw_day)
         answer_id = GameService(self.db, self.repository).resolve_answer_id(cursor, gamemode_id, day)
@@ -124,10 +124,17 @@ class CalendarService:
         status = day_status(row)
         finished = row if status in (WON_LIVE, WON_CALENDAR) else None
         puzzle, answer = self._puzzle(cursor, gamemode_id, answer_id, row)
+        is_today = day == get_today_date().isoformat()
+        if not is_today and not finished:
+            # Classic compares attributes from the catalogue. The other modes only need equality.
+            if mode == "classic":
+                puzzle["answer_id"] = answer_id
+            elif mode in ("blurry", "pixelated"):
+                puzzle["answer_check"] = answer_check(answer_id)
+
         return {
             "challenge_date": day,
-            # Today's challenge belongs to the live page: the client sends ?date=<today> there.
-            "is_today": day == get_today_date().isoformat(),
+            "is_today": is_today,
             "day_number": self.day_number(cursor, gamemode_id, date.fromisoformat(day)),
             "mode": mode,
             "status": status,

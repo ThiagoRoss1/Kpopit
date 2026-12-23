@@ -84,7 +84,7 @@ const GuessesGrid = React.memo((props: GuessesGridProps) => {
               isLatest={isLatest}
               isAnimated={isAnimated}
               onIdolAnimated={handleIdolAnimated}
-              onAnimationComplete={isLatest ? onAllAnimationsComplete : undefined}
+              onAnimationComplete={isLatest && (!persist || guess.guess_correct) ? onAllAnimationsComplete : undefined}
               />
         );
         })}

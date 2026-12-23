@@ -92,7 +92,7 @@ const PixelatedGuessRow = ({
 };
 
 export default React.memo(PixelatedGuessRow, (prev, next) => {
-    return prev.guess.album_id === next.guess.album_id &&
+    return prev.guess === next.guess &&
         prev.isLatest === next.isLatest &&
         prev.isAnimated === next.isAnimated &&
         prev.tiltLeft === next.tiltLeft;

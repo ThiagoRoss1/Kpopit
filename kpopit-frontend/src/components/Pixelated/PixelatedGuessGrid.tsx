@@ -69,5 +69,5 @@ export default React.memo(PixelatedGuessGrid, (prev, next) => {
     const prevLast = prev.guesses[prev.guesses.length - 1];
     const nextLast = next.guesses[next.guesses.length - 1];
 
-    return prevLast?.album_id === nextLast?.album_id;
+    return prevLast === nextLast;
 });

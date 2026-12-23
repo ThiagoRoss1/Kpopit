@@ -99,9 +99,7 @@ const GuessRow = (props: GuessRowProps) => {
                 if (nextColumnIndex && currentColumn === columnIndex) setCurrentColumn(nextColumnIndex);
                 if (columnIndex === 7) {
                     onIdolAnimated(idolId);
-                    if (guess.guess_correct && onAnimationComplete) {
-                        onAnimationComplete();
-                    }
+                    onAnimationComplete?.();
                 }
             }
         };
@@ -299,6 +297,6 @@ const GuessRow = (props: GuessRowProps) => {
 };
 
 export default React.memo(GuessRow, (prev, next) => {
-    return prev.guess.guessed_idol_data.idol_id === next.guess.guessed_idol_data.idol_id &&
+    return prev.guess === next.guess &&
     prev.isLatest === next.isLatest && prev.isAnimated === next.isAnimated;
 });

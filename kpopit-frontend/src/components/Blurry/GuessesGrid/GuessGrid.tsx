@@ -67,5 +67,5 @@ export default React.memo(GuessGrid, (prev, next) => {
     const prevLast = prev.guesses[prev.guesses.length - 1];
     const nextLast = next.guesses[next.guesses.length - 1];
 
-    return prevLast?.guessed_idol_data.idol_id === nextLast?.guessed_idol_data.idol_id;
+    return prevLast === nextLast;
 });
