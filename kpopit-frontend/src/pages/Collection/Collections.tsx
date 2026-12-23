@@ -1,7 +1,8 @@
 import './collections.css';
 import { useQuery } from '@tanstack/react-query';
+import PageLoader from '../../components/Loading/PageLoader';
 import { Helmet } from 'react-helmet-async';
-import { getCollectionsList } from '../../services/api';
+import { collectionsListQuery } from './collectionData';
 import CollectionsBackdrop from './components/CollectionsBackdrop';
 import { CollectionCard } from './components/CollectionCard';
 import { ThemedCard } from './components/ThemedCard';
@@ -22,11 +23,10 @@ export default function Collection() {
 
     const [night, setNight] = useCollectionNight();
 
-    const { data: collections, isLoading } = useQuery({
-        queryKey: ['collectionsList'],
-        queryFn: getCollectionsList,
+    // Usually already cached by the route loader; on a first visit it waits for the session.
+    const { data: collections, isLoading, isError, refetch } = useQuery({
+        ...collectionsListQuery,
         enabled: !isAuthLoading,
-        staleTime: 1000 * 60 * 5,
         refetchOnWindowFocus: false,
     });
     const totalStickers = collections?.reduce((sum, collection) => sum + collection.total_cards, 0);
@@ -34,6 +34,11 @@ export default function Collection() {
     const textMain = night ? 'text-white' : 'text-ink';
     const textMuted = night ? 'text-white/62' : 'text-[#6b5f55]';
     const rule = night ? 'border-white/22' : 'border-ink';
+
+    // Same screen as a failed route load: with nothing cached, an empty page would read as "no albums".
+    if (isError && !collections) {
+        return <PageLoader error errorMessage="Error loading your collections." onRetry={() => void refetch()} />;
+    }
 
     return (
         <>
@@ -53,10 +58,10 @@ export default function Collection() {
                     <header className="pt-6.5">
                         <div className={`flex flex-wrap items-baseline justify-between gap-2 border-b-[1.5px] pb-2 font-mono text-[9.5px] uppercase tracking-[0.2em] transition-colors duration-300 ${rule} ${textMuted}`}>
                             <span>Kpopit Collections</span>
-                            <span className="text-neon-pink">Vol. I · Est. 2026</span>
+                            <span className={night ? 'text-neon-pink' : 'text-[#C62368]'}>Vol. I · Est. 2026</span>
                         </div>
                         <div className="mt-3 flex flex-col items-center gap-2 text-center md:flex-row md:flex-wrap md:items-end md:justify-between md:gap-4 md:text-left">
-                            <h1 className={`font-serif text-center text-[clamp(47.5px,8vw,88px)] leading-[0.82] -tracking-[0.02em] md:text-left ${textMain}`}>
+                            <h1 className={`font-serif text-center text-[clamp(47.5px,8vw,88px)] leading-[0.82] tracking-[-0.02em] md:text-left ${textMain}`}>
                                 Collections<span className="text-neon-pink">.</span>
                             </h1>
                             <div className="relative flex items-center gap-2.5 md:pb-2">
@@ -73,7 +78,7 @@ export default function Collection() {
                                         ? 'border-neon-pink/60 bg-[#1c1f27] text-white shadow-[0_3px_0_rgba(255,51,153,0.6)] active:shadow-[0_1px_0_rgba(255,51,153,0.6)]'
                                         : 'border-ink bg-white text-ink shadow-[0_3px_0_var(--color-ink)] active:shadow-[0_1px_0_var(--color-ink)]'}`}
                                 >
-                                    <SlidersHorizontal className="w-4.5 h-4.5" strokeWidth={3} />
+                                    <SlidersHorizontal className="size-4.5" strokeWidth={3} />
                                 </button>
                                 {fxPanel.mounted && (
                                     <FxPanel
@@ -96,7 +101,7 @@ export default function Collection() {
                                         : 'border-ink bg-white text-ink shadow-[0_3px_0_var(--color-ink)] active:shadow-[0_1px_0_var(--color-ink)]'
                                     } `}
                                 >
-                                    {night ? <Moon className="w-5 h-5 text-white/60" /> : <Sun className="w-5 h-5 text-[#6b5f55]" />}
+                                    {night ? <Moon className="size-5 text-white/60" /> : <Sun className="size-5 text-[#6b5f55]" />}
                                 </button>
                             </div>
                         </div>

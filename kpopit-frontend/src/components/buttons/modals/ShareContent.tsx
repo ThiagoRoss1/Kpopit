@@ -3,6 +3,7 @@ import type { GuessResponse } from '../../../interfaces/gameInterfaces';
 import { Copy } from "lucide-react";
 import Twitter from "../../../assets/icons/twitter-white.svg";
 import { AnimatePresence, motion } from "motion/react";
+import Img from "../../Img";
 
 interface ShareContentProps {
     guesses: GuessResponse[];
@@ -17,6 +18,9 @@ const ShareText = (props: ShareContentProps) => {
     const { guesses, hasWon, attempts, gameMode, wonWithHardMode, wonWithoutColors } = props;
 
     const [copied, setCopied] = useState<boolean>(false);
+
+    // One line for the preview heading and the copied text, so what's shown is what's pasted.
+    const headline = `I found today's #KpopIt ${gameMode === 'blurry' ? 'Blurry ' : ''}Idol in ${attempts} ${attempts === 1 ? "attempt" : "attempts"}! 🎤`;
     
     const getStatusEmoji = (status: string) => {
     switch (status) {
@@ -29,8 +33,8 @@ const ShareText = (props: ShareContentProps) => {
     }
 }
 
-    const textToCopy = (guesses: GuessResponse[], attempts?: number) => {
-        const header = `I found today's #KpopIt Idol in ${attempts} ${attempts === 1 ? "attempt" : "attempts"}! 🎤\n\n`;
+    const textToCopy = (guesses: GuessResponse[]) => {
+        const header = `${headline}\n\n`;
         const body = [...guesses].reverse().map(guess => {
 
         return categories.map(category  => getStatusEmoji(guess.feedback[category]?.status)).join('');
@@ -41,8 +45,8 @@ const ShareText = (props: ShareContentProps) => {
         return header + body + siteLink;
     };
 
-    const textToCopyCategoriesBlurry = (attempts?: number) => {
-        const header = `I found today's #KpopIt Blurry Idol in ${attempts} ${attempts === 1 ? "attempt" : "attempts"}! 🎤\n\n`;
+    const textToCopyCategoriesBlurry = () => {
+        const header = `${headline}\n\n`;
         const bodyHardmode = `Hardmode ${wonWithHardMode ? "✅" : "❌"}\n`;
         const bodyGrayscale = `Grayscale ${wonWithoutColors ? "✅" : "❌"}`;
         const siteLink = `\n\n${window.location.href}`;
@@ -55,35 +59,18 @@ const ShareText = (props: ShareContentProps) => {
 
     const handleCopy = () => {
         if (gameMode === 'blurry') {
-            navigator.clipboard.writeText(textToCopyCategoriesBlurry(attempts));
+            navigator.clipboard.writeText(textToCopyCategoriesBlurry());
         }
         else {
-        navigator.clipboard.writeText(textToCopy(guesses, attempts));
+        navigator.clipboard.writeText(textToCopy(guesses));
         }
 
         setCopied(true);
         setTimeout(() => setCopied(false), 1500);
     }
 
-    const shareOnTwitter = (guesses: GuessResponse[], attempts?: number) => {
-        const text = gameMode === 'blurry'
-        ? encodeURIComponent(textToCopyCategoriesBlurry(attempts))
-        : encodeURIComponent(textToCopy(guesses, attempts));
-        const twitterWebIntentUrl = `https://twitter.com/intent/tweet?text=${text}`;
-
-        const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-        if (isMobile) {
-            const twitterAppUrl = `twitter://post?message=${text}`;
-            const now = Date.now();
-            window.location.href = twitterAppUrl;
-            setTimeout(() => {
-                if (Date.now() - now < 1000) {
-                    window.open(twitterWebIntentUrl, "_blank", "noopener,noreferrer");
-                }
-            }, 800);
-        } else {
-            window.open(twitterWebIntentUrl, "_blank", "noopener,noreferrer");
-        };
+    const shareOnTwitter = (guesses: GuessResponse[]) => {
+        openTweet(gameMode === 'blurry' ? textToCopyCategoriesBlurry() : textToCopy(guesses));
     }
 
     return (
@@ -92,7 +79,7 @@ const ShareText = (props: ShareContentProps) => {
             <div className="w-full flex justify-center items-center mt-1">
                 <div className="flex flex-col justify-center items-center">
                     <span className="text-xl [text-shadow:1.2px_1.2px_4px_rgba(0,0,0,0.8),0_0_12px_rgba(255,255,255,0.35)]">
-                        {`I found today's #KpopIt Idol in ${attempts} ${attempts === 1 ? "attempt" : "attempts"}! 🎤`}
+                        {headline}
                     </span>
                 </div>
                 
@@ -149,7 +136,7 @@ const ShareText = (props: ShareContentProps) => {
                             }
                         })}>
                         <div className='relative flex flex-row items-center justify-center gap-2'>
-                            <Copy className='w-6 h-6 sm:w-6 sm:h-6' />
+                            <Copy className='size-6 sm:size-6' />
                             <span className='text-base'>Copy</span>
                         </div>
                     </button>
@@ -177,11 +164,11 @@ const ShareText = (props: ShareContentProps) => {
                         type='button'  
                         onClick={(() => {
                             if (hasWon) {
-                                shareOnTwitter(guesses, attempts);
+                                shareOnTwitter(guesses);
                             }
                         })}>
                         <div className='relative flex flex-row items-center justify-center gap-2'>
-                            <img src={Twitter} alt="Twitter" className='w-6 h-6 sm:w-6 sm:h-6' />
+                            <Img src={Twitter} alt="Twitter" className='size-6 sm:size-6' />
                             <span className='text-base'>Share</span>
                         </div>
                     </button>
@@ -192,5 +179,23 @@ const ShareText = (props: ShareContentProps) => {
 }
 
 export default ShareText;
-                        
 
+// Click-only browser work, kept outside the component: phones try the X app first and fall back
+// to the web intent if the app didn't open within a second.
+function openTweet(message: string) {
+    const text = encodeURIComponent(message);
+    const twitterWebIntentUrl = `https://twitter.com/intent/tweet?text=${text}`;
+
+    const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    if (isMobile) {
+        const now = Date.now();
+        window.location.href = `twitter://post?message=${text}`;
+        setTimeout(() => {
+            if (Date.now() - now < 1000) {
+                window.open(twitterWebIntentUrl, "_blank", "noopener,noreferrer");
+            }
+        }, 800);
+    } else {
+        window.open(twitterWebIntentUrl, "_blank", "noopener,noreferrer");
+    }
+}

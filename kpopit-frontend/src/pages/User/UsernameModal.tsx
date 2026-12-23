@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useState } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Check, ChevronLeft, Loader2, User, X } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth";
+import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import { checkUsernameAvailability, updateProfile } from "../../services/api";
 import EditProfileModal from "./EditProfileModal";
 import PasswordInput from "./PasswordInput";
@@ -32,80 +33,38 @@ const UsernameModal = ({ isOpen, onClose, onBack }: UsernameModalProps) => {
 
     const [username, setUsername] = useState(currentUsername);
     const [password, setPassword] = useState("");
-    const [status, setStatus] = useState<Status>("idle");
     const [saveError, setSaveError] = useState<string | null>(null);
-
-    const debounceRef = useRef<number | null>(null);
-    const abortRef = useRef<AbortController | null>(null);
 
     const USERNAME_MIN_LENGTH = 3;
     const USERNAME_MAX_LENGTH = 12;
 
-    // Reset every time the modal opens.
-    useEffect(() => {
-        if (!isOpen) return;
-        setUsername(currentUsername);
-        setPassword("");
-        setStatus("idle");
-        setSaveError(null);
-    }, [isOpen, currentUsername]);
-
-    const daysLeft = useMemo(() => {
+    // Read once when the modal opens (it mounts fresh each time).
+    const [daysLeft] = useState(() => {
         if (!usernameChangedAt) return 0;
         const daysSince = Math.floor((Date.now() - new Date(usernameChangedAt).getTime()) / 86_400_000);
         return Math.max(0, USERNAME_COOLDOWN_DAYS - daysSince);
-    }, [usernameChangedAt]);
+    });
     const locked = daysLeft > 0;
 
     const isValid = username.length >= USERNAME_MIN_LENGTH && username.length <= USERNAME_MAX_LENGTH && USERNAME_REGEX.test(username);
     const unchanged = username === currentUsername;
+    const checkable = isValid && !unchanged;
 
-    // Debounced availability check
-    useEffect(() => {
-        if (debounceRef.current !== null) {
-            clearTimeout(debounceRef.current);
-            debounceRef.current = null;
-        }
-        if (abortRef.current) {
-            abortRef.current.abort();
-            abortRef.current = null;
-        }
-
-        if (!isOpen || !isValid || unchanged) {
-            setStatus("idle");
-            return;
-        }
-
-        setStatus("checking");
-        const target = username;
-
-        debounceRef.current = window.setTimeout(() => {
-            const controller = new AbortController();
-            abortRef.current = controller;
-            (async () => {
-                try {
-                    const res = await checkUsernameAvailability(target, controller.signal);
-                    if (controller.signal.aborted) return;
-                    setStatus(res.available ? "available" : "taken");
-                } catch (err: unknown) {
-                    const e = err as { code?: string; name?: string };
-                    if (e?.code === "ERR_CANCELED" || e?.name === "AbortError") return;
-                    setStatus("idle");
-                }
-            })();
-        }, 400);
-
-        return () => {
-            if (debounceRef.current !== null) {
-                clearTimeout(debounceRef.current);
-                debounceRef.current = null;
-            }
-            if (abortRef.current) {
-                abortRef.current.abort();
-                abortRef.current = null;
-            }
-        };
-    }, [username, isOpen, isValid, unchanged]);
+    // Availability of the name once typing pauses; React Query cancels the request a newer name replaces.
+    const debounced = useDebouncedValue(username, 400);
+    const availability = useQuery({
+        queryKey: ["usernameAvailable", debounced],
+        queryFn: ({ signal }) => checkUsernameAvailability(debounced, signal),
+        enabled: checkable && debounced === username,
+        staleTime: 30_000,
+        retry: false,
+        refetchOnWindowFocus: false,
+    });
+    const status: Status = !checkable
+        ? "idle"
+        : debounced !== username || availability.isFetching
+            ? "checking"
+            : availability.data ? (availability.data.available ? "available" : "taken") : "idle";
 
     const saveMutation = useMutation({
         mutationFn: () => updateProfile({ username, current_password: password }),
@@ -139,7 +98,7 @@ const UsernameModal = ({ isOpen, onClose, onBack }: UsernameModalProps) => {
                     </label>
 
                     <div className="ep-input relative h-13 rounded-2xl overflow-hidden bg-ink">
-                        <User className="absolute left-4 top-1/2 w-4 h-4 -translate-y-1/2 text-white" />
+                        <User className="absolute left-4 top-1/2 size-4 -translate-y-1/2 text-white" />
                         
                         <input
                             autoFocus
@@ -149,16 +108,16 @@ const UsernameModal = ({ isOpen, onClose, onBack }: UsernameModalProps) => {
                             disabled={locked}
                             onChange={(e) => setUsername(e.target.value)}
                             placeholder="@your-new-handle"
-                            className="w-full h-full pl-11 pr-12 bg-ink text-sm font-bold text-white placeholder:text-neutral-700 focus:outline-none disabled:opacity-50"
+                            className="size-full pl-11 pr-12 bg-ink text-sm font-bold text-white placeholder:text-neutral-700 focus:outline-none disabled:opacity-50"
                         />
                         {!unchanged && isValid && status === "checking" && (
-                            <Loader2 className="absolute right-4 top-1/2 w-4 h-4 -translate-y-1/2 text-neutral-400 animate-spin" />
+                            <Loader2 className="absolute right-4 top-1/2 size-4 -translate-y-1/2 text-neutral-400 animate-spin" />
                         )}
                         {!unchanged && isValid && status === "available" && (
-                            <Check className="absolute right-4 top-1/2 w-4 h-4 -translate-y-1/2 text-green-500" />
+                            <Check className="absolute right-4 top-1/2 size-4 -translate-y-1/2 text-green-500" />
                         )}
                         {!unchanged && isValid && status === "taken" && (
-                            <X className="absolute right-4 top-1/2 w-4 h-4 -translate-y-1/2 text-red-500" />
+                            <X className="absolute right-4 top-1/2 size-4 -translate-y-1/2 text-red-500" />
                         )}
                     </div>
 
@@ -177,6 +136,9 @@ const UsernameModal = ({ isOpen, onClose, onBack }: UsernameModalProps) => {
                             {USERNAME_MIN_LENGTH} - {USERNAME_MAX_LENGTH} letters, numbers, _ or -
                         </span>
                     )}
+                    <span className="pl-1 text-xs/snug font-bold text-white/50">
+                        Your old username stays reserved for you for 15 days, and links to it redirect to the new one.
+                    </span>
                 </div>
 
                 <div className="ep-field flex flex-col gap-2">
@@ -211,7 +173,7 @@ const UsernameModal = ({ isOpen, onClose, onBack }: UsernameModalProps) => {
                             disabled:opacity-50 disabled:cursor-not-allowed
                             disabled:hover:translate-x-0 disabled:hover:translate-y-0`}
                     >
-                        {saveMutation.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
+                        {saveMutation.isPending && <Loader2 className="size-4 animate-spin" />}
                         {saveMutation.isPending ? "Saving" : "Save Changes"}
                     </button>
 
@@ -224,7 +186,7 @@ const UsernameModal = ({ isOpen, onClose, onBack }: UsernameModalProps) => {
                             hover:border-white/40 hover:text-white hover:cursor-pointer transition-colors
                             disabled:opacity-50 disabled:cursor-not-allowed"
                     >
-                        <ChevronLeft className="w-5 h-5" />
+                        <ChevronLeft className="size-5" />
                         Return
                     </button>
                 </div>

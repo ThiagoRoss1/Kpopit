@@ -1,48 +1,19 @@
-import { useEffect, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link } from "react-router";
 import { CheckCircle, Loader2, XCircle } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth";
-import { confirmEmailChange, authError } from "../../services/api";
+import { useEmailLinkAction } from "../../hooks/useEmailLinkAction";
+import { confirmEmailChange } from "../../services/api";
 import AuthBackground from "./AuthBackground";
 import { Helmet } from "react-helmet-async";
 import "./authPage.css";
 
-type Status = "loading" | "success" | "error";
-
 const ConfirmEmailChange = () => {
-    const { isAuthenticated, refreshAuth } = useAuth();
-    const [searchParams] = useSearchParams();
-    const token = searchParams.get("token");
-
-    const [status, setStatus] = useState<Status>("loading");
-    const [errorMessage, setErrorMessage] = useState<string | null>(null);
-    const [wasAdded, setWasAdded] = useState(false);
-    const ranOnce = useRef(false);
-
-    useEffect(() => {
-        if (ranOnce.current) return;
-        ranOnce.current = true;
-
-        if (!token) {
-            setStatus("error");
-            setErrorMessage("Invalid confirmation link.");
-            return;
-        }
-
-        const run = async () => {
-            try {
-                const data = await confirmEmailChange(token);
-                if (isAuthenticated) await refreshAuth();
-                setWasAdded(typeof data?.message === "string" && data.message.toLowerCase().includes("added"));
-                setStatus("success");
-            } catch (err: unknown) {
-                setErrorMessage(authError(err) ? err.response.data.error : "Something went wrong confirming your email change.");
-                setStatus("error");
-            }
-        };
-
-        run();
-    }, [token, isAuthenticated, refreshAuth]);
+    const { isAuthenticated } = useAuth();
+    const { status, errorMessage, data } = useEmailLinkAction("confirm-change", confirmEmailChange, {
+        missing: "Invalid confirmation link.",
+        failed: "Something went wrong confirming your email change.",
+    });
+    const wasAdded = typeof data?.message === "string" && data.message.toLowerCase().includes("added");
 
     return (
         <>
@@ -55,12 +26,12 @@ const ConfirmEmailChange = () => {
             <div className="relative flex flex-col items-center justify-center min-h-full w-full">
                 <div className="relative z-10 flex flex-col items-center justify-center w-full px-2 sxs:px-3 sm:px-4 pt-15 pb-8">
                     <div className="relative w-full max-w-120">
-                        <div className="absolute inset-0 z-0 bg-ink border border-solid border-neon-pink/15 rounded-[40px] modal-outer-shadow translate-x-0.75 translate-y-0.75 rotate-[1.5deg] transform-gpu" />
+                        <div className="absolute inset-0 z-0 bg-ink border border-solid border-neon-pink/15 rounded-[40px] modal-outer-shadow translate-0.75 rotate-[1.5deg] transform-gpu" />
 
                         <div className="relative z-10 flex flex-col bg-[#111111] border-4 border-neon-pink rounded-[40px] p-5 sxs:p-6 sm:p-8 modal-inner-shadow">
 
                             <div className="mb-1 text-center">
-                                <h1 className="flex flex-col text-4xl sxs:text-5xl font-sans font-black uppercase leading-tight">
+                                <h1 className="flex flex-col text-4xl/tight sxs:text-5xl font-sans font-black uppercase">
                                     <span className="text-white">Email</span>
                                     <span className="text-neon-pink">
                                         {status === "loading" && "Confirming..."}
@@ -77,7 +48,7 @@ const ConfirmEmailChange = () => {
 
                             {status === "loading" && (
                                 <div className="flex flex-col items-center gap-3 px-2 py-8 text-center">
-                                    <Loader2 className="w-12 h-12 text-neon-pink animate-spin" />
+                                    <Loader2 className="size-12 text-neon-pink animate-spin" />
                                     <p className="text-sm text-white/60 font-bold uppercase tracking-widest">
                                         Confirming your new email
                                     </p>
@@ -87,8 +58,8 @@ const ConfirmEmailChange = () => {
                             {status === "success" && (
                                 <div className="flex flex-col gap-6">
                                     <div className="flex flex-col items-center gap-3 px-2 py-4 text-center">
-                                        <CheckCircle className="w-12 h-12 text-neon-pink" />
-                                        <p className="text-sm text-white/80 font-bold leading-relaxed">
+                                        <CheckCircle className="size-12 text-neon-pink" />
+                                        <p className="text-sm/relaxed text-white/80 font-bold">
                                             {wasAdded
                                                 ? "Your email address has been added to your account. You'll now receive account notifications and password reset links at this address."
                                                 : "Your email has been updated. A revert link has been sent to your previous address in case this wasn't you."}
@@ -110,8 +81,8 @@ const ConfirmEmailChange = () => {
                             {status === "error" && (
                                 <div className="flex flex-col gap-6">
                                     <div className="flex flex-col items-center gap-3 px-2 py-4 text-center">
-                                        <XCircle className="w-12 h-12 text-red-400" />
-                                        <p className="text-sm text-white/80 font-bold leading-relaxed">
+                                        <XCircle className="size-12 text-red-400" />
+                                        <p className="text-sm/relaxed text-white/80 font-bold">
                                             {errorMessage ?? "We couldn't confirm your email change."}
                                         </p>
                                     </div>

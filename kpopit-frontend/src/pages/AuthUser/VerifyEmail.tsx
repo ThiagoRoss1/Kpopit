@@ -1,59 +1,26 @@
-import { useEffect, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useState } from "react";
+import { Link } from "react-router";
 import { useMutation } from "@tanstack/react-query";
 import { CheckCircle, XCircle, Loader2 } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth";
-import { verifyEmail, sendVerificationEmail, authError } from "../../services/api";
+import { useEmailLinkAction } from "../../hooks/useEmailLinkAction";
+import { verifyEmail, sendVerificationEmail } from "../../services/api";
 import AuthBackground from "./AuthBackground";
 import { Helmet } from "react-helmet-async";
 import "./authPage.css";
 
-type Status = "loading" | "success" | "error";
-
 const VerifyEmail = () => {
-    const { isAuthenticated, refreshAuth } = useAuth();
-    const [searchParams] = useSearchParams();
-    const token = searchParams.get("token");
-
-    const [status, setStatus] = useState<Status>("loading");
-    const [errorMessage, setErrorMessage] = useState<string | null>(null);
+    const { isAuthenticated } = useAuth();
+    const { status, errorMessage } = useEmailLinkAction("verify", verifyEmail, {
+        missing: "Invalid verification link.",
+        failed: "Something went wrong verifying your email.",
+    });
     const [resendSent, setResendSent] = useState(false);
-    const verifiedOnce = useRef(false);
 
     const resendMutation = useMutation({
         mutationFn: () => sendVerificationEmail(),
         onSuccess: () => setResendSent(true),
     });
-
-    useEffect(() => {
-        if (verifiedOnce.current) return;
-        verifiedOnce.current = true;
-
-        if (!token) {
-            setStatus("error");
-            setErrorMessage("Invalid verification link.");
-            return;
-        }
-
-        const run = async () => {
-            try {
-                await verifyEmail(token);
-                if (isAuthenticated) {
-                    await refreshAuth();
-                }
-                setStatus("success");
-            } catch (err: unknown) {
-                if (authError(err)) {
-                    setErrorMessage(err.response.data.error);
-                } else {
-                    setErrorMessage("Something went wrong verifying your email.");
-                }
-                setStatus("error");
-            }
-        };
-
-        run();
-    }, [token, isAuthenticated, refreshAuth]);
 
     return (
         <>
@@ -66,12 +33,12 @@ const VerifyEmail = () => {
             <div className="relative flex flex-col items-center justify-center min-h-full w-full">
                 <div className="relative z-10 flex flex-col items-center justify-center w-full px-2 sxs:px-3 sm:px-4 pt-15 pb-8">
                     <div className="relative w-full max-w-120">
-                        <div className="absolute inset-0 z-0 bg-ink border border-solid border-neon-pink/15 rounded-[40px] modal-outer-shadow translate-x-0.75 translate-y-0.75 rotate-[1.5deg] transform-gpu" />
+                        <div className="absolute inset-0 z-0 bg-ink border border-solid border-neon-pink/15 rounded-[40px] modal-outer-shadow translate-0.75 rotate-[1.5deg] transform-gpu" />
 
                         <div className="relative z-10 flex flex-col bg-[#111111] border-4 border-neon-pink rounded-[40px] p-5 sxs:p-6 sm:p-8 modal-inner-shadow">
 
                             <div className="mb-1 text-center">
-                                <h1 className="flex flex-col text-4xl sxs:text-5xl font-sans font-black uppercase leading-tight">
+                                <h1 className="flex flex-col text-4xl/tight sxs:text-5xl font-sans font-black uppercase">
                                     <span className="text-white">Email</span>
                                     <span className="text-neon-pink">
                                         {status === "loading" && "Verifying..."}
@@ -88,7 +55,7 @@ const VerifyEmail = () => {
 
                             {status === "loading" && (
                                 <div className="flex flex-col items-center gap-3 px-2 py-8 text-center">
-                                    <Loader2 className="w-12 h-12 text-neon-pink animate-spin" />
+                                    <Loader2 className="size-12 text-neon-pink animate-spin" />
                                     <p className="text-sm text-white/60 font-bold uppercase tracking-widest">
                                         Verifying your email
                                     </p>
@@ -98,8 +65,8 @@ const VerifyEmail = () => {
                             {status === "success" && (
                                 <div className="flex flex-col gap-6">
                                     <div className="flex flex-col items-center gap-3 px-2 py-4 text-center">
-                                        <CheckCircle className="w-12 h-12 text-neon-pink" />
-                                        <p className="text-sm text-white/80 font-bold leading-relaxed">
+                                        <CheckCircle className="size-12 text-neon-pink" />
+                                        <p className="text-sm/relaxed text-white/80 font-bold">
                                             Your email has been verified.
                                         </p>
                                     </div>
@@ -119,8 +86,8 @@ const VerifyEmail = () => {
                             {status === "error" && (
                                 <div className="flex flex-col gap-6">
                                     <div className="flex flex-col items-center gap-3 px-2 py-4 text-center">
-                                        <XCircle className="w-12 h-12 text-red-400" />
-                                        <p className="text-sm text-white/80 font-bold leading-relaxed">
+                                        <XCircle className="size-12 text-red-400" />
+                                        <p className="text-sm/relaxed text-white/80 font-bold">
                                             {errorMessage ?? "We couldn't verify your email."}
                                         </p>
                                     </div>

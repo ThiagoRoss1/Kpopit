@@ -5,6 +5,7 @@ import type { GuessedIdolData, GuessResponse, UserStats } from "../../interfaces
 import { motion } from "motion/react";
 import VictoryCardSmall from "./VictoryCardSmall.tsx";
 import VictoryCardBig from "./VictoryCardBig.tsx";
+import type { CalendarVictoryDay, YesterdayLocked } from "../../interfaces/gameInterfaces";
 
 interface GameMode {
     id: string;
@@ -15,6 +16,7 @@ interface GameMode {
 }
 
 interface VictoryCardHudProps {
+    yesterdayLocked?: YesterdayLocked;
     cardInfo: GuessedIdolData;
     guesses: GuessResponse[]
     attempts: number;
@@ -30,6 +32,7 @@ interface VictoryCardHudProps {
     stats: UserStats | undefined;
     nextReset: () => { timeRemaining: number | null; formattedTime: string; };
     otherGameModes?: GameMode[];
+    calendarDay?: CalendarVictoryDay;
 }
 
 const VictoryCardHud = (props: VictoryCardHudProps) => {
@@ -70,6 +73,7 @@ return (
                 }}
             >
                 <VictoryCardBig
+                    yesterdayLocked={props.yesterdayLocked}
                     cardInfo={cardInfo}
                     attempts={attempts}
                     nextReset={nextReset}
@@ -84,6 +88,7 @@ return (
                     idolActiveGroup={idolActiveGroup ?? null}
                     onShareClick={() => setShowSmallModal(true)}
                     otherGameModes={otherGameModes}
+                    calendarDay={props.calendarDay}
                 />
             </motion.div>
         </div>

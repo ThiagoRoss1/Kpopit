@@ -1,4 +1,13 @@
 {
+    "outputDirectory": "build/client",
+    "git": {
+        "deploymentEnabled": {
+            "main": true,
+            "dev": true,
+            "major-patch": true,
+            "**": false
+        }
+    },
     "headers": [
         {
             "source": "/(.*)",
@@ -6,6 +15,14 @@
                 {
                     "key": "X-Frame-Options",
                     "value": "DENY"
+                },
+                {
+                    "key": "Referrer-Policy",
+                    "value": "strict-origin-when-cross-origin"
+                },
+                {
+                    "key": "X-Content-Type-Options",
+                    "value": "nosniff"
                 }
             ]
         }
@@ -13,7 +30,7 @@
     "rewrites": [
         {
             "source": "/(.*)",
-            "destination": "/index.html"
+            "destination": "/__spa-fallback.html"
         }
     ]
 }

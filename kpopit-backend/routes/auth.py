@@ -2,7 +2,7 @@ import os
 import logging
 import psycopg
 from flask import Blueprint, request, jsonify, make_response, g
-from dotenv import load_dotenv
+from utils.env import load_local_env
 from services.get_db import get_db
 from services.auth_service import AuthService
 from repositories.user_repository import UserRepository
@@ -10,7 +10,7 @@ from utils.auth_decorators import require_auth
 from utils.auth_helpers import detect_user, validate_username, validate_and_normalize_email, validate_password
 from utils.rate_limiter import limiter
 
-load_dotenv()
+load_local_env()
 
 logger = logging.getLogger(__name__)
 
@@ -18,15 +18,15 @@ FLASK_ENV = os.getenv("FLASK_ENV", "production").lower()
 IS_PRODUCTION = FLASK_ENV != "development"
 JWT_REFRESH_EXPIRES_SECONDS = int(os.getenv("JWT_REFRESH_TOKEN_EXPIRES", "2592000"))
 COOKIE_DOMAIN = os.getenv("COOKIE_DOMAIN") if IS_PRODUCTION else None
+# Preview deploys only: the site and its API are on different domains. Production ignores it.
+CROSS_SITE_COOKIE = not IS_PRODUCTION and os.getenv("CROSS_SITE_COOKIE") == "1"
 
 auth_bp = Blueprint("auth", __name__)
 
-# Local development is served over plain HTTP through Vite's same-origin proxy.
-# Safari rejects Secure cookies received over HTTP (and SameSite=None also
-# requires Secure), so use a normal first-party cookie locally. Production stays
-# Secure and keeps the existing SameSite policy.
-samesite = "Lax"
-secure = IS_PRODUCTION
+# Local dev runs over plain HTTP, where Safari rejects Secure cookies (and SameSite=None needs Secure):
+# use a plain first-party cookie locally; production stays Secure.
+samesite = "None" if CROSS_SITE_COOKIE else "Lax"
+secure = IS_PRODUCTION or CROSS_SITE_COOKIE
 
 def _set_refresh_cookie(response, raw_refresh_token: str, remember_me: bool) -> None:
     response.set_cookie(
@@ -119,7 +119,8 @@ def register():
 @limiter.limit("10 per minute; 60 per hour")
 def login():
     data = request.get_json() or {}
-    identifier = (data.get("identifier") or "").strip()
+    identifier = data.get("identifier")
+    identifier = identifier.strip() if isinstance(identifier, str) else ""
     password = data.get("password", "")
     remember_me = bool(data.get("remember_me", False))
 
@@ -181,12 +182,8 @@ def logout():
 @auth_bp.route("/auth/refresh", methods=["POST"])
 @limiter.limit("30 per minute")
 def refresh():
-    """
-    Issues a new access token from the httpOnly refresh cookie.
-    Cookie path is /api/auth (prod) or / (dev); SameSite/Secure are set
-    in _set_refresh_cookie. In production the refresh token is also rotated
-    on every successful call (see AuthService.refresh_access_token).
-    """
+    """Issue a new access token from the httpOnly refresh cookie (path /api/auth in prod, / in dev).
+    In production the refresh token rotates after half its lifetime (AuthService.refresh_access_token)."""
     raw_refresh = request.cookies.get("refresh_token")
 
     if not raw_refresh:
@@ -211,9 +208,9 @@ def refresh():
     except Exception:
         connect.rollback()
         logger.exception("Unexpected error during token refresh")
-        resp = make_response(jsonify({"error": "Could not refresh session"}), 500)
-        _clear_refresh_cookie(resp)
-        return resp
+        # Keep the cookie: a server error says nothing about the session, and clearing it
+        # here logged users out on any transient failure. Only a rejected token (401) clears it.
+        return jsonify({"error": "Could not refresh session"}), 500
 
     finally:
         cursor.close()
@@ -254,6 +251,14 @@ def me():
                 "email_verified": bool(user.get("email_verified", False)),
                 "created_at": profile["created_at"].isoformat() if profile and profile.get("created_at") else None,
                 "updated_at": profile["updated_at"].isoformat() if profile and profile.get("updated_at") else None,
+                "bias_idol_id": profile["bias_idol_id"] if profile else None,
+                "bias_group_id": profile["bias_group_id"] if profile else None,
+                "photo_allows_public": bool(profile["photo_allows_public"]) if profile else True,
+                "visibility": {
+                    "is_public": bool(profile["is_public"]),
+                    "show_match_history": bool(profile["show_match_history"]),
+                    "show_activity": bool(profile["show_activity"]),
+                } if profile else None,
             }
         }), 200
 

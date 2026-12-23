@@ -498,6 +498,7 @@
         transparent 65%
     );
     transform: translateX(-140%);
+    will-change: transform;
     pointer-events: none;
 }
 

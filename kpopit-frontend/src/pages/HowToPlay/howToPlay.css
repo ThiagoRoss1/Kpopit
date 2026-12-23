@@ -1,0 +1,54 @@
+/* ==========================================================================
+   How to play: the example tiles flip in like the game's, and the demo
+   search bar's caret blinks.
+   ========================================================================== */
+
+@keyframes howToPlayTileFlip {
+    from {
+        opacity: 0;
+        transform: perspective(400px) rotateX(-80deg);
+    }
+
+    to {
+        opacity: 1;
+        transform: perspective(400px) rotateX(0deg);
+    }
+}
+
+.how-to-play-tile-enter {
+    animation: howToPlayTileFlip 0.5s cubic-bezier(0.34, 1.4, 0.64, 1) backwards;
+}
+
+@keyframes howToPlayBlink {
+    50% {
+        opacity: 0;
+    }
+}
+
+.how-to-play-caret {
+    animation: howToPlayBlink 1s steps(1) infinite;
+}
+
+/* ==========================================================================
+   InkIt replay: the tool sprite wobbles while it draws, and the sheet's
+   toasts pop in.
+   ========================================================================== */
+
+@keyframes howToPlaySpriteWobble {
+    0%,
+    100% {
+        rotate: -6deg;
+    }
+
+    50% {
+        rotate: 6deg;
+    }
+}
+
+@keyframes howToPlayToastPop {
+    from {
+        opacity: 0;
+        translate: 0 6px;
+        scale: 0.94;
+    }
+}

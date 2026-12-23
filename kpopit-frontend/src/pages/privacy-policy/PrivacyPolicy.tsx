@@ -1,168 +1,88 @@
-import "./PrivacyPolicy.css";
-import BackgroundStyle from "../../components/Background/BackgroundStyle";
-import { Link } from "react-router-dom";
+import { ArrowRight } from "lucide-react";
+import PageShell from "../../components/PageShell/PageShell";
+import { PressAnchor, PressLink } from "../../components/buttons/PressButton";
+import { IndexChips, SideIndex } from "../../components/PageShell/SideIndex";
+import PageMeta from "../../components/Seo/PageMeta";
+import { useScrollSpy } from "../../hooks/useScrollSpy";
+import { CHANNELS, CONTACT_EMAIL } from "../../data/contact";
+import { PRIVACY, PRIVACY_INTRO, UPDATED } from "../../data/privacy";
+import { cn } from "../../lib/utils";
+
+const INDEX = PRIVACY.map((section) => ({ id: section.id, label: section.title }));
 
 const PrivacyPolicy = () => {
+    const { active, jumpTo } = useScrollSpy(INDEX.map((entry) => entry.id));
+
     return (
         <>
-        <BackgroundStyle />
-        <div className="w-full h-full flex items-start justify-center">
-            <div className="flex flex-col items-center justify-center">
-                <div className="w-full sm:w-full max-h-fit bg-white overflow-hidden rounded-4xl shadow-[0px_2px_10px_4px_rgba(255,255,255,0.5)]
-                mx-auto mt-20 mb-10">
-                    <div className="flex flex-col items-center justify-center w-full h-10 mt-10">
-                        <h1 className="xxs:text-2xl xm:text-3xl sm:text-3xl font-bold">Kpopit - Privacy Policy</h1>
+            <PageMeta
+                title="KpopIt Privacy Policy: what's kept and how to delete it"
+                description="What KpopIt keeps (your games, and an account only if you make one), who can see it, the services that run the game, and how to delete your account."
+                path="/privacy-policy"
+            />
+
+            <PageShell header={{ title: "Privacy Policy", korean: "개인정보", koreanLength: "long", subtitle: "What I keep, why, and how to delete it." }}>
+                <div className="grid grid-cols-[230px_minmax(0,1fr)] @max-[901px]:grid-cols-1 items-start gap-8 @max-[901px]:gap-4 mt-8.5">
+                    <div className="sticky @max-[901px]:static top-20 flex flex-col gap-2.5">
+                        <SideIndex items={INDEX} active={active} onPick={jumpTo} />
+                        <span className="@max-[901px]:hidden px-1 font-medium text-xs text-(--muted)">Last updated {UPDATED}</span>
                     </div>
 
-                    {/* Last Updated */}
-                    <div className="items-start justify-center mt-8">
-                        <span className="text-lg px-8"><b>Last Updated:</b> November 25, 2025</span>
-                    </div>
+                    <div className="flex flex-col gap-4 min-w-0">
+                        <IndexChips items={INDEX} active={active} onPick={jumpTo} />
 
-                    {/* Section 1 - Introduction / What Information We Collect */}
-                    <div className="flex flex-col items-start justify-center px-8">
-                        <div className="flex flex-col items-start justify-center mt-8 gap-3">
-                            <h2 className="text-2xl font-bold">1. Information We Collect</h2>
+                        <article
+                            className={cn(
+                                "pp-enter [--pp-delay:200ms] flex flex-col gap-8.5 min-w-0 max-w-180",
+                                "pt-9 px-11 pb-10 @max-[581px]:pt-6 @max-[581px]:px-4.5 @max-[581px]:pb-7",
+                                "rounded-[23px] border-2 border-(--ink) bg-(--face) text-(--face-ink) shadow-[2px_3px_0_var(--ctl-off),var(--in)]",
+                            )}
+                        >
+                            <p className="m-0 font-medium text-[15.5px] leading-[1.65] text-pretty">
+                                {PRIVACY_INTRO} <span className="text-(--muted)">Last updated {UPDATED}.</span>
+                            </p>
 
-                            <span className="text-base font-semibold">We currently collect the following types of information from our users:</span>
-                        </div>
+                            {PRIVACY.map((section, i) => (
+                                <section key={section.id} id={section.id} aria-labelledby={`${section.id}-title`} className="flex flex-col gap-3 scroll-mt-24">
+                                    <h2 id={`${section.id}-title`} className="flex items-baseline gap-2.5 m-0 font-bold text-[21px] leading-tight">
+                                        <span className="flex-none font-bold text-xs text-(--group)">{String(i + 1).padStart(2, "0")}</span>
+                                        {section.title}
+                                    </h2>
 
-                        <div className="flex flex-col items-start justify-center mt-3">
-                            <h3 className="text-xl font-bold">1.1. User Token</h3>
-                            <ul className="list-disc pl-6">
-                                <li className="text-base mt-1">A unique random ID assigned to each user to save their game progress and preferences</li>
-                                <li className="text-base">This token is encrypted and stored locally on the user's device</li>
-                                <li className="text-base">The token is sent to the server only to load the user's game progress and preferences</li>
-                            </ul>
+                                    <div className="flex flex-wrap items-baseline gap-3 py-2.75 px-3.75 rounded-[14px] bg-(--panel)">
+                                        <span className="flex-none font-bold text-[10.5px] tracking-[.12em] text-(--group)">IN SHORT</span>
+                                        <span className="flex-1 min-w-45 font-semibold text-[14.5px] leading-normal">{section.short}</span>
+                                    </div>
 
-                            <h3 className="text-xl font-bold mt-3">1.2. Game Data</h3>
-                            <ul className="list-disc pl-6">
-                                <li className="text-base mt-1">We storage your guesses, wins, streaks</li>
-                                <li className="text-base">This data can be transferred between devices by using a transfer code</li>
-                            </ul>
+                                    <p className="m-0 font-normal text-[15px] leading-[1.7] text-(--muted) text-pretty">{section.body}</p>
 
-                            <span className="text-base mt-3">⚠ We do not collect any personally identifiable information from our users</span>
-                        </div>
-                    </div>
+                                    {section.list && (
+                                        <ul className="flex flex-col gap-2 m-0 p-0 list-none">
+                                            {section.list.map((item) => (
+                                                <li key={item} className="flex items-baseline gap-2.5 font-normal text-[15px] leading-[1.55] text-(--muted)">
+                                                    <span aria-hidden className="flex-none size-2 rounded-[3px] border-[1.5px] border-(--ink) bg-[#FF8AC4] -translate-y-px rotate-45" />
+                                                    <span className="min-w-0">{item}</span>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    )}
+                                </section>
+                            ))}
 
-                    {/* Section 2 - Cookies and Tracking */}
-                    <div  className="flex flex-col items-start justify-center px-8">
-                        <div className="flex flex-col items-start justify-center mt-8 gap-3">
-                            <h2 className="text-2xl font-bold">2. Cookies and Tracking</h2>
+                            <div className="flex flex-wrap gap-2.5 pt-5.5 border-t-2 border-(--rule)">
+                                <PressLink to="/contact" className="h-11 px-4.5">
+                                    Contact page
+                                    <ArrowRight className="size-3.5" strokeWidth={3} aria-hidden />
+                                </PressLink>
 
-                            <span className="text-base font-semibold">We currently do not use cookies.</span>
-
-                            <span className="text-base font-semibold">In the future, we may add optional cookies for:</span>
-                            
-                        </div>
-
-                        <div className="flex flex-col items-start justify-center">
-                            <ul className="list-disc pl-6">
-                                <li className="text-base mt-1">User preferences</li>
-                                <li className="text-base">Analytics to improve the game</li>
-                            </ul>
-
-                            <span className="text-base mt-3">⚠ If that happens, this Privacy Policy will be updated accordingly to inform our users.</span>
-                        </div>
-                    </div>
-
-                    {/* Section 3 - How We Use Your Data */}
-                    <div className="flex flex-col items-start justify-center px-8">
-                        <div className="flex flex-col items-start justify-center mt-8 gap-3">
-                            <h2 className="text-2xl font-bold">3. How We Use Your Data</h2>
-
-                            <span className="text-base font-semibold">We use the collected data for the following purposes.</span>
-                        </div>
-
-                        <div className="flex flex-col items-start justify-center">
-                            <ul className="list-disc pl-6">
-                                <li className="text-base mt-1">Save your game progress</li>
-                                <li className="text-base">Calculate your ranking</li>
-                                <li className="text-base">Ensure fair play</li>
-                                <li className="text-base">Improve the user experience</li>
-                                <li className="text-base">Let users share and transfer their progress</li>
-                            </ul>
-                        </div>
-
-                        <span className="text-base font-semibold mt-3">We do not:</span>
-
-                        <div className="flex flex-col items-start justify-center">
-                            <ul className="list-disc pl-6">
-                                <li className="text-base mt-1">Sell your data</li>
-                                <li className="text-base">Share your data with third parties</li>
-                                <li className="text-base">Track your activity outside the game</li>
-                            </ul>
-                        </div>
-                    </div>
-
-                    {/* Section 4 - Data Storage */}
-                    <div className="flex flex-col items-start justify-center px-8">
-                        <div className="flex flex-col items-start justify-center mt-8 gap-3">
-                            <h2 className="text-2xl font-bold">4. Data Storage</h2> 
-                        </div>
-
-                        <div className="flex flex-col items-start justify-center">
-                            <ul className="list-disc pl-6">
-                                <li className="text-base mt-1">Game data is stored on our backend database</li>
-                                <li className="text-base">Tokens are stored only on your device</li>
-                                <li className="text-base">Data is kept only as long as necessary for the game to function</li>
-                            </ul>
-                        </div>
-                    </div>
-
-                    {/* Section 5 - Your Rights */}
-                    <div className="flex flex-col items-start justify-center px-8">
-                        <div className="flex flex-col items-start justify-center mt-8 gap-3">
-                            <h2 className="text-2xl font-bold">5. Your Rights</h2>
-
-                            <span className="text-base font-semibold">All users have the right to:</span>
-                        </div>
-
-                        <div className="flex flex-col items-start justify-center">
-                            <ul className="list-disc pl-6">
-                                <li className="text-base mt-1">Request access to their data</li>
-                                <li className="text-base">Request deletion of their data</li>
-                                <li className="text-base">Opt out of data collection and advertising</li>
-                            </ul>
-                        </div>
-                    </div>
-
-                    {/* Section 6 - Changes to This Privacy Policy */}
-                    <div className="flex flex-col items-start justify-center px-8">
-                        <div className="flex flex-col items-start justify-center mt-8 gap-3">
-                            <h2 className="text-2xl font-bold">6. Changes to This Privacy Policy</h2>
-
-                            <span className="text-base font-semibold">We may update this privacy policy as the project evolves.</span>
-                        </div>
-                    </div>
-
-                    {/* Section 7 - Contact Us */}
-                    <div className="flex flex-col items-start justify-center px-8 mb-10">
-                        <div className="flex flex-col items-start justify-center mt-8 gap-3 mb-8">
-                            <h2 className="text-2xl font-bold">7. Contact Us</h2>
-
-                            <span className="text-base font-semibold">If you have questions or concerns about this Privacy Policy, you can contact us at:</span>
-
-                            <div className="flex flex-row items-start justify-center gap-2">
-                                <span className="text-base"><a href="https://github.com/ThiagoRoss1" className="text-blue-500">Github</a></span>
-                                <span className="text-base">|</span>
-                                <span className="text-base"><a href="https://x.com/TgoRoss1" className="text-blue-500">Twitter/X</a></span>
+                                <PressAnchor href={CHANNELS.email.href} target={undefined} rel={undefined} className="h-11 px-4.5">{CONTACT_EMAIL}</PressAnchor>
                             </div>
-                        </div>
+                        </article>
                     </div>
                 </div>
-
-                <span className="text-base mb-2">
-                    <span className="text-base text-white">You can go back to the game </span>
-                    <Link to="/">
-                        <span className="text-base text-blue-500 underline hover:text-blue-600">here</span>
-                    </Link>
-                </span>
-            </div>
-        </div>
-
+            </PageShell>
         </>
-    )
-}
+    );
+};
 
 export default PrivacyPolicy;

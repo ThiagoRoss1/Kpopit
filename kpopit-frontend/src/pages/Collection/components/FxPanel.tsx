@@ -127,7 +127,7 @@ function FxSwitch({
                 )}
             </span>
             <span className={`flex h-6 w-12 flex-none items-center rounded-full border-2 p-0.5 transition-colors duration-300 ${track}`}>
-                <span className={`size-4 rounded-full transition-transform duration-300 ${knob} ${checked ? 'translate-x-6 scale-100' : 'translate-x-0 scale-90'}`} />
+                <span className={`size-4 rounded-full transition-transform duration-300 transform-gpu ${knob} ${checked ? 'translate-x-6 scale-100' : 'translate-x-0 scale-90'}`} />
             </span>
         </button>
     );
@@ -228,7 +228,7 @@ function FxGroup({
                 className="flex w-full cursor-pointer items-center gap-1.5 rounded-lg text-left text-[12px] font-bold uppercase tracking-[0.06em] 
                 text-neon-pink [text-shadow:1px_1px_0px_rgba(0,0,0,1)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon-pink"
             >
-                <ChevronDown className={`size-4 flex-none transition-transform duration-300 ${open ? 'rotate-0' : '-rotate-180'}`} strokeWidth={3} />
+                <ChevronDown className={`size-4 flex-none transition-transform duration-300 transform-gpu ${open ? 'rotate-0' : '-rotate-180'}`} strokeWidth={3} />
                 <span>{title}</span>
             </button>
             {open && (
@@ -345,8 +345,11 @@ export default function FxPanel({ night, onClose, albumName, closing, onAnimatio
     const [openGroups, setOpenGroups] = useState({ graphics: true, animation: wide, controls: wide });
     const [pendingHeavy, setPendingHeavy] = useState<PendingHeavyAction | null>(null);
 
+    // Read by the document listeners below without re-binding them on every change.
     const pendingRef = useRef(false);
-    pendingRef.current = pendingHeavy !== null;
+    useEffect(() => {
+        pendingRef.current = pendingHeavy !== null;
+    }, [pendingHeavy]);
 
     // On a device Auto-resolved to Low, intercept the first heavy graphics change
     // (High preset / full-res textures / holo shimmer) with a one-time confirm.
@@ -408,6 +411,20 @@ export default function FxPanel({ night, onClose, albumName, closing, onAnimatio
         };
     }, [onClose]);
 
+    // Focus moves into the panel (the dialog itself, so no control flashes a ring) and back to the
+    // FX button on close, unless the player already moved on to something else.
+    useEffect(() => {
+        const panel = panelRef.current;
+        panel?.focus({ preventScroll: true });
+
+        return () => {
+            const active = document.activeElement;
+            if (!active || active === document.body || panel?.contains(active)) {
+                document.getElementById('fx-panel-toggle')?.focus({ preventScroll: true });
+            }
+        };
+    }, []);
+
     const setBoolean = (key: SwitchSpec['key'], value: boolean) => {
         guardedSetGfx(key, value);
     };
@@ -429,9 +446,10 @@ export default function FxPanel({ night, onClose, albumName, closing, onAnimatio
                 ref={panelRef}
                 role="dialog"
                 aria-label="Visual effects"
+                tabIndex={-1}
                 onAnimationEnd={onAnimationEnd}
                 className={`fixed inset-x-0 bottom-0 z-260 flex max-h-[80dvh] flex-col overflow-hidden rounded-t-[20px] border-2 p-4 
-                text-left transition-colors duration-300 lg:absolute lg:inset-x-auto lg:bottom-auto lg:right-3 lg:top-full lg:mt-4 lg:max-h-[min(80dvh,44rem)] 
+                text-left outline-none transition-colors duration-300 lg:absolute lg:inset-x-auto lg:bottom-auto lg:right-3 lg:top-full lg:mt-4 lg:max-h-[min(80dvh,44rem)] 
                 lg:w-72 lg:rounded-[20px] lg:p-3 ${motionClass} ${shell}`}
             >
                 <div className="flex flex-none items-start justify-between gap-2.5">
@@ -449,13 +467,13 @@ export default function FxPanel({ night, onClose, albumName, closing, onAnimatio
                         onClick={onClose}
                         aria-label="Close"
                         className={`flex size-8 flex-none cursor-pointer items-center justify-center rounded-full border-2 bg-transparent 
-                        transition-all duration-150 active:translate-x-0.5 active:translate-y-0.5 lg:hidden ${
+                        transition-all duration-150 transform-gpu active:translate-x-0.5 active:translate-y-0.5 lg:hidden ${
                             night
                                 ? 'border-neon-pink text-white shadow-[2px_2px_0px_rgba(255,51,153,1)] active:shadow-none'
                                 : 'border-ink text-ink shadow-[2px_2px_0px_rgba(0,0,0,1)] active:shadow-none'
                         }`}
                     >
-                        <X className="w-4 h-4" strokeWidth={3} />
+                        <X className="size-4" strokeWidth={3} />
                     </button>
                 </div>
 

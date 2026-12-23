@@ -1,10 +1,11 @@
 import "../BlurryMode/blurry_mode.css";
-import { AxiosError } from "axios";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Helmet } from "react-helmet-async";
 import { useSharedGameData } from "../../hooks/useSharedGameData";
 import { useGameMode } from "../../hooks/useGameMode";
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import YesterdayLockedPill from "../../components/YesterdayLockedPill";
+import { isRateLimited, RATE_LIMIT_MESSAGE } from "../../utils/rateLimit";
+import { useToast } from "../../components/Toast/Toast";
 import { getBlurryDailyIdol, getBlurryGuessIdol, getUserPosition, getYesterdaysIdol, getDailyUserCount, saveGameState } from "../../services/api";
 import type { 
     GuessResponse, 
@@ -15,7 +16,7 @@ import type {
     CompleteGuessRequest,
     CompleteGuessTrafficRequest,
 } from "../../interfaces/gameInterfaces";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { decryptToken } from "../../utils/tokenEncryption";
 import BackgroundStyle from "../../components/Background/BackgroundStyle";
 import SearchBar from "../../components/GuessSearchBar/SearchBar";
@@ -36,16 +37,22 @@ import ExportDataText from "../../components/buttons/modals/ExportDataContent";
 import { WinnerExplosion } from "../../utils/confetti";
 import { useClearGameStorage } from "../../hooks/useClearGameStorage";
 import { areGuessesEqual } from "../../utils/areGuessesEqual";
-import { safeReload } from "../../utils/safeReload";
+import { isNewGameDay, startFirstGameDay } from "../../utils/gameStorage";
+import { useServerDayRestore } from "../../hooks/useServerDayRestore";
+import { DAILY_REFETCH, useGameDay } from "../../contexts/game_day_context";
+import PageLoader from "../../components/Loading/PageLoader";
 import CardGrantedReveal from "../Collection/components/CardGrantedReveal";
 import type { CardGranted } from "../../interfaces/albumInterfaces";
+import { buildIdolSlug } from "../../utils/formatters";
+import BlurryStage from "../../components/Blurry/BlurryStage";
 
 function BlurryMode() {
-    const gameMode = useGameMode();
+const gameMode = useGameMode();
     const [isImageLoading, setIsImageLoading] = useState<boolean>(true);
     const [currentGuess, setCurrentGuess] = useState<string>("");
     const [selectedIdol, setSelectedIdol] = useState<IdolListItem | null>(null);
     const [guesses, setGuesses] = useState<GuessResponse<Partial<FeedbackData>>[]>([]);
+    const toast = useToast();
     const [endGame, setEndGame] = useState<boolean>(false);
     const [showModal, setShowModal] = useState<null | "stats" | "how-to-play-blurry" | "share" | "transfer-data" | "import-data" | "export-data">(null);
     const [dayChecked, setDayChecked] = useState<boolean>(false);
@@ -54,12 +61,13 @@ function BlurryMode() {
     const [confetti, setConfetti] = useState<boolean>(false);
     const [attempts, setAttempts] = useState<number>(0);
     const [sessionRestored, setSessionRestored] = useState<number>(0);
+    const submittingRef = useRef(false);
 
-    // Mobile
-    const [isTouched, setIsTouched] = useState<boolean>(false);
 
-    const { userToken, initUser, decryptedTokenRef, allIdolsData, isLoadingAllIdols,
+    const { userToken, initUser, decryptedTokenRef, allIdolsData,
         isInitialized, userStatsData, transferData, isErrorAllIdols, queryClient} = useSharedGameData();
+
+    const { day, onNewDay } = useGameDay();
 
     const { clearBlurry } = useClearGameStorage();
 
@@ -82,7 +90,7 @@ function BlurryMode() {
     const queryUserCount = useQueryClient();
 
     const dailyUserCount = useQuery({
-        queryKey: ["dailyUserCount", gameMode],
+        queryKey: ["dailyUserCount", gameMode, day],
         queryFn: getDailyUserCount,
         staleTime: 1000 * 60 * 5,
         refetchOnWindowFocus: false,
@@ -92,16 +100,14 @@ function BlurryMode() {
     // Blurry game data
     const {
         data: blurryGameData,
-        isLoading: isLoadingBlurryGameData,
         isError: isErrorBlurryGameData,
-        error: blurryGameDataError,
+        refetch: refetchBlurryGameData,
     } = useQuery<BlurryGameData>({
-        queryKey: ['blurryDailyIdol', gameMode],
+        queryKey: ['blurryDailyIdol', gameMode, day],
         queryFn: getBlurryDailyIdol,
-        enabled: isInitialized || !!decryptedTokenRef.current,
+        enabled: isInitialized,
         staleTime: 1000 * 60 * 60 * 4,
-        refetchOnWindowFocus: false,
-        placeholderData: (previousData) => previousData,
+        ...DAILY_REFETCH,
     });
 
     useEffect(() => {
@@ -117,7 +123,8 @@ function BlurryMode() {
 
             img.onerror = () => {
                 if (!isCancelled) {
-                    console.error("Error loading image:", img.src);
+                    // Without the URL: the file name would give the answer away.
+                    console.error("Error loading the blurry image");
                     setIsImageLoading(false);
                 }
             };
@@ -132,68 +139,71 @@ function BlurryMode() {
 
     // Yesterday idol
     const yesterdayIdol = useQuery<YesterdayIdol>({
-        queryKey: ['blurryYesterdayIdol', gameMode],
+        queryKey: ['blurryYesterdayIdol', gameMode, day],
         queryFn: getYesterdaysIdol,
         staleTime: 1000 * 60 * 60 * 4,
         refetchOnWindowFocus: false,
         enabled: isInitialized
     });
 
+    const yesterdayPick = yesterdayIdol.data?.locked ? undefined : yesterdayIdol.data;
+
     const yesterdayArtist = allIdolsData?.find(
-        (idol) => idol.id === yesterdayIdol.data?.past_idol_id
+        (idol) => idol.id === yesterdayPick?.past_idol_id
     )?.artist_name;
 
-    const yesterdayIdolImage = yesterdayIdol.data?.image_path ?? null;
-    const yesterdayIdolImageVersion = yesterdayIdol.data?.image_version ?? null;
-    const yesterdayIdolGroup = yesterdayIdol.data?.groups ?? null; 
+    const yesterdayIdolImage = yesterdayPick?.image_path ?? null;
+    const yesterdayIdolImageVersion = yesterdayPick?.image_version ?? null;
+    const yesterdayIdolGroup = yesterdayPick?.groups ?? null; 
     
+    const serverDate = blurryGameData?.server_date;
+
+    // First visit: nothing to reset, just record today (while rendering, so the restore below runs now).
+    if (serverDate) startFirstGameDay(localStorage, "blurry", serverDate);
+    useServerDayRestore("blurry", serverDate, initUser);
+
+    // New day: drop yesterday's local state and remount on the new day (no page reload).
     useEffect(() => {
-        if (!blurryGameData?.server_date) return;
+        if (!serverDate || !isNewGameDay(localStorage, "blurry", serverDate)) return;
+        if (import.meta.env.DEV) console.log("New day detected, clearing cache.");
+        clearBlurry();
+        localStorage.setItem("blurryGameDate", serverDate);
+        onNewDay(serverDate);
+    }, [serverDate, clearBlurry, sessionRestored, onNewDay]);
 
-        const serverDate = blurryGameData?.server_date;
-        const lastGameDate = localStorage.getItem("blurryGameDate");
+    // Same day: restore the cached game once per server date / session restore, while rendering
+    // (React's "adjust state when a value changes"), so no effect has to copy storage into state.
+    const restoreKey = serverDate ? `${serverDate}#${sessionRestored}` : null;
+    const [restoredKey, setRestoredKey] = useState<string | null>(null);
+    if (serverDate && restoreKey !== restoredKey && !isNewGameDay(localStorage, "blurry", serverDate)) {
+        setRestoredKey(restoreKey);
+        if (import.meta.env.DEV) console.log("Same day, restoring cache.");
 
-        if (lastGameDate !== serverDate) {
-            console.log("New day detected, clearing cache.");
-            clearBlurry();
+        const cachedGuesses = localStorage.getItem("blurryGuessesDetails");
+        const gameComplete = localStorage.getItem("blurryGameComplete");
+        const gameWon = localStorage.getItem("blurryGameWon");
+        const confettiShown = localStorage.getItem("confettiShownBlurry") === "true";
 
-            setGuesses([]);
-            setAttempts(0);
-            setBlurryToggleOptions({ hardcore: false, color: false });
-
-            localStorage.setItem("blurryGameDate", serverDate);
-
-            safeReload();
-            return;
-
-        } else {
-            console.log("Same day, restoring cache.");
-
-            const cachedGuesses = localStorage.getItem("blurryGuessesDetails");
-            const gameComplete = localStorage.getItem("blurryGameComplete");
-            const gameWon = localStorage.getItem("blurryGameWon");
-            const confettiShown = localStorage.getItem("confettiShownBlurry") === "true";
-
-            if (cachedGuesses) {
-                try {
-                    const parsedGuesses = JSON.parse(cachedGuesses) as GuessResponse<Partial<FeedbackData>>[];
-                    setGuesses(prev => areGuessesEqual(prev, parsedGuesses) ? prev : parsedGuesses);
-                    setAttempts(parsedGuesses.length);
-                } catch (error) {
-                    console.error("Error parsing cached guesses:", error);
-                }
+        if (cachedGuesses) {
+            try {
+                const parsedGuesses = JSON.parse(cachedGuesses) as GuessResponse<Partial<FeedbackData>>[];
+                setGuesses(prev => areGuessesEqual(prev, parsedGuesses) ? prev : parsedGuesses);
+                setAttempts(parsedGuesses.length);
+            } catch (error) {
+                console.error("Error parsing cached guesses:", error);
             }
-
-            if (gameComplete === "true") {
-                setEndGame(true);
-                if (gameWon === "true") {
-                    setShowVictoryCard(true);
-                }
-            }
-            setDayChecked(true);
-            setConfetti(confettiShown);
         }
-    }, [blurryGameData, clearBlurry, sessionRestored]);
+
+        if (gameComplete === "true") {
+            setEndGame(true);
+            if (gameWon === "true") {
+                setShowVictoryCard(true);
+            }
+        }
+        setDayChecked(true);
+        // A game that was already over when the page opened never replays its confetti.
+        setConfetti(confettiShown || gameComplete === "true");
+    }
 
     const blurryIdols = useMemo(() => {
         if (!allIdolsData) return [];
@@ -254,12 +264,13 @@ function BlurryMode() {
         },
         onError: (error) => {
             console.error("Error submitting guess:", error);
+            if (isRateLimited(error)) toast.show(RATE_LIMIT_MESSAGE);
         }
     });
 
     // User ranks 
     const userPosition = useQuery({
-        queryKey: ['blurryUserPosition', gameMode],
+        queryKey: ['blurryUserPosition', gameMode, day],
         queryFn: async () => {
             if (!userToken) return null;
             return getUserPosition(await initUser() || "");
@@ -285,7 +296,7 @@ function BlurryMode() {
     const handleSubmit = useCallback(async () => {
         const { selectedIdol, blurryGameData, allIdolsData, guesses, attempts, guessMutation } = stableDataRef.current;
 
-        if (!selectedIdol || !blurryGameData || !allIdolsData || guessMutation.isPending) return;
+        if (!selectedIdol || !blurryGameData || !allIdolsData || submittingRef.current || guessMutation.isPending) return;
 
         const gameDate = blurryGameData.server_date;
 
@@ -302,6 +313,17 @@ function BlurryMode() {
         }
 
         const isCorrectGuess = guessedIdolData.id === blurryGameData.answer_id;
+        submittingRef.current = true;
+        let token: string;
+
+        try {
+            const encrypted = localStorage.getItem("userToken") || "";
+            token = decryptedTokenRef.current || await decryptToken(encrypted);
+        } catch (error) {
+            submittingRef.current = false;
+            console.error("Could not prepare the guess:", error);
+            return;
+        }
 
         const localGuessResult: GuessResponse<Partial<FeedbackData>> = {
             guess_correct: isCorrectGuess,
@@ -324,15 +346,16 @@ function BlurryMode() {
             return updatedGuesses;
         });
 
-        const encrypted = localStorage.getItem("userToken") || "";
-        const token = decryptedTokenRef.current || await decryptToken(encrypted);
-        
         guessMutation.mutate({
             guessed_idol_id: selectedIdol.id,
             answer_id: blurryGameData.answer_id,
             user_token: token,
             current_attempt: attempts + 1,
             game_date: gameDate,
+        }, {
+          onSettled: () => {
+            submittingRef.current = false;
+          },
         });
 
         setCurrentGuess("");
@@ -379,38 +402,20 @@ function BlurryMode() {
     const wonWithHardMode = isCorrect && blurryToggleOptions.hardcore;
     const wonWithoutColors = isCorrect && !blurryToggleOptions.color;
 
-    // Loading and error states
-    if ((isLoadingBlurryGameData || isLoadingAllIdols || !isInitialized) && !blurryGameData) {
-        return (
-            <div className="fixed inset-0 z-100 flex w-full h-screen bg-black justify-center items-center">
-                <span className="text-white animate-pulse">Loading Kpopit...</span>
-            </div>
-        );
+    // One loader until the game, its day check and the idol list are all in; then the page renders whole.
+    if (!blurryGameData || !dayChecked || !allIdolsData) {
+        const listError = isErrorAllIdols && !allIdolsData;
+        const retry = () => {
+            if (userToken.isError) userToken.refetch();
+            if (isErrorBlurryGameData) refetchBlurryGameData();
+            if (listError) queryClient.refetchQueries({ queryKey: ["allIdols"] });
+        };
+        return <PageLoader tone="dark" error={isErrorBlurryGameData || userToken.isError || listError} onRetry={retry} />;
     }
-
-    if (isErrorAllIdols || isErrorBlurryGameData || !blurryGameData) {
-        const error = blurryGameDataError as AxiosError;
-        console.error("Error loading Blurry Mode data:", blurryGameDataError);
-        console.error(error?.response?.data || error?.message);
-        return (
-            <div className="fixed inset-0 z-100 flex w-full h-screen bg-black justify-center items-center">
-                <span className="text-white animate-pulse">Error loading Kpopit. Please try again later.</span>
-            </div>
-        );
-    }
-
-    if (!dayChecked) return null;
 
     return (
         <>
-        <Helmet>
-            <title>KpopIt Blurry - K-pop Idol Image Guessing Game</title>
-            <meta name="description" content="Identify today's K-pop idol from a gradually unblurred photo in KpopIt's daily Blurry mode." />
-            <link rel="canonical" href={`https://kpopit.net/blurry`} />
-            <meta property="og:title" content="KpopIt Blurry - K-pop Idol Image Guessing Game" />
-            <meta property="og:description" content="Identify today's K-pop idol from a gradually unblurred photo in KpopIt's daily Blurry mode." />
-        </Helmet>
-
+        {toast.node}
         <BackgroundStyle attempts={attempts} />
         <div className="min-h-full w-full flex flex-col items-center justify-start mt-4">
             <Link 
@@ -439,51 +444,15 @@ function BlurryMode() {
                 {showModal === "export-data" && <Modal isOpen onClose={() => setShowModal(null)} title="Export Data..." isTransferDataSubPages={true} returnPage={() => {setShowModal("transfer-data")}}><ExportDataText handleGenerate={transferData.handleGenerate} generatedCodes={transferData.generatedCodes} timeLeft={transferData.timeLeft} expires_At={transferData.expiresAt} fetchActiveCode={transferData.fetchActiveCode} /></Modal>}
             </div>
 
-            {/* Mobile background card zoom */}
-            {isTouched && (
-                <div 
-                    className="fixed inset-0 z-40 bg-black/60"
-                    onTouchEnd={() => setIsTouched(false)}
-                    />
-            )}
-
-            {/* Blurry Image */}
-            <div className="relative group" onTouchEnd={() => setIsTouched(false)}>
-                <div className={`relative flex items-center justify-center bg-transparent border-2 border-white
-                max-xxs:w-55 max-xxs:h-80 xxs:w-60 xxs:h-88 xs:w-70 xs:h-98 xm:w-70 xm:h-98 zm:w-80 zm:h-108 sm:w-100 sm:h-128 rounded-[46px] overflow-hidden mb-4
-                ${isImageLoading ? 'bg-gray-600' : 'bg-black'}
-                ${isTouched ? 'scale-110 z-50' : 'scale-100'} transition-all duration-300 transform-gpu`}
-                    onTouchEnd={(e) => {
-                        if (window.matchMedia("(orientation: portrait)").matches) {
-                            setIsTouched(!isTouched)
-                            e.stopPropagation();
-                        }
-                    }}
-                >
-                    {/* Corner Decorations */}
-                    {[
-                        "top-5 left-5 border-l-3 border-t-3", "top-5 right-5 border-r-3 border-t-3",
-                        "bottom-5 left-5 border-l-3 border-b-3", "bottom-5 right-5 border-r-3 border-b-3"
-                    ].map((cornerClasses, index) => (
-                        <div
-                            key={index}
-                            className={`absolute max-xxs:w-4 max-xxs:h-4 xxs:w-4 xxs:h-4 xs:w-6 xs:h-6 z-10 border-white/20 ${cornerClasses}`}
-                        />
-                    ))}
-
-                    {/* Image */}
-                    <img
-                        src={`${import.meta.env.VITE_IMAGE_BUCKET_URL}${blurryGameData.blur_image_path}?v=${blurryGameData.blur_image_version}`}
-                        style={{filter: `${endGame ? "blur(0px)" : `blur(${currentBlur}px)`} ${endGame ? "grayscale(0%)" : `grayscale(${blurryToggleOptions.color ? 0 : 100}%)`}`}}
-                        alt={`Blurry image of ${artistName}`}
-                        onLoad={() => setIsImageLoading(false)}
-                        onError={() => setIsImageLoading(false)}
-                        draggable={false}
-                        className={`max-xxs:w-55 max-xxs:h-80 xxs:w-60 xxs:h-88 xs:w-70 xs:h-98 xm:w-70 xm:h-98 zm:w-80 zm:h-108 sm:w-100 sm:h-128 pointer-events-none select-none object-cover transition-all duration-1000
-                        ${isImageLoading ? 'opacity-0' : 'opacity-100'}`} // load image (TODO)
-                    />
-                </div>
-            </div>
+            <BlurryStage
+                src={`${import.meta.env.VITE_IMAGE_BUCKET_URL}${blurryGameData.blur_image_path}?v=${blurryGameData.blur_image_version}`}
+                blur={currentBlur}
+                color={blurryToggleOptions.color}
+                gameEnded={endGame}
+                answerName={artistName}
+                isLoading={isImageLoading}
+                onLoad={() => setIsImageLoading(false)}
+            />
 
             {/* Mode Options */}
             {!endGame && !showVictoryCard && (
@@ -537,7 +506,7 @@ function BlurryMode() {
                 <span className="text-white">
                     Yesterday's idol was
                 </span> <Link 
-                        to={`/idols/${yesterdayIdol.data?.past_idol_id}/${yesterdayArtist}-${yesterdayIdolGroup}`.trim().replace(/\s+/g, '-').toLowerCase()}>
+                        to={`/idols/${yesterdayPick?.past_idol_id}/${buildIdolSlug(yesterdayArtist, yesterdayIdolGroup?.[0])}`}>
                         <span className="text-[#b43777] [text-shadow:1.2px_1.2px_4px_rgba(0,0,0,1.8),0_0_12px_rgba(180,55,119,1.0)] brightness-105 underline hover:brightness-125 transition-all duration-300">
                             {yesterdayArtist ? `${yesterdayArtist}` : "Unknown"}
                         </span>
@@ -545,6 +514,17 @@ function BlurryMode() {
                 </span>
             </div>
             )}
+
+
+      {!showVictoryCard && yesterdayIdol.data?.locked && (
+      <div className={`w-full flex flex-col items-center justify-center mt-10 mb-10`}>
+        <span className="font-semibold max-xxs:text-[14px] xxs:text-[15px] xs:text-base sm:text-[18px] leading-tight">
+          <span className="text-white">
+            Yesterday's idol was
+          </span> <YesterdayLockedPill mode="blurry" date={yesterdayIdol.data.yesterdays_pick_date} dayNumber={yesterdayIdol.data.day_number} />
+        </span>
+      </div>
+      )}
 
             {endGame && isCorrect && !confetti && (
                 <WinnerExplosion onComplete={() => {
@@ -559,12 +539,13 @@ function BlurryMode() {
             {endGame && guesses.length > 0 && showVictoryCard && (
                 <div className="w-full flex items-center justify-center mt-10">
                     <VictoryCardHudBlurry
+                    yesterdayLocked={yesterdayIdol.data?.locked ? yesterdayIdol.data : undefined}
                         cardInfo={guesses[guesses.length - 1].guessed_idol_data}
                         guesses={guesses}
                         attempts={attempts}
                         idol_blur_image={blurryGameData.blur_image_path}
                         idol_blur_image_version={blurryGameData.blur_image_version}
-                        yesterdayIdolId={yesterdayIdol.data?.past_idol_id || 0}
+                        yesterdayIdolId={yesterdayPick?.past_idol_id || 0}
                         yesterdayIdol={yesterdayArtist || "Unknown"}
                         yesterdayIdolGroup={yesterdayIdolGroup}
                         yesterdayIdolImage={yesterdayIdolImage}

@@ -1,251 +1,143 @@
-import uuid
 import json
-import secrets
-from datetime import datetime, timedelta, timezone
-from services.get_db import get_db
-from utils.dates import get_today_now, get_current_timestamp, get_today_date_str, get_datetime_now_utc
+from datetime import timedelta, timezone
+from services.get_db import get_db, get_idol_repo
+from services.restore_service import RestoreService, screen_state_only
+from utils.dates import get_current_timestamp, get_today_date_str, utc_now
 from flask import Blueprint, request, jsonify, g
 from utils.auth_decorators import require_auth
 from repositories.user_repository import UserRepository
-from utils.auth_helpers import validate_display_name, validate_username, validate_password
-from utils.convert_to_webp import convert_to_webp_bytes
-from utils.r2 import R2Client
-from utils.rate_limiter import limiter
+from utils.auth_helpers import validate_display_name, validate_username, validate_password, user_token_from_header
+from utils.convert_to_webp import AvatarImageError, convert_to_webp_bytes
+from services.avatar_service import AvatarService
+from utils.rate_limiter import GAME_STATE_LIMIT, current_password_limit, limiter
 from services.auth_service import AuthService
+from services.user_service import UserService
+from services.transfer_service import TransferError, TransferService
+from services.profile_service import ProfileError, ProfileService
+from services.account_deletion_service import AccountDeletionError, AccountDeletionService
 import logging
 
 user_bp = Blueprint('users', __name__)
 
 logger = logging.getLogger(__name__)
 
+MISSING_TOKEN = ({"error": "Missing user token"}, 400)
+USERNAME_RESERVATION = timedelta(days=15)
+
 # Generate a new user token and stores it in the database
 @user_bp.route("/user/init", methods=["POST"])
+# Each call creates a users row: the daily cap stops a script from filling the table, the minute
+# limit leaves room for every test spec opening fresh browsers from one address.
+@limiter.limit("60 per minute; 1000 per day")
 def generate_user_token():
     """Generate a new user token and store it in the database"""
-    token_sucessfuly_generated = False
     current_timestamp = get_current_timestamp()
+    token = None
 
     # Try up to 5 times
-    attempts = 0
-    error = ""
-
-    while not token_sucessfuly_generated and attempts < 5:
+    for attempt in range(1, 6):
         connect = None
         cursor = None
         try:
-            token = str(uuid.uuid4())
-
-            # Start db connection 
             connect = get_db()
             cursor = connect.cursor()
-            
-            token_insert_sql = """
-                INSERT INTO users (token, created_at) VALUES (%s, %s)
-            """
-            cursor.execute(token_insert_sql, (token, current_timestamp))
-            connect.commit()
-            
-            token_sucessfuly_generated = True
-            
-        except Exception as e:
+            token = UserService(connect).create_anonymous_user(cursor, current_timestamp)
+            break
+        except Exception:
             if connect is not None:
                 connect.rollback()
-            attempts += 1
-            print(f"Token generation attempt {attempts} failed: {e}")
-            error += str(e)
-        
+            logger.exception("Token generation attempt %s failed", attempt)
         finally:
             if cursor is not None:
                 cursor.close()
 
-    if token_sucessfuly_generated:
+    if token:
         return jsonify({"token": token})
-    else:
-        return jsonify({"error": "Failed to generate unique token after 5 attempts", "details": error}), 500
-    
+    return jsonify({"error": "Failed to generate unique token after 5 attempts"}), 500
+
+@user_bp.route("/stats", methods=["GET"])
 @user_bp.route("/stats/<user_token>", methods=["GET"])
-def get_user_stats(user_token):
-    """Return user stats based on the provided token"""
+def get_user_stats(user_token=None):
+    """Return user stats for the X-User-Token user"""
+    user_token = user_token_from_header(request, user_token)
+    if not user_token:
+        return MISSING_TOKEN
     gamemode_id = request.args.get("gamemode_id", default=1, type=int)
-
-    # Start db connection
     connect = get_db()
     cursor = connect.cursor()
-
-    # Validate user token 
-    cursor.execute("""
-            SELECT id FROM users WHERE token = %s
-        """, (user_token,))
-    
-    user_row = cursor.fetchone()
-
-    if not user_row:
+    try:
+        stats = UserService(connect).get_stats(cursor, user_token, gamemode_id)
+    finally:
         cursor.close()
+    if stats is None:
         return jsonify({"error": "Invalid user token"}), 400
-    
-    user_id = user_row["id"]
+    return jsonify(stats)
 
-    # Fetch user stats 
-    cursor.execute("""
-            SELECT current_streak, max_streak, wins_count, average_guesses, one_shot_wins
-            FROM user_history
-            WHERE user_id = %s AND gamemode_id = %s
-        """, (user_id, gamemode_id))
-    
-    stats_row = cursor.fetchone()
-    cursor.close()
-
-    if stats_row:
-        user_stats = stats_row
-    else:
-        user_stats = {
-            "current_streak": 0,
-            "max_streak": 0,
-            "wins_count": 0,
-            "average_guesses": 0.0,
-            "one_shot_wins": 0
-        }
-    
-    return jsonify(user_stats)
-
+@user_bp.route("/game-state", methods=["GET", "POST"])
 @user_bp.route("/game-state/<user_token>", methods=["GET", "POST"])
-def get_game_state(user_token):
-    """Return the current game state for the user"""
+@limiter.limit(GAME_STATE_LIMIT)
+def get_game_state(user_token=None):
+    """GET: today's game in one mode, rebuilt by the server. POST: store the screen state
+    (hints, animations); guesses in the payload are dropped, the server records its own."""
+    user_token = user_token_from_header(request, user_token)
+    if not user_token:
+        return MISSING_TOKEN
     gamemode_id = request.args.get("gamemode_id", default=1, type=int)
-
     today = get_today_date_str()
-    # today = get_server_date()
-
-    # Start db connection
-    connect = get_db()
-    cursor = connect.cursor()
-
-    # Validate user token
-    cursor.execute("""
-            SELECT id FROM users
-            WHERE token = %s
-        """, (user_token,))
-    
-    user_row = cursor.fetchone()
-
-    if not user_row:
-        cursor.close()
-        return jsonify({"error": "Invalid user token"}), 400
-    
-    user_id = user_row["id"]
-
-    if request.method == "POST":
-        data = request.get_json()
-        game_state_json = json.dumps(data.get("game_state"))
-
-        cursor.execute("""
-                UPDATE daily_user_history
-                SET game_state = %s
-                WHERE user_id = %s AND date = %s AND gamemode_id = %s
-            """, (game_state_json, user_id, today, gamemode_id))
-        
-        connect.commit()
-        cursor.close()
-
-        return jsonify({"message": "Game state updated successfully"}), 200
-    
-    else:
-        cursor.execute("""
-                SELECT game_state FROM daily_user_history
-                WHERE user_id = %s AND date = %s AND gamemode_id = %s
-            """, (user_id, today, gamemode_id))
-        
-        result = cursor.fetchone()
-        cursor.close()
-
-        if result and result["game_state"]:
-            state = result["game_state"]
-
-            if isinstance(state, str):
-                return jsonify(json.loads(state))
-            
-            return jsonify(state)
-        
-        return jsonify({"game_state": None})
-    
-@user_bp.route("/generate-transfer-code/<user_token>", methods=["POST"])
-def generate_transfer_code(user_token):
-    """Generate a transfer code for the user to transfer their data to another device"""
-    code_generated = False
-    # Start db connection
 
     connect = get_db()
     cursor = connect.cursor()
 
-    current_timestamp = get_current_timestamp()
+    try:
+        cursor.execute("""
+                SELECT id FROM users
+                WHERE token = %s
+            """, (user_token,))
+        user_row = cursor.fetchone()
 
-    # Validate user token
-    cursor.execute("""
-            SELECT id FROM users WHERE token = %s
-        """, (user_token,))
-    
-    user_row = cursor.fetchone()
+        if not user_row:
+            return jsonify({"error": "Invalid user token"}), 400
 
-    if not user_row:
-        cursor.close()
-        return jsonify({"error": "Invalid user token"}), 400
+        user_id = user_row["id"]
 
-    # today = get_server_date()
-    
-    # Delete expired codes
-    cursor.execute("""
-            DELETE FROM transfer_data
-            WHERE expires_at < %s
-        """, (current_timestamp,))
-
-    # Generate unique transfer code
-    attempts = 0
-    error = ""
-    while not code_generated and attempts < 5:
-        try:
-            # Guarantee uniqueness by checking existing codes
+        if request.method == "POST":
+            data = request.get_json() or {}
             cursor.execute("""
-                    SELECT code, expires_at FROM transfer_data
-                    WHERE user_token = %s AND expires_at >= %s AND used = FALSE
-                """, (user_token, current_timestamp))
-            existing_code = cursor.fetchone()
-
-            if existing_code:
-                cursor.close()
-
-                return jsonify({
-                    "transfer_code": existing_code["code"],
-                    "expires_at": existing_code["expires_at"]
-                    })
-
-
-            code = f"{secrets.token_hex(2)[:3].upper()}-{secrets.token_hex(2)[:3].upper()}"
-            expires_at = get_today_now() + timedelta(days=3)
-            # expires_at = get_server_datetime_now() + datetime.timedelta(days=3)
-
-            # Insert transfer code into database
-            cursor.execute("""
-                INSERT INTO transfer_data (user_token, code, created_at, expires_at)
-                VALUES (%s, %s, %s, %s)
-            """, (user_token, code, current_timestamp, expires_at.isoformat()))
-                
+                    UPDATE daily_user_history
+                    SET game_state = %s
+                    WHERE user_id = %s AND date = %s AND gamemode_id = %s
+                """, (json.dumps(screen_state_only(data.get("game_state"))), user_id, today, gamemode_id))
             connect.commit()
-            code_generated = True
+            return jsonify({"message": "Game state updated successfully"}), 200
 
-        except Exception as e:
-            connect.rollback()
-            attempts += 1
-            print(f"Transfer code generation attempt {attempts} failed: {e}")
-            error += str(e)
+        state = RestoreService(connect, get_idol_repo()).build_mode(cursor, user_id, today, gamemode_id)
+        connect.commit()
+        return jsonify(state if state else {"game_state": None})
 
-    cursor.close()
-
-    if code_generated:
-        return jsonify({"transfer_code": code, "expires_at": expires_at.isoformat()})
-    else:
-        return jsonify({"error": "Failed to generate unique transfer code after 5 attempts", "details": error}), 500
+    finally:
+        cursor.close()
     
+@user_bp.route("/generate-transfer-code", methods=["POST"])
+@user_bp.route("/generate-transfer-code/<user_token>", methods=["POST"])
+def generate_transfer_code(user_token=None):
+    """Generate a transfer code for the user to transfer their data to another device"""
+    user_token = user_token_from_header(request, user_token)
+    if not user_token:
+        return MISSING_TOKEN
+    connect = get_db()
+    cursor = connect.cursor()
+    try:
+        result = TransferService(connect).generate_code(cursor, user_token)
+    except TransferError as err:
+        return jsonify({"error": str(err)}), 400
+    finally:
+        cursor.close()
+    if result is None:
+        return jsonify({"error": "Failed to generate unique transfer code after 5 attempts"}), 500
+    return jsonify(result)
+
 @user_bp.route("/transfer-data", methods=["POST"])
+@limiter.limit("5 per minute; 20 per hour")
 def transfer_data():
     """Transfer user data using a transfer code"""
     data = request.get_json()
@@ -253,96 +145,36 @@ def transfer_data():
 
     if not transfer_code:
         return jsonify({"error": "Missing transfer code"}), 400
-    
-    # Start db connection
+
     connect = get_db()
     cursor = connect.cursor()
-
-    # Validate transfer code
-    cursor.execute("""
-            SELECT code, user_token, expires_at, used FROM transfer_data
-            WHERE code = %s
-        """, (transfer_code,))
-        
-    code_row = cursor.fetchone()
-
-    if not code_row:
+    try:
+        return jsonify({"user_token": TransferService(connect).redeem(cursor, transfer_code)})
+    except TransferError as err:
+        return jsonify({"error": str(err)}), 400
+    finally:
         cursor.close()
-        return jsonify({"error": "Invalid transfer code"}), 400
-    
-    if code_row["used"]:
-        cursor.close()
-        return jsonify({"error": "Transfer code has already been used"}), 400
-    
-    expires_at = code_row["expires_at"]
-    if isinstance(expires_at, str):
-        expires_at = datetime.fromisoformat(expires_at)
 
-    if expires_at < get_today_now():
-    # if expires_at < get_server_datetime_now():
-        cursor.close()
-        return jsonify({"error": "Transfer code has expired"}), 400
-    
-    user_token = code_row["user_token"]
-
-    # Mark code as used
-    cursor.execute("""
-            UPDATE transfer_data
-            SET used = TRUE
-            WHERE code = %s AND used = FALSE
-        """, (transfer_code,))
-    connect.commit()
-    cursor.close()
-
-    return jsonify({"user_token": user_token})
-
+@user_bp.route("/get-active-transfer-code", methods=["GET"])
 @user_bp.route("/get-active-transfer-code/<user_token>", methods=["GET"])
-def get_active_transfer_code(user_token):
+def get_active_transfer_code(user_token=None):
     """Get active transfer code if exists"""
-
-    # today = get_server_datetime_now().isoformat()
-
-    # Start db connection
+    user_token = user_token_from_header(request, user_token)
+    if not user_token:
+        return MISSING_TOKEN
     connect = get_db()
     cursor = connect.cursor()
-    
-    current_timestamp = get_current_timestamp()
-
-    # Validate user token 
-    cursor.execute("""
-            SELECT id FROM users
-            WHERE token = %s
-        """, (user_token,))
-    
-    user_row = cursor.fetchone()
-
-    if not user_row:
+    try:
+        return jsonify(TransferService(connect).get_active_code(cursor, user_token))
+    except TransferError as err:
+        return jsonify({"error": str(err)}), 400
+    finally:
         cursor.close()
-        return jsonify({"error": "Invalid user token"}), 400
-    
-    # Get active transfer code 
-    cursor.execute("""
-            SELECT code, expires_at FROM transfer_data
-            WHERE user_token = %s AND used = FALSE AND expires_at >= %s
-        """, (user_token, current_timestamp))
-    
-    result = cursor.fetchone()
-    cursor.close()
-
-    if result:
-        return jsonify({
-            "transfer_code": result["code"],
-            "expires_at": result["expires_at"],
-        })
-    
-    return jsonify({
-            "transfer_code": None,
-            "expires_at": None,
-        })
 
 @user_bp.route("/user/profile", methods=["PATCH"])
 @require_auth
 @limiter.limit("10 per minute; 30 per hour")
+@current_password_limit()
 def update_display_name():
     """Update the user's display name and/or username.
 
@@ -382,28 +214,33 @@ def update_display_name():
         if username:
             auth_fields = repository.find_auth_fields_by_id(cursor, user_id)
             if not auth_fields or not auth_fields.get("password_hash"):
-                return jsonify({"error": "Current password is incorrect"}), 401
+                return jsonify({"error": "Current password is incorrect"}), 403
             
             if not AuthService(connect).verify_password(current_password, auth_fields["password_hash"]):
-                return jsonify({"error": "Current password is incorrect"}), 401
+                return jsonify({"error": "Current password is incorrect"}), 403
 
             changed_at = auth_fields.get("username_changed_at")
             if changed_at:
                 if changed_at.tzinfo is None:
                     changed_at = changed_at.replace(tzinfo=timezone.utc)
-                days_since = (get_datetime_now_utc() - changed_at).days
+                days_since = (utc_now() - changed_at).days
 
                 if days_since < 5:
                     return jsonify({"error": f"Username can only be changed once every 5 days. Please wait {5 - days_since} more day(s)."}), 400
 
-            if repository.check_username_exists(cursor, username):
+            if repository.check_username_exists(cursor, username, exclude_user_id=user_id):
                 return jsonify({"error": "Username already exists"}), 400
             
         if display_name:
             result["display_name"] = repository.update_display_name(cursor, user_id, display_name)
 
-        if username:    
+        if username:
+            old_username = repository.find_by_id(cursor, user_id)["username"]
+            repository.release_own_reservation(cursor, user_id, username)
             result["username"] = repository.update_username(cursor, user_id, username)
+            if old_username and old_username.lower() != username.lower():
+                # The old name stays this user's for 15 days: nobody can take it and links redirect.
+                repository.reserve_username(cursor, user_id, old_username, utc_now() + USERNAME_RESERVATION)
 
         connect.commit()
         return jsonify(result), 200
@@ -416,8 +253,42 @@ def update_display_name():
     finally:
         cursor.close()
 
+@user_bp.route("/user/profile/settings", methods=["GET", "PATCH"])
+@require_auth
+@limiter.limit("30 per minute")
+def profile_settings():
+    """The caller's bias idol/group and visibility toggles (PATCH sends only the fields to change)."""
+    user_id = g.auth["user_id"]
+    connect = get_db()
+    cursor = connect.cursor()
+
+    try:
+        service = ProfileService(connect)
+        if request.method == "GET":
+            settings = service.get_settings(cursor, user_id)
+            if not settings:
+                return jsonify({"error": "Profile not found"}), 404
+            return jsonify(settings), 200
+
+        settings = service.update_settings(cursor, user_id, request.get_json() or {})
+        connect.commit()
+        return jsonify(settings), 200
+
+    except ProfileError as err:
+        connect.rollback()
+        return jsonify({"error": str(err)}), 400
+
+    except Exception:
+        connect.rollback()
+        logger.exception("Failed to update profile settings")
+        return jsonify({"error": "Failed to update profile settings"}), 500
+
+    finally:
+        cursor.close()
+
 @user_bp.route("/user/avatar", methods=["PATCH"])
 @require_auth
+@limiter.limit("3 per minute; 10 per hour")
 def update_avatar():
     """Update the user's avatar URL (Kpopit idol's picture)"""
     data = request.get_json()
@@ -432,20 +303,15 @@ def update_avatar():
     try:
         cursor.execute(
             """
-                SELECT id FROM idols WHERE image_path = %s
+                SELECT id FROM idols WHERE image_path = %s AND is_published = TRUE
             """, (avatar_url,)
         )
         idol = cursor.fetchone()
 
         if not idol:
             return jsonify({"error": "Invalid avatar_url"}), 400
-        
 
-        user_id = g.auth["user_id"]
-        repository = UserRepository(connect)
-        repository.update_avatar(cursor, user_id, avatar_url)
-
-        connect.commit()
+        AvatarService(connect).use_idol_photo(cursor, g.auth["user_id"], avatar_url)
         return jsonify({"avatar_url": avatar_url}), 200
     
     except Exception:
@@ -466,37 +332,28 @@ def update_avatar_webp():
     if not file:
         return jsonify({"error": "Missing avatar file"}), 400
 
-    user_id = g.auth["user_id"]
-
     try:
         file_bytes = file.read()
         webp_image_bytes = convert_to_webp_bytes(file_bytes)
-    
+
+    except AvatarImageError:
+        return jsonify({"error": "Use a PNG, JPEG, WebP or GIF image of at most 4096x4096 pixels"}), 400
+
     except Exception:
         logger.exception("Failed to convert image to webp")
         return jsonify({"error": "Failed to process image file"}), 400
-    
-    try:
-        r2_client = R2Client()
-        key = r2_client.upload_file(user_id, webp_image_bytes)
-
-    except Exception:
-        logger.exception("Failed to upload avatar image to R2")
-        return jsonify({"error": "Failed to upload avatar image"}), 500
 
     connect = get_db()
     cursor = connect.cursor()
 
     try:
-        repository = UserRepository(connect)
-        repository.update_avatar(cursor, user_id, key)
-        connect.commit()
+        key = AvatarService(connect).save_upload(cursor, g.auth["user_id"], webp_image_bytes)
         return jsonify({"avatar_url": key}), 200
 
     except Exception:
         connect.rollback()
-        logger.exception("Failed to update avatar with webp image")
-        return jsonify({"error": "Failed to update avatar with webp image"}), 500
+        logger.exception("Failed to save the uploaded avatar")
+        return jsonify({"error": "Failed to upload avatar image"}), 500
 
     finally:
         cursor.close()
@@ -504,14 +361,12 @@ def update_avatar_webp():
 @user_bp.route("/user/change-password", methods=["PATCH"])
 @require_auth
 @limiter.limit("5 per hour")
+@current_password_limit()
 def change_password():
-    """Change the password of the currently authenticated user.
-
-    Requires the current password for re-authentication. Refresh tokens
-    on other devices are intentionally NOT revoked here — the session JWT
-    is signed with JWT_SECRET_KEY (not the password), so existing sessions
-    keep working after a password change.
-    """
+    """Change the authenticated user's password (current password required).
+    Revokes the user's other refresh sessions and keeps the one this access token came from (`sid`);
+    a token without `sid` can't name its session, so then all are revoked. Other access tokens
+    stay valid until they expire (≤1 h)."""
     data = request.get_json() or {}
     current_password = data.get("current_password", "")
     new_password = data.get("new_password", "")
@@ -535,14 +390,16 @@ def change_password():
         auth_fields = repository.find_auth_fields_by_id(cursor, user_id)
 
         if not auth_fields or not auth_fields.get("password_hash"):
-            return jsonify({"error": "Current password is incorrect"}), 401
+            return jsonify({"error": "Current password is incorrect"}), 403
 
         auth_service = AuthService(connect)
         if not auth_service.verify_password(current_password, auth_fields["password_hash"]):
-            return jsonify({"error": "Current password is incorrect"}), 401
+            return jsonify({"error": "Current password is incorrect"}), 403
 
         new_hash = auth_service.hash_password(new_password)
         repository.update_password_hash(cursor, user_id, new_hash)
+        repository.revoke_other_refresh_tokens(cursor, user_id, keep_id=g.auth["payload"].get("sid"))
+        repository.delete_pending_account_tokens(cursor, user_id)
         connect.commit()
         return jsonify({"message": "Password updated"}), 200
 
@@ -550,6 +407,41 @@ def change_password():
         connect.rollback()
         logger.exception("Failed to change password")
         return jsonify({"error": "Failed to change password"}), 500
+
+    finally:
+        cursor.close()
+@user_bp.route("/user/delete-account", methods=["POST"])
+@require_auth
+@limiter.limit("5 per hour")
+@current_password_limit()
+def request_account_deletion():
+    """Schedule the caller's account for deletion in 15 days (current password required).
+    Ends every session; logging in again within the 15 days cancels the request."""
+    data = request.get_json() or {}
+    current_password = data.get("current_password", "")
+    if not current_password:
+        return jsonify({"error": "Current password is required"}), 400
+
+    connect = get_db()
+    cursor = connect.cursor()
+
+    try:
+        service = AccountDeletionService(connect, AuthService(connect))
+        deletes_at = service.request(cursor, g.auth["user_id"], current_password)
+        connect.commit()
+        return jsonify({
+            "message": "Account scheduled for deletion. Log in again within 15 days to cancel.",
+            "deletion_scheduled_for": deletes_at.isoformat(),
+        }), 200
+
+    except AccountDeletionError as err:
+        connect.rollback()
+        return jsonify({"error": str(err)}), err.status
+
+    except Exception:
+        connect.rollback()
+        logger.exception("Failed to schedule account deletion")
+        return jsonify({"error": "Failed to schedule account deletion"}), 500
 
     finally:
         cursor.close()
