@@ -211,13 +211,22 @@ test('ink: the table refills rounds 1 to its length, leftover lost', () => {
 test('a guess that could not be sent gives back the round as it was left, not a refill', () => {
     const sheet = new InkItSheet();
     sheet.setRound(2, false);
+    sheet.pointerDown({ x: 60, y: 60 }, 0);
+    sheet.pointerUp();
+    const before = structuredClone(sheet.masks);
     sheet.inkLeft = 40;
 
-    sheet.setRound(3, false);
+    sheet.setRound(3, false, true);
     assert.equal(sheet.tool, 'pen');
     assert.equal(sheet.inkLeft, inkForRound(3));
 
+    sheet.selectTool('pencil');
+    sheet.pointerDown({ x: 300, y: 300 }, 100);
+    assert.ok(sheet.masks.pencil[pixelAt(300, 300)] > 0);
+
     sheet.setRound(2, false);
+    assert.equal(sheet.drawing, false);
+    assert.deepEqual(sheet.masks, before);
     assert.equal(sheet.inkLeft, 40);
     assert.equal(sheet.inkMax, inkForRound(2));
     assert.equal(sheet.tool, 'pencil');

@@ -13,8 +13,9 @@ interface UseInkItOptions {
     files: LayerUrls;
     /** The emergency photo URL, asked for only when a drawing layer can't be loaded. */
     fallbackPhoto: () => Promise<string>;
-    /** The server's round: the guess about to be made = wrong guesses + 1. */
+    /** The displayed round includes any pending guess. */
     round: number;
+    provisional: boolean;
     /** Hint 1 "More ink" was accepted by the server in this game. */
     hintActive: boolean;
     /** The game is over: the sheet takes no strokes. */
@@ -46,7 +47,7 @@ const makeCanvas = () => {
 };
 
 export const useInkIt = ({
-    files, fallbackPhoto, round, hintActive, finished, canDraw, savedDraft, onOutOfInk,
+    files, fallbackPhoto, round, provisional, hintActive, finished, canDraw, savedDraft, onOutOfInk,
 }: UseInkItOptions) => {
     const canvasRef = useRef<HTMLCanvasElement | null>(null);
     const sheetRef = useRef<InkItSheet>(new InkItSheet());
@@ -191,11 +192,17 @@ export const useInkIt = ({
         };
     }, [status, savedDraft, queueRender]);
 
-    // The server's round: a new round refills to 100% and a tool that arrives becomes the tool in hand.
     useEffect(() => {
-        sheetRef.current.setRound(round, hintActiveRef.current);
+        const sheet = sheetRef.current;
+        const rollingBack = round < sheet.round;
+        sheet.setRound(round, hintActiveRef.current, provisional);
+        if (rollingBack) {
+            pointerIdRef.current = null;
+            setIsEmpty(sheet.isEmpty());
+            queueRender();
+        }
         syncInk();
-    }, [round, syncInk]);
+    }, [round, provisional, queueRender, syncInk]);
 
     const selectTool = useCallback((next: ToolId) => {
         sheetRef.current.selectTool(next);

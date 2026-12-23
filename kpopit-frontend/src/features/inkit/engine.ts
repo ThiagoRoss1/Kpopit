@@ -148,7 +148,7 @@ export class InkItSheet {
     inkLeft = roundInk(1, false);
     inkMax = this.inkLeft;
     /** The round before this one as it was left, for a guess that couldn't be sent. */
-    private leftRound: { round: number; inkLeft: number; inkMax: number; tool: ToolId; hint1Used: boolean } | null = null;
+    private leftRound: { round: number; inkLeft: number; inkMax: number; tool: ToolId; hint1Used: boolean; masks: Masks } | null = null;
     drawing = false;
     /** The input of the current stroke, read on pointer down. */
     input: InputType = "mouse";
@@ -163,11 +163,13 @@ export class InkItSheet {
 
     /** The round (wrong guesses + 1). A new round refills to 100% (leftover lost); going back to the
      *  round just left, when its guess couldn't be sent, gives back its ink and tool, not a refill. */
-    setRound(round: number, hint1Used: boolean): void {
+    setRound(round: number, hint1Used: boolean, provisional = false): void {
         const left = this.leftRound;
         if (left && round === left.round && round < this.round) {
             const lateHint = hint1Used && !left.hint1Used ? BALANCE.hint1.bonusInk : 0;
 
+            this.pointerUp();
+            this.masks = left.masks;
             this.round = round;
             this.hint1Used = Boolean(hint1Used);
             this.inkLeft = left.inkLeft + lateHint;
@@ -178,8 +180,14 @@ export class InkItSheet {
         }
 
         const changed = round !== this.round;
-        if (changed) {
-            this.leftRound = { round: this.round, inkLeft: this.inkLeft, inkMax: this.inkMax, tool: this.tool, hint1Used: this.hint1Used };
+        if (!provisional) {
+            this.leftRound = null;
+        } else if (changed) {
+            // Strokes made while the server is deciding must cost a confirmed attempt.
+            this.leftRound = {
+                round: this.round, inkLeft: this.inkLeft, inkMax: this.inkMax,
+                tool: this.tool, hint1Used: this.hint1Used, masks: copyMasks(this.masks),
+            };
         }
 
         this.round = round;

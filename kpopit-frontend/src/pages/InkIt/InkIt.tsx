@@ -303,6 +303,7 @@ const InkItGame = ({ data, idols, isCalendarDay, onGameChange }: InkItGameProps)
         files: fileUrls,
         fallbackPhoto,
         round,
+        provisional: round > confirmedRound,
         hintActive: inkHintRound !== null,
         finished,
         canDraw: !isMobile || drawingMode,
