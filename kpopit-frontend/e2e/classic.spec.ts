@@ -15,6 +15,14 @@ const minusOneDay = (iso: string) => {
 const rowTile = (page: import('@playwright/test').Page, i: { artist_name: string; active_group: string | null }) =>
   page.getByText(`${i.artist_name} (${i.active_group || 'Soloist'})`).first();
 
+// The grid stores an idol's id once its last tile stops flipping. On CI's Linux WebKit, clicking a
+// suggestion while the row still animated timed out as "not stable", so wait for it to finish.
+const waitForFeedback = (page: import('@playwright/test').Page, idolId: number) =>
+  expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('animatedIdols') ?? '[]')), {
+    message: `feedback row of idol ${idolId} finished`,
+    timeout: 30_000,
+  }).toContain(idolId);
+
 const FEEDBACK_KEYS = ['groups', 'companies', 'nationality', 'birth_date', 'idol_debut_year', 'height', 'position'];
 const HEADERS = ['Idol', 'Group(s)', 'Company', 'Nationality', 'Birth Date', 'Debut Year', 'Height', 'Position(s)'];
 
@@ -55,7 +63,10 @@ test.describe('Classic', () => {
   test('win in N guesses records the game @smoke @mobile', async ({ page }) => {
     await openGame(page, 'classic');
     const answer = await answerIdol(page, 'classic');
-    for (const w of await wrongIdols(page, 'classic', answer.id, 3)) await guessIdol(page, 'classic', w);
+    for (const wrong of await wrongIdols(page, 'classic', answer.id, 3)) {
+      await guessIdol(page, 'classic', wrong);
+      await waitForFeedback(page, wrong.id);
+    }
     await guessIdol(page, 'classic', answer);
     await expect(victoryMarker(page, 'classic')).toBeVisible({ timeout: 45_000 });
     await expect(page.getByText('Congratulations!')).toBeVisible();
