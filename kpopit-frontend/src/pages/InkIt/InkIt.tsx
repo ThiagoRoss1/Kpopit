@@ -43,6 +43,7 @@ import InkSearch from "../../components/InkIt/InkSearch";
 import { groupOf } from "../../components/InkIt/idolGroup";
 import InkGuessRows, { type GuessRow } from "../../components/InkIt/InkGuessRows";
 import InkVictory, { type ShareState, type YesterdayInfo } from "../../components/InkIt/InkVictory";
+import InkYesterday from "../../components/InkIt/InkYesterday";
 import InkStatsModal from "../../components/InkIt/InkStatsModal";
 import { PAPER_COLOR } from "../../components/InkIt/toolInfo";
 
@@ -371,7 +372,7 @@ const InkItGame = ({ data, idols, isCalendarDay, onGameChange }: InkItGameProps)
     const yesterdayIdol = useQuery<YesterdayIdol>({
         queryKey: ["yesterdaysInkItIdol", day],
         queryFn: getYesterdaysIdol,
-        enabled: !isCalendarDay && phase === "won",
+        enabled: isInitialized && !isCalendarDay,
         staleTime: 1000 * 60 * 60 * 24,
         refetchOnWindowFocus: false,
     });
@@ -760,7 +761,7 @@ const InkItGame = ({ data, idols, isCalendarDay, onGameChange }: InkItGameProps)
                             className="text-center text-[15px] leading-[1.3] font-medium text-(--muted) max-[900px]:text-[13px]"
                             data-testid="inkit-user-count"
                         >
-                            <b className="font-bold text-(--ik-num)">{winnerCount.toLocaleString("en-US")}</b>
+                            <b className="inkit-num font-bold">{winnerCount.toLocaleString("en-US")}</b>
                             {winnerCount === 1 ? " person" : " people"} already found today's idol!
                         </span>
                     )}
@@ -768,6 +769,8 @@ const InkItGame = ({ data, idols, isCalendarDay, onGameChange }: InkItGameProps)
 
                 <div className="w-full max-w-140 justify-self-center [grid-area:rows]">
                     <InkGuessRows rows={rows} settledCount={settledCount} />
+
+                    {!isCalendarDay && phase !== "won" && yesterday && <InkYesterday yesterday={yesterday} />}
                 </div>
 
                 {phase === "won" && answer && (

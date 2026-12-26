@@ -1,10 +1,11 @@
 import type { ReactNode, Ref } from "react";
 import { Link } from "react-router";
-import { CalendarDays, Lock, Share2 } from "lucide-react";
+import { CalendarDays, Share2 } from "lucide-react";
 import { cn } from "../../lib/utils";
 import type { CalendarVictoryDay, InkItAnswer } from "../../interfaces/gameInterfaces";
 import { resolveCdnUrl } from "../../utils/imageUrl";
 import InkThumb from "./InkThumb";
+import { LockedDayPill } from "./InkYesterday";
 import { PressButton } from "../buttons/PressButton";
 import ModeImage from "../NavBar/ModeImage";
 import TargetIcon from "../../assets/icons/target.svg";
@@ -164,7 +165,7 @@ const InkVictory = ({
 
                 {!isCalendarDay && position && (
                     <span className="font-medium text-[15px] leading-[1.4] text-(--muted)">
-                        You were the <b className="font-bold text-(--ik-num)">{ordinal(position)}</b> fan to find her!
+                        You were the <b className="inkit-num font-bold">{ordinal(position)}</b> fan to find her!
                     </span>
                 )}
 
@@ -191,15 +192,7 @@ const InkVictory = ({
                         <span className="font-caveat font-semibold text-3xl leading-none text-(--group)">Yesterday's idol was...</span>
 
                         {yesterday.locked ? (
-                            <Link
-                                to={`/calendar?mode=inkit&date=${yesterday.locked.date}`}
-                                aria-label="Play yesterday in the calendar"
-                                data-testid="inkit-yesterday-locked"
-                                className="inkit-btn pp-focus transform-gpu inline-flex h-10 items-center gap-2 rounded-full border-2 border-(--ink) bg-(--face) px-4 font-bold text-sm text-(--face-ink) no-underline"
-                            >
-                                <Lock className="size-3.5" strokeWidth={3} aria-hidden />
-                                {yesterday.locked.dayNumber ? `Day ${yesterday.locked.dayNumber}` : "Locked"}
-                            </Link>
+                            <LockedDayPill day={yesterday.locked} />
                         ) : (
                             <div className="flex flex-col items-center gap-4">
                                 <DepthPhoto

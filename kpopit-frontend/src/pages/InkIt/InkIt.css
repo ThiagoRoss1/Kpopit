@@ -9,6 +9,7 @@
     --wood: #F3E3D3;
     --ik-field: rgba(26, 20, 24, 0.05);
     --ik-num: #FF3399;
+    --ik-num-shadow: 0.5px 1px 1.5px rgba(26, 20, 24, 0.4);
     --ik-group: rgba(26, 20, 24, 0.55);
     --ik-grain-blend: multiply;
     --ik-grain-opacity: 0.45;
@@ -21,6 +22,7 @@
     --wood: #3B343A;
     --ik-field: rgba(255, 138, 196, 0.1);
     --ik-num: #FF8AC4;
+    --ik-num-shadow: 1px 1px 2px rgba(0, 0, 0, 0.8);
     --ik-group: #FF8AC4;
     --ik-grain-blend: soft-light;
     --ik-grain-opacity: 0.3;
@@ -43,6 +45,12 @@
     background: repeating-linear-gradient(-45deg, var(--hatch) 0 1.2px, transparent 1.2px 8px);
     -webkit-mask-image: radial-gradient(ellipse 72% 68% at 50% 50%, transparent 45%, #000 100%);
     mask-image: radial-gradient(ellipse 72% 68% at 50% 50%, transparent 45%, #000 100%);
+}
+
+/* Pink numbers and names in a line of text: a small shadow, so they read on the paper. */
+.inkit-num {
+    color: var(--ik-num);
+    text-shadow: var(--ik-num-shadow);
 }
 
 /* Drip band: one ink outline and offset around the strip and all its drips. */
