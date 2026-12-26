@@ -30,7 +30,7 @@
 }
 
 /* Headings: h2s count up in a tilted pink chip */
-.post-body h2 {
+.post-body > h2 {
     counter-increment: post-h2;
     display: flex;
     align-items: center;
@@ -41,7 +41,7 @@
     line-height: 1.25;
 }
 
-.post-body h2::before {
+.post-body > h2::before {
     content: counter(post-h2, decimal-leading-zero);
     flex: none;
     display: grid;
@@ -157,6 +157,227 @@
     font-weight: 500;
     font-size: 13px;
     text-align: center;
+}
+
+/* Screenshots: an image with its size, framed and linked to the full image. Its depth is a solid shape
+   under it: a border beside a box-shadow leaves a light line between them once the picture is tilted. */
+.post-body .post-shot {
+    position: relative;
+    display: block;
+    width: 100%;
+    border-radius: 16px;
+    cursor: zoom-in;
+    rotate: -0.4deg;
+}
+
+.post-body > figure:nth-of-type(even) .post-shot {
+    rotate: 0.4deg;
+}
+
+.post-body .post-shot::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: var(--ctl-off);
+    translate: 4px 5px;
+}
+
+.post-body .post-shot img {
+    width: 100%;
+    max-width: none;
+    height: auto;
+    padding: 2.5px;
+    border: 0;
+    border-radius: inherit;
+    outline: 0;
+    background: #1A1418;
+    box-shadow: none;
+    rotate: none;
+}
+
+.post-body figcaption {
+    text-wrap: balance;
+}
+
+/* Several screenshots in one paragraph: a row, all the same height */
+.post-body .post-photos {
+    display: flex;
+    align-items: flex-start;
+    gap: 18px;
+    margin: 8px 0;
+}
+
+.post-body .post-photos figure {
+    flex: var(--ratio) 1 0;
+    min-width: 0;
+}
+
+.post-body .post-photos .post-shot {
+    border-radius: 12px;
+}
+
+.post-body .post-photos figure:nth-child(even) .post-shot {
+    rotate: 0.6deg;
+}
+
+.post-body .post-photos .post-shot::before {
+    translate: 3px 4px;
+}
+
+.post-body .post-photos .post-shot img {
+    padding: 2px;
+}
+
+/* On a phone wide screenshots stack, tall ones still sit side by side */
+@container (max-width: 580px) {
+    .post-body .post-photos {
+        flex-wrap: wrap;
+    }
+
+    .post-body .post-photos figure {
+        flex-basis: calc(var(--ratio) * 150px);
+    }
+}
+
+/* ```months: each line starts with its month in a pink chip */
+.post-body .post-months {
+    gap: 14px;
+    padding: 18px;
+}
+
+.post-body .post-months > li {
+    gap: 14px;
+}
+
+.post-body .post-months > li::before {
+    content: none;
+}
+
+.post-body .post-month {
+    flex: none;
+    box-sizing: border-box;
+    width: 52px;
+    padding: 4px 0;
+    border: 2px solid #1A1418;
+    border-radius: 10px;
+    background: #FF8AC4;
+    box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.55), 2px 2.5px 0 #1A1418;
+    color: #1A1418;
+    font-weight: 700;
+    font-size: 12px;
+    line-height: 1.2;
+    text-align: center;
+}
+
+.post-body .post-months a {
+    font-weight: 700;
+}
+
+/* ```christmas: a card under a string of lights, on the same solid frame as the post's cover */
+.post-body .post-christmas {
+    --card: #FFF0F7;
+    --card-dot: #FFD3E8;
+    --wire: #1A1418;
+    position: relative;
+    isolation: isolate;
+    container-type: inline-size;
+    margin: 22px 0 8px;
+}
+
+[data-theme="night"] .post-body .post-christmas {
+    --card: #262226;
+    --card-dot: rgba(255, 138, 196, 0.16);
+    --wire: #CFC5CB;
+}
+
+.post-body .post-christmas::before {
+    content: "";
+    position: absolute;
+    inset: -2px;
+    z-index: -1;
+    border: 2px solid #1A1418;
+    border-radius: 22px;
+    background: #FF8AC4;
+    translate: 4px 5px;
+}
+
+.post-body .post-christmas > div {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    overflow: hidden;
+    padding: calc(13cqw + 20px) 8cqw 32px;
+    border: 2.5px solid #1A1418;
+    border-radius: 20px;
+    background-color: var(--card);
+    background-image: radial-gradient(circle, var(--card-dot) 2.2px, transparent 2.7px);
+    background-size: 22px 22px;
+    text-align: center;
+}
+
+.post-body .post-lights {
+    position: absolute;
+    inset: 0 0 auto;
+    width: 100%;
+}
+
+.post-body .post-wire {
+    fill: none;
+    stroke: var(--wire);
+    stroke-width: 0.55;
+}
+
+.post-body .post-glint {
+    fill: none;
+    stroke: #FFFFFF;
+    stroke-width: 0.6;
+    stroke-linecap: round;
+    animation: postGlint 2.8s ease-in-out infinite;
+}
+
+@keyframes postGlint {
+    0%,
+    100% {
+        opacity: 0.25;
+    }
+
+    50% {
+        opacity: 1;
+    }
+}
+
+.post-body .post-christmas h2 {
+    margin: 0;
+    padding-bottom: 6px;
+    color: #FFFFFF;
+    font-weight: 700;
+    font-size: clamp(30px, 8cqw, 50px);
+    line-height: 1.05;
+    text-shadow: var(--puff-em);
+    text-wrap: balance;
+    rotate: -1.5deg;
+}
+
+.post-body .post-christmas p {
+    max-width: 440px;
+    margin: 0;
+    font-weight: 500;
+    font-size: 16.5px;
+    line-height: 1.7;
+    text-wrap: pretty;
+}
+
+.post-body .post-christmas .post-sign-off {
+    color: var(--group);
+    font-family: var(--font-caveat);
+    font-weight: 700;
+    font-size: 30px;
+    line-height: 1.15;
+    rotate: -1deg;
 }
 
 /* Links */

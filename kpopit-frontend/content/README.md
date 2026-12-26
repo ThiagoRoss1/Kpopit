@@ -39,6 +39,10 @@ banner, so it changes with the page. `image` is still required: link previews ca
   copied into the repo.
 - An image that isn't on the bucket can go in `public/blog/<slug>/`, referenced as `/blog/<slug>/file.png`
   (the build fails if the thumbnail file is missing). A 1200×630 thumbnail suits link previews.
+- Screenshots: write the size and, if you want one, the caption as the title,
+  `![What it shows](/blog/<slug>/file.webp "1200x800 The caption.")`. The image fills the column in a frame, keeps its
+  space while it loads and opens in a new tab when clicked.
+- Several screenshots in one paragraph (no blank line between them) become a row of the same height.
 - Any other image source is shown as its alt text.
 
 ## Markdown
@@ -47,6 +51,11 @@ Headings (`#` renders as h2: the page title is the h1), paragraphs, ordered/unor
 italic, inline code and code blocks, links (`https://` or site paths only), images, blockquotes and
 tables. Raw HTML is escaped and shown as text. A paragraph that is only a link renders as a button; one that is
 only an image renders as a figure captioned with its alt text.
+
+Two drawn blocks, written as fenced code (`src/utils/postBlocks.ts`):
+
+- ```` ```months ````: a list by month, one `Feb | What happened, with [links](/blog)` per line.
+- ```` ```christmas ````: a card under Christmas lights, three lines: title, text, handwritten sign-off.
 
 The `2026-10-23-your-day-follows-you` post is a **placeholder** with a sample thumbnail from the design references; replace both before publishing.
 

@@ -118,6 +118,7 @@ test('the blog posts in the repo parse and their thumbnails exist', () => {
     for (const p of posts) {
         assert.ok(p.title && p.description && p.imageAlt && p.html.includes('<'));
         // Bucket images (cdn:) stay bucket paths without a bucket URL; site images must exist.
+        for (const [, src] of p.html.matchAll(/<img src="(\/blog\/[^"]+)"/g)) assert.ok(fs.existsSync(path.join(FRONTEND, 'public', src)), src);
         if (!p.image.startsWith('/images/')) assert.ok(fs.existsSync(path.join(FRONTEND, 'public', p.image)), p.image);
     }
 });
@@ -136,4 +137,26 @@ test('a paragraph that is only a link is a button, one that is only an image a c
     assert.ok(html.includes('<p class="post-cta"><a href="/how-to-play">How it works<svg'));
     assert.ok(html.includes('<figure><img src="/blog/a/b.png" alt="A cover" loading="lazy" draggable="false"><figcaption>A cover</figcaption></figure>'));
     assert.ok(html.includes('<p>Text with <a href="/faq">a link</a>.</p>'));
+});
+
+test('an image with its size opens in a new tab, and several in one paragraph become a row', () => {
+    const one = renderMarkdown('![Alt](/blog/a/w.webp "1200x800 A caption.")');
+    assert.equal(one, '<figure><a class="post-shot pp-focus" href="/blog/a/w.webp" target="_blank" rel="noopener" draggable="false">'
+        + '<img src="/blog/a/w.webp" alt="Alt" width="1200" height="800" loading="lazy" draggable="false"></a><figcaption>A caption.</figcaption></figure>');
+
+    const row = renderMarkdown('![Wide](/blog/a/w.webp "1200x800")\n![Tall](/blog/a/t.webp "400x800")');
+    assert.match(row, /^<div class="post-photos"><figure style="--ratio:1.500">.*<figure style="--ratio:0.500">.*<\/div>$/);
+    assert.ok(!row.includes('figcaption'));
+
+    const foreign = renderMarkdown('![a](/blog/a/w.webp "1200x800") ![b](https://evil.example/x.png "400x800")');
+    assert.ok(!foreign.includes('post-photos') && !foreign.includes('evil.example'));
+});
+
+test('months and christmas blocks are drawn, still escape HTML, and fail on a bad line', () => {
+    const months = renderMarkdown('```months\nFeb | [Blurry](/blog/x), <b>new</b>\n```');
+    assert.ok(months.includes('<span class="post-month">Feb</span><span><a href="/blog/x">Blurry</a>, &lt;b&gt;new&lt;/b&gt;</span>'));
+    assert.throws(() => renderMarkdown('```months\nno month\n```'), /Month \| text/);
+
+    assert.match(renderMarkdown('```christmas\nHi\nText\nBye\n```'), /<h2>Hi<\/h2><p>Text<\/p><p class="post-sign-off">Bye<\/p>/);
+    assert.throws(() => renderMarkdown('```christmas\nHi\n```'), /three lines/);
 });
