@@ -159,14 +159,13 @@
     text-align: center;
 }
 
-/* Screenshots: an image with its size, framed and linked to the full image. Its depth is a solid shape
+/* Screenshots: an image with its size, in a frame. Its depth is a solid shape
    under it: a border beside a box-shadow leaves a light line between them once the picture is tilted. */
 .post-body .post-shot {
     position: relative;
     display: block;
     width: 100%;
     border-radius: 16px;
-    cursor: zoom-in;
     rotate: -0.4deg;
 }
 

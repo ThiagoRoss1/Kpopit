@@ -139,10 +139,10 @@ test('a paragraph that is only a link is a button, one that is only an image a c
     assert.ok(html.includes('<p>Text with <a href="/faq">a link</a>.</p>'));
 });
 
-test('an image with its size opens in a new tab, and several in one paragraph become a row', () => {
+test('an image with its size is framed and never a link, and several in one paragraph become a row', () => {
     const one = renderMarkdown('![Alt](/blog/a/w.webp "1200x800 A caption.")');
-    assert.equal(one, '<figure><a class="post-shot pp-focus" href="/blog/a/w.webp" target="_blank" rel="noopener" draggable="false">'
-        + '<img src="/blog/a/w.webp" alt="Alt" width="1200" height="800" loading="lazy" draggable="false"></a><figcaption>A caption.</figcaption></figure>');
+    assert.equal(one, '<figure><div class="post-shot">'
+        + '<img src="/blog/a/w.webp" alt="Alt" width="1200" height="800" loading="lazy" draggable="false"></div><figcaption>A caption.</figcaption></figure>');
 
     const row = renderMarkdown('![Wide](/blog/a/w.webp "1200x800")\n![Tall](/blog/a/t.webp "400x800")');
     assert.match(row, /^<div class="post-photos"><figure style="--ratio:1.500">.*<figure style="--ratio:0.500">.*<\/div>$/);

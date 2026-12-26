@@ -84,17 +84,16 @@ export function parseFrontmatter(source: string, options: RenderOptions = {}): {
     return { data, body };
 }
 
-/** An image with its size, as a framed figure that opens the full image in a new tab; null for any other image. */
+/** An image with its size, as a framed figure; null for any other image. */
 function renderShot({ href: raw, title, text }: Tokens.Image, options: RenderOptions, inRow = false): string | null {
     const href = resolveImage(raw, options.imageOrigin);
     const match = title?.match(SHOT_TITLE);
     if (!match || !isAllowedImage(href, options.imageOrigin)) return null;
     const [, width, height, caption] = match;
-    const src = escapeHtml(href);
     // In a row, each image takes a share of the width by its shape, so they all end up the same height.
     const ratio = inRow ? ` style="--ratio:${(Number(width) / Number(height)).toFixed(3)}"` : "";
-    const img = `<img src="${src}" alt="${escapeHtml(text)}" width="${width}" height="${height}" loading="lazy" draggable="false">`;
-    return `<figure${ratio}><a class="post-shot pp-focus" href="${src}" target="_blank" rel="noopener" draggable="false">${img}</a>${caption ? `<figcaption>${escapeHtml(caption)}</figcaption>` : ""}</figure>`;
+    const img = `<img src="${escapeHtml(href)}" alt="${escapeHtml(text)}" width="${width}" height="${height}" loading="lazy" draggable="false">`;
+    return `<figure${ratio}><div class="post-shot">${img}</div>${caption ? `<figcaption>${escapeHtml(caption)}</figcaption>` : ""}</figure>`;
 }
 
 export function renderMarkdown(body: string, options: RenderOptions = {}): string {

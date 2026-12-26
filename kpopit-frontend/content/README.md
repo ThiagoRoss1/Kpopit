@@ -40,8 +40,8 @@ banner, so it changes with the page; `first-year` is the first anniversary's. `i
 - An image that isn't on the bucket can go in `public/blog/<slug>/`, referenced as `/blog/<slug>/file.png`
   (the build fails if the thumbnail file is missing). A 1200×630 thumbnail suits link previews.
 - Screenshots: write the size and, if you want one, the caption as the title,
-  `![What it shows](/blog/<slug>/file.webp "1200x800 The caption.")`. The image fills the column in a frame, keeps its
-  space while it loads and opens in a new tab when clicked.
+  `![What it shows](/blog/<slug>/file.webp "1200x800 The caption.")`. The image fills the column in a frame and
+  keeps its space while it loads. It is not a link.
 - Several screenshots in one paragraph (no blank line between them) become a row of the same height.
 - Any other image source is shown as its alt text.
 
