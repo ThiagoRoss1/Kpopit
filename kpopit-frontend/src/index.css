@@ -490,7 +490,7 @@ img[data-fade="in"] {
     /* Photos keep their hover zoom, quicker, so fewer frames are drawn while it moves. */
     img[class*="hover:scale-"],
     img[class*="hover/"][class*=":scale-"],
-    .inkit-photo {
+    .inkit-photo-img {
         transition-duration: 0.25s !important;
     }
 

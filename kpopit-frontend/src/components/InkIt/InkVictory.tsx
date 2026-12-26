@@ -77,9 +77,9 @@ const valueSize = (value: string) => (value.length <= 3 ? "text-[40px] max-[900p
 const DepthPhoto = ({ to, name, src, className }: { to: string; name: string; src: string | null; className: string }) => {
     return (
         <Link to={to} aria-label={`${name} profile`} className={cn("inkit-photo pp-focus relative block flex-none rounded-3xl", className)}>
-            <span aria-hidden className="inkit-photo-depth absolute inset-0 translate-x-1 translate-y-1.25 rounded-3xl border-2 border-(--ink) bg-[#FF8AC4]" />
-            <span className="relative block size-full overflow-hidden rounded-3xl border-2 border-(--ink) bg-(--ink) transform-gpu">
-                <img src={src ?? undefined} alt={name} draggable={false} className="absolute inset-0 size-full object-cover object-center" />
+            <span aria-hidden className="absolute inset-0 translate-x-1 translate-y-1.25 rounded-3xl border-2 border-(--ink) bg-[#FF8AC4]" />
+            <span className="inkit-photo-frame relative block size-full overflow-hidden rounded-3xl border-2 border-(--ink) bg-(--ink) transform-gpu">
+                <img src={src ?? undefined} alt={name} draggable={false} className="inkit-photo-img absolute inset-0 size-full object-cover object-center transform-gpu" />
             </span>
         </Link>
     );

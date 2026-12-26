@@ -194,20 +194,25 @@
     box-shadow: 0 0 0 var(--ink), var(--in-pink);
 }
 
-/* Idol photos with a pink depth block: the photo zooms on hover and sinks into the block. */
-.inkit-photo {
-    transition: scale 0.38s var(--ease-settle), translate 0.18s var(--ease-settle);
+/* Idol photos with a pink depth block: the image zooms inside its frame on hover, and the frame sinks
+   into the block on press. Scaling the frame itself left stray gray lines around it on the card. */
+.inkit-photo-frame {
+    transition: translate 0.18s var(--ease-settle);
+    will-change: transform;
+}
+
+.inkit-photo-img {
+    transition: scale 0.38s var(--ease-settle);
     will-change: transform;
 }
 
 @media (hover: hover) {
-    .inkit-photo:hover {
+    .inkit-photo:hover .inkit-photo-img {
         scale: 1.05;
     }
 }
 
-.inkit-photo:active:active:active:active {
-    scale: 1;
+.inkit-photo:active .inkit-photo-frame {
     translate: 4px 5px;
 }
 
