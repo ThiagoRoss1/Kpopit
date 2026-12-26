@@ -271,18 +271,16 @@ const SearchBar = (props: SearchBarProps) => {
                   key={suggestion.id}
                   onClick={() => handleSuggestionClick(suggestion)}
                 >
-                <motion.div
-                  animate={isHovered ? {
-                    y: isUnique ? 0 : isLast ? -6 : 6,
-                    x: 20,
-                    scale: 1.05,
-                    translateZ: 30,
-                  } : { y: 0, x: 0, scale: 1, translateZ: 0 }}
-                  transition={{
-                    type: "spring",
-                    stiffness: 250,
-                    damping: 25 }}
-                  className="relative flex grow items-center gap-4 border border-white/20 px-4 py-3 text-white drop-shadow-md transform-gpu will-change-transform"
+                {/* CSS transitions, not springs: a spring kept its speed when the pointer came back, so
+                    crossing the list quickly threw rows past both ends of the slide. */}
+                <div
+                  className={cn(
+                    "relative flex grow items-center gap-4 px-4 py-3",
+                    "border border-white/20 text-white drop-shadow-md",
+                    "transform-gpu will-change-transform transition-[translate,scale] duration-300 ease-out",
+                    isHovered && "translate-x-5 scale-105",
+                    isHovered && !isUnique && (isLast ? "-translate-y-1.5" : "translate-y-1.5"),
+                  )}
                 >
                   {/* The highlight fades with the row's slide back. As a :hover background it vanished at
                       once, and the bare row was seen sliding home. */}
@@ -306,15 +304,18 @@ const SearchBar = (props: SearchBarProps) => {
                   </span>
 
                   {suggestion.image_path && (
-                    <motion.img 
-                    draggable={false}
-                    src={`${import.meta.env.VITE_IMAGE_BUCKET_URL}${suggestion.image_path}?v=${suggestion.image_version}`}
-                    alt={"Idol image"}
-                    className="size-11 object-cover rounded-full border border-white"
-                    loading="eager"
-                    fetchPriority="high"
-                    animate={{ scale: isHovered ? 1.16 : 1 }}
-                    transition={{ type: "spring", stiffness: 300, damping: 25 }}/>
+                    <Img
+                      src={`${import.meta.env.VITE_IMAGE_BUCKET_URL}${suggestion.image_path}?v=${suggestion.image_version}`}
+                      alt="Idol image"
+                      className={cn(
+                        "size-11 rounded-full border border-white object-cover",
+                        "transition-[scale] duration-300 ease-out",
+                        isHovered && "scale-116",
+                      )}
+                      loading="eager"
+                      decoding="auto"
+                      fetchPriority="high"
+                    />
                   )}
                   <p className="relative">
                   <span className="font-normal text-base">
@@ -323,7 +324,7 @@ const SearchBar = (props: SearchBarProps) => {
                     {`(${suggestion.active_group ? suggestion.active_group : "Soloist"})`}
                   </span>
                   </p>
-                </motion.div>
+                </div>
                 </li>
               );
               })}
