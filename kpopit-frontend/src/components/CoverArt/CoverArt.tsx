@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import FirstYearCover from "../FirstYearCover/FirstYearCover";
 import PatchBanner from "../PatchBanner/PatchBanner";
 import type { PostCover } from "../../utils/posts";
 import { cn } from "../../lib/utils";
@@ -17,6 +18,7 @@ interface CoverArtProps {
 
 const DRAWN_COVERS: Record<PostCover, (eager: boolean) => ReactNode> = {
     "patch-banner": (eager) => <PatchBanner variant="cover" eager={eager} />,
+    "first-year": () => <FirstYearCover />,
 };
 
 /** What fills the cover frame of a post or a notice: its drawn cover when it names one, its image otherwise. */

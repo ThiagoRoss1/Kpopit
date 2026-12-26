@@ -6,7 +6,7 @@ export const POST_TAGS = ["Update", "Dev log", "Thoughts", "News"] as const;
 export type PostTag = (typeof POST_TAGS)[number];
 
 /** Covers drawn by a component instead of the post's image (src/components/CoverArt/CoverArt.tsx draws each). */
-export const POST_COVERS = ["patch-banner"] as const;
+export const POST_COVERS = ["patch-banner", "first-year"] as const;
 export type PostCover = (typeof POST_COVERS)[number];
 
 export interface PostFrontmatter {
