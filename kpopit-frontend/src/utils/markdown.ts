@@ -92,8 +92,10 @@ function renderShot({ href: raw, title, text }: Tokens.Image, options: RenderOpt
     const [, width, height, caption] = match;
     // In a row, each image takes a share of the width by its shape, so they all end up the same height.
     const ratio = inRow ? ` style="--ratio:${(Number(width) / Number(height)).toFixed(3)}"` : "";
+    // Alone, it never grows past its own size: a small GIF stays small and sharp.
+    const cap = inRow ? "" : ` style="max-width:${width}px"`;
     const img = `<img src="${escapeHtml(href)}" alt="${escapeHtml(text)}" width="${width}" height="${height}" loading="lazy" draggable="false">`;
-    return `<figure${ratio}><div class="post-shot">${img}</div>${caption ? `<figcaption>${escapeHtml(caption)}</figcaption>` : ""}</figure>`;
+    return `<figure${ratio}><div class="post-shot"${cap}>${img}</div>${caption ? `<figcaption>${escapeHtml(caption)}</figcaption>` : ""}</figure>`;
 }
 
 export function renderMarkdown(body: string, options: RenderOptions = {}): string {
