@@ -29,7 +29,7 @@ const NewSide = () => {
         <div
             className={cn(
                 HALF,
-                "bg-[#FAF6F0] bg-[radial-gradient(circle,rgba(26,20,24,.13)_.24cqw,transparent_.3cqw)] bg-size-[2.9cqw_2.9cqw]",
+                "bg-cream bg-[radial-gradient(circle,rgba(26,20,24,.13)_.24cqw,transparent_.3cqw)] bg-size-[2.9cqw_2.9cqw]",
                 "[clip-path:polygon(57%_0,100%_0,100%_100%,43%_100%)]",
             )}
         >
