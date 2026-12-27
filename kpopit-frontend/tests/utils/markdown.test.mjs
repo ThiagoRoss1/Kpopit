@@ -141,7 +141,7 @@ test('a paragraph that is only a link is a button, one that is only an image a c
 
 test('an image with its size is framed and never a link, and several in one paragraph become a row', () => {
     const one = renderMarkdown('![Alt](/blog/a/w.webp "1200x800 A caption.")');
-    assert.equal(one, '<figure><div class="post-shot">'
+    assert.equal(one, '<figure><div class="post-shot" style="max-width:1200px">'
         + '<img src="/blog/a/w.webp" alt="Alt" width="1200" height="800" loading="lazy" draggable="false"></div><figcaption>A caption.</figcaption></figure>');
 
     const row = renderMarkdown('![Wide](/blog/a/w.webp "1200x800")\n![Tall](/blog/a/t.webp "400x800")');
