@@ -101,8 +101,15 @@ const BlogPost = ({ slug }: { slug: string }) => {
                             "firefox:hover:-rotate-1",
                         )}
                     >
-                        <div className="aspect-video overflow-hidden rounded-[18px] border-[2.5px] border-[#1A1418] bg-[#DCD6D2] shadow-[5px_5px_0_0_#FF8AC4,5px_5px_0_2px_#1A1418]">
-                            <CoverArt cover={post.cover} image={post.image} alt={post.imageAlt} eager />
+                        {/* Solid shapes that overlap: a border beside a box-shadow leaves a light line between them when tilted. */}
+                        <div className="relative">
+                            <span aria-hidden className="absolute -inset-0.5 translate-1.25 rounded-[20px] border-2 border-[#1A1418] bg-[#FF8AC4]" />
+
+                            <div className="relative aspect-video p-[2.5px] rounded-[18px] bg-[#1A1418]">
+                                <div className="size-full overflow-hidden rounded-[15.5px]">
+                                    <CoverArt cover={post.cover} image={post.image} alt={post.imageAlt} eager />
+                                </div>
+                            </div>
                         </div>
                     </figure>
 

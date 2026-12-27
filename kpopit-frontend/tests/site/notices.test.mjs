@@ -10,7 +10,9 @@ const source = (fields) => `---\n${Object.entries(fields).map(([key, value]) => 
 
 test('every notice file in the repo is valid', () => {
     for (const name of fs.readdirSync(FOLDER)) {
-        assert.ok(loadNotice(name, fs.readFileSync(new URL(name, FOLDER), 'utf8')).html);
+        const notice = loadNotice(name, fs.readFileSync(new URL(name, FOLDER), 'utf8'));
+        // Only a pop-up has a text; loadNotice rejects one in a bar.
+        assert.equal(notice.html !== '', notice.format === 'popup', name);
     }
 });
 

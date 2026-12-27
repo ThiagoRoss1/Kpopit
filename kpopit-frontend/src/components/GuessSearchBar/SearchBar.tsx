@@ -4,6 +4,7 @@ import { AnimatePresence, motion} from "motion/react";
 import SearchIcon from "../../assets/icons/magnifying-glass-fill.svg";
 import { useIsMobile } from "../../hooks/useIsDevice";
 import Img from "../Img";
+import { cn } from "../../lib/utils";
 
 
 interface SearchBarProps {
@@ -28,6 +29,7 @@ const SearchBar = (props: SearchBarProps) => {
 
   const [suggestions, setSuggestions] = useState<IdolListItem[]>([]);
   const [showList, setShowList] = useState(false);
+  const [hoveredId, setHoveredId] = useState<number | null>(null);
   const [selectedIdol, setSelectedIdol] = useState<IdolListItem | null>(null);
   const [isTouched, setIsTouched] = useState<number | null>(null);
   const [isClicked, setIsClicked] = useState<boolean>(false);
@@ -95,6 +97,8 @@ const SearchBar = (props: SearchBarProps) => {
         })
         .slice(0, 20);
       setSuggestions(filteredSuggestions);
+      // A row removed under the pointer never fires pointerleave.
+      setHoveredId((id) => (filteredSuggestions.some((idol) => idol.id === id) ? id : null));
 
       setSelectedIdol(filteredSuggestions[0] || null);
 
@@ -104,10 +108,10 @@ const SearchBar = (props: SearchBarProps) => {
     } else {
       setSuggestions([]);
       setSelectedIdol(null);
+      setHoveredId(null);
     }
   };
 
-  const [hoveredId, setHoveredId] = useState<number | null>(null);
   const [isButtonHovered, setIsButtonHovered] = useState(false);
 
   const formatDisplayName = (idol: IdolListItem) => {
@@ -120,6 +124,7 @@ const SearchBar = (props: SearchBarProps) => {
     onIdolSelectId?.(suggestion);
     setSelectedIdol(suggestion);
     setSuggestions([]);
+    setHoveredId(null);
   };
 
   return (
@@ -134,6 +139,7 @@ const SearchBar = (props: SearchBarProps) => {
                 if (!disabled && selectedIdol) {
                 onSubmit?.();
                 setShowList(false);
+                setHoveredId(null);
                 setSelectedIdol(null);
                 onIdolSelect("");
               }
@@ -170,6 +176,7 @@ const SearchBar = (props: SearchBarProps) => {
                   setInCooldown(true);
                   onSubmit?.();
                   setShowList(false);
+                  setHoveredId(null);
                   setSelectedIdol(null);
                   onIdolSelect("");
 
@@ -242,6 +249,7 @@ const SearchBar = (props: SearchBarProps) => {
                 const isUnique = suggestions.length === 1;
 
                 const isHovered = hoveredId === suggestion.id;
+                const isHighlighted = isHovered || isTouched === suggestion.id;
 
                 return (
                 // The li is a fixed hit area; only the inner row moves. Moving the li itself slid it out
@@ -259,40 +267,55 @@ const SearchBar = (props: SearchBarProps) => {
                     setIsTouched(null);
                   }}
                   onContextMenu={(e) => e.preventDefault()}
-                  className={`group relative select-none cursor-pointer ${isHovered ? "z-10" : ""}`}
+                  className={`relative select-none cursor-pointer ${isHovered ? "z-10" : ""}`}
                   key={suggestion.id}
                   onClick={() => handleSuggestionClick(suggestion)}
                 >
-                <motion.div
-                  animate={isHovered ? {
-                    y: isUnique ? 0 : isLast ? -6 : 6,
-                    x: 20,
-                    scale: 1.05,
-                    translateZ: 30,
-                  } : { y: 0, x: 0, scale: 1, translateZ: 0 }}
-                  transition={{
-                    type: "spring",
-                    stiffness: 250,
-                    damping: 25 }}
-                  className={`relative px-4 py-3 transition-colors duration-200 shadow=[0px_0px_0px_0px_rgba(0,0,0,0.35)]
-                    group-hover:bg-linear-to-r group-hover:from-[#8a0449] group-hover:via-[#0d0314] group-hover:to-[#000000]/0
-                    bg-size-[200%_100%] bg-left group-hover:animate-[moveGradient_0.3s_linear_forwards]
-                    ${isTouched === suggestion.id ?
-                      "bg-linear-to-r from-[#8a0449] via-[#0d0314] to-[#000000]/0 bg-size-[200%_100%] bg-left animate-[moveGradient_0.3s_linear_forwards]" : ""}
-                    flex grow gap-4 items-center text-white drop-shadow-md
-                    border border-white/20 transform-gpu will-change-transform
-                    group-hover:shadow-[2px_2px_12px_8px_rgba(0,0,0,0.35)]`} // had to remove backdrop-blur-md due "white corner glitch / artifact"
+                {/* CSS transitions, not springs: a spring kept its speed when the pointer came back, so
+                    crossing the list quickly threw rows past both ends of the slide. */}
+                <div
+                  className={cn(
+                    "relative flex grow items-center gap-4 px-4 py-3",
+                    "border border-white/20 text-white drop-shadow-md",
+                    "transform-gpu will-change-transform transition-[translate,scale] duration-300 ease-out",
+                    isHovered && "translate-x-5 scale-105",
+                    isHovered && !isUnique && (isLast ? "-translate-y-1.5" : "translate-y-1.5"),
+                  )}
                 >
+                  {/* The highlight fades with the row's slide back. As a :hover background it vanished at
+                      once, and the bare row was seen sliding home. */}
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "pointer-events-none absolute inset-0 -z-1 overflow-hidden",
+                      "shadow-[2px_2px_12px_8px_rgba(0,0,0,0.35)]",
+                      "transform-gpu transition-opacity duration-200",
+                      isHighlighted ? "opacity-100" : "opacity-0",
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "absolute inset-y-0 left-0 w-[200%]",
+                        "bg-linear-to-r from-[#8a0449] via-[#0d0314] to-[#000000]/0",
+                        "transform-gpu transition-[translate] duration-300 ease-linear",
+                        isHighlighted ? "translate-x-0" : "-translate-x-1/2",
+                      )}
+                    />
+                  </span>
+
                   {suggestion.image_path && (
-                    <motion.img 
-                    draggable={false}
-                    src={`${import.meta.env.VITE_IMAGE_BUCKET_URL}${suggestion.image_path}?v=${suggestion.image_version}`}
-                    alt={"Idol image"}
-                    className="size-11 object-cover rounded-full border border-white"
-                    loading="eager"
-                    fetchPriority="high"
-                    animate={{ scale: isHovered ? 1.16 : 1 }}
-                    transition={{ type: "spring", stiffness: 300, damping: 25 }}/>
+                    <Img
+                      src={`${import.meta.env.VITE_IMAGE_BUCKET_URL}${suggestion.image_path}?v=${suggestion.image_version}`}
+                      alt="Idol image"
+                      className={cn(
+                        "size-11 rounded-full border border-white object-cover",
+                        "transition-[scale] duration-300 ease-out",
+                        isHovered && "scale-116",
+                      )}
+                      loading="eager"
+                      decoding="auto"
+                      fetchPriority="high"
+                    />
                   )}
                   <p className="relative">
                   <span className="font-normal text-base">
@@ -301,7 +324,7 @@ const SearchBar = (props: SearchBarProps) => {
                     {`(${suggestion.active_group ? suggestion.active_group : "Soloist"})`}
                   </span>
                   </p>
-                </motion.div>
+                </div>
                 </li>
               );
               })}

@@ -3,6 +3,7 @@
 // site (/...) or the image bucket. Anything else is shown as plain text.
 import { Marked, type Tokens } from "marked";
 import { newestFirst, POST_COVERS, POST_TAGS, type Post, type PostCover, type PostFrontmatter, type PostTag } from "./posts.ts";
+import { POST_BLOCKS } from "./postBlocks.ts";
 import { NOTICE_FORMATS, type Notice, type NoticeFormat } from "./notices.ts";
 
 export interface RenderOptions {
@@ -31,6 +32,9 @@ export const resolveImage = (src: string, imageOrigin?: string) =>
     src.startsWith("cdn:/") ? `${imageOrigin?.replace(/\/+$/, "") ?? ""}${src.slice(4)}` : src;
 
 const CTA_ARROW = '<svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg>';
+
+// A screenshot's title is its size and, optionally, its caption: "1200x800 The first page."
+const SHOT_TITLE = /^(\d+)x(\d+)(?:\s+(.+))?$/;
 
 const isAllowedLink = (href: string) => isSitePath(href) || /^https:\/\/[^/\\]/i.test(href);
 
@@ -80,8 +84,20 @@ export function parseFrontmatter(source: string, options: RenderOptions = {}): {
     return { data, body };
 }
 
+/** An image with its size, as a framed figure; null for any other image. */
+function renderShot({ href: raw, title, text }: Tokens.Image, options: RenderOptions, inRow = false): string | null {
+    const href = resolveImage(raw, options.imageOrigin);
+    const match = title?.match(SHOT_TITLE);
+    if (!match || !isAllowedImage(href, options.imageOrigin)) return null;
+    const [, width, height, caption] = match;
+    // In a row, each image takes a share of the width by its shape, so they all end up the same height.
+    const ratio = inRow ? ` style="--ratio:${(Number(width) / Number(height)).toFixed(3)}"` : "";
+    const img = `<img src="${escapeHtml(href)}" alt="${escapeHtml(text)}" width="${width}" height="${height}" loading="lazy" draggable="false">`;
+    return `<figure${ratio}><div class="post-shot">${img}</div>${caption ? `<figcaption>${escapeHtml(caption)}</figcaption>` : ""}</figure>`;
+}
+
 export function renderMarkdown(body: string, options: RenderOptions = {}): string {
-    const marked = new Marked({
+    const marked: Marked = new Marked({
         gfm: true,
         async: false,
         renderer: {
@@ -93,12 +109,25 @@ export function renderMarkdown(body: string, options: RenderOptions = {}): strin
                 if (only?.type === "link" && isAllowedLink(only.href)) {
                     return `<p class="post-cta"><a href="${escapeHtml(only.href)}">${this.parser.parseInline(only.tokens ?? [])}${CTA_ARROW}</a></p>\n`;
                 }
+                // Only screenshots: one is a figure, several a row.
+                const images = tokens.filter((token): token is Tokens.Image => token.type === "image");
+                if (images.length && tokens.every((token) => token.type === "image" || !token.raw.trim())) {
+                    const shots = images.map((image) => renderShot(image, options, images.length > 1));
+                    if (shots.every((shot) => shot !== null)) {
+                        return images.length > 1 ? `<div class="post-photos">${shots.join("")}</div>\n` : `${shots[0]}\n`;
+                    }
+                }
                 if (only?.type === "image") {
                     const img = this.parser.parseInline(tokens);
                     if (!img.startsWith("<img")) return `<p>${img}</p>\n`;
                     return `<figure>${img}${only.text ? `<figcaption>${escapeHtml(only.text)}</figcaption>` : ""}</figure>\n`;
                 }
                 return `<p>${this.parser.parseInline(tokens)}</p>\n`;
+            },
+            // ```months and ```christmas are drawn blocks; any other code stays code.
+            code({ text, lang }: Tokens.Code): string | false {
+                const block = POST_BLOCKS[lang ?? ""];
+                return block ? block(text, (markdown) => marked.parseInline(markdown) as string) : false;
             },
             // The page title is the h1, so a post's headings start at h2.
             heading({ tokens, depth }) {
