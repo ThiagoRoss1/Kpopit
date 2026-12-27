@@ -1,12 +1,9 @@
-import { ArrowRight, X } from "lucide-react";
+import { X } from "lucide-react";
 import { cn } from "../../lib/utils";
-import { PressButton, PressLink } from "../buttons/PressButton";
+import IntentLink from "../Links/IntentLink";
 import type { NoticeProps } from "./GlobalNotices";
 
-// The site's pink focus ring would vanish on the pink bar.
-const FOCUS = "focus-visible:outline-[#1A1418]! focus-visible:outline-offset-2!";
-
-/** One line under the navbar. Always in its Day colours: it reads the same on every page, Day or Night. */
+/** One slim line under the navbar. Always in its Day colours: it reads the same on every page, Day or Night. */
 const NoticeBar = ({ notice, onClose }: NoticeProps) => {
     return (
         <aside
@@ -14,33 +11,38 @@ const NoticeBar = ({ notice, onClose }: NoticeProps) => {
             data-theme="day"
             className={cn(
                 "w-full border-b-2 border-(--ink) font-[DynaPuff,system-ui,sans-serif]",
-                "bg-[#FF8AC4] bg-[radial-gradient(circle,rgba(255,255,255,.38)_1.6px,transparent_2.1px)] bg-size-[14px_14px]",
+                "bg-[#FFFDFA] bg-[radial-gradient(circle,rgba(255,138,196,.35)_1.4px,transparent_1.8px)] bg-size-[14px_14px]",
             )}
         >
-            <div className="mx-auto flex items-center gap-2 max-w-384 min-h-13.5 py-1.5 px-3 sm:px-5">
-                {/* As wide as the close button, so the message sits in the middle of the page. */}
-                <span aria-hidden className="flex-none w-8.5 max-sm:hidden" />
+            <div className="relative mx-auto flex flex-wrap items-center justify-center gap-x-3 max-w-384 min-h-9 py-1 px-10">
+                <p className="m-0 puff-ink font-bold text-[15px]/tight sm:text-base/tight text-white text-shadow-(--puff-name)">
+                    {notice.title}
+                </p>
 
-                <div className="flex flex-1 flex-wrap items-center justify-center max-sm:justify-between gap-x-2 sm:gap-x-4 gap-y-1.5">
-                    <p
-                        className={cn(
-                            "m-0 pr-1 pb-1 puff-ink",
-                            "font-bold text-base/tight sm:text-xl/tight text-white",
-                            "text-shadow-(--puff-name) sm:text-shadow-(--puff-wm) rotate-[-1.5deg]",
-                        )}
-                    >
-                        {notice.title}
-                    </p>
+                <IntentLink
+                    to={notice.href}
+                    onClick={onClose}
+                    className={cn(
+                        "pp-focus rounded-sm font-bold text-sm/tight text-[#C62368]",
+                        "underline decoration-[#FF8AC4] decoration-3 underline-offset-4 [text-decoration-skip-ink:none]",
+                        "transition-[text-decoration-color] duration-200 hover:decoration-[#C62368]",
+                    )}
+                >
+                    {notice.button}
+                </IntentLink>
 
-                    <PressLink to={notice.href} variant="chip" size="sm" className={cn(FOCUS, "max-sm:px-3")} onClick={onClose}>
-                        {notice.button}
-                        <ArrowRight aria-hidden className="size-3.5 max-sm:hidden" strokeWidth={3} />
-                    </PressLink>
-                </div>
-
-                <PressButton aria-label="Close notice" variant="chip" className={cn(FOCUS, "flex-none size-8.5 p-0")} onClick={onClose}>
-                    <X aria-hidden className="size-3.5" strokeWidth={3.2} />
-                </PressButton>
+                <button
+                    type="button"
+                    aria-label="Close notice"
+                    onClick={onClose}
+                    className={cn(
+                        "pp-focus absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 grid place-items-center size-7 p-0",
+                        "rounded-full border-0 bg-transparent text-(--ink) cursor-pointer",
+                        "transition-[scale] duration-200 transform-gpu hover:scale-115 active:scale-94",
+                    )}
+                >
+                    <X aria-hidden className="size-4" strokeWidth={3.2} />
+                </button>
             </div>
         </aside>
     );
