@@ -1,10 +1,11 @@
 import { X } from "lucide-react";
 import { cn } from "../../lib/utils";
+import { PressButton } from "../buttons/PressButton";
 import IntentLink from "../Links/IntentLink";
 import type { NoticeProps } from "./GlobalNotices";
 
 // The site's pink focus ring would vanish on the pink bar.
-const FOCUS = "outline-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#1A1418]";
+const FOCUS = "focus-visible:outline-3! focus-visible:outline-offset-2! focus-visible:outline-[#1A1418]!";
 
 /** One slim line under the navbar. Always in its Day colours: it reads the same on every page, Day or Night. */
 const NoticeBar = ({ notice, onClose }: NoticeProps) => {
@@ -22,32 +23,30 @@ const NoticeBar = ({ notice, onClose }: NoticeProps) => {
                     {notice.title}
                 </p>
 
+                {/* Lettered like the title; its underline is a small bar with the same ink outline. */}
                 <IntentLink
                     to={notice.href}
                     onClick={onClose}
                     className={cn(
                         FOCUS,
-                        "rounded-sm font-bold text-sm/tight text-[#1A1418]",
-                        "underline decoration-white decoration-3 underline-offset-4 [text-decoration-skip-ink:none]",
-                        "transition-[text-decoration-color] duration-200 hover:decoration-[#1A1418]",
+                        "relative top-px rounded-sm pb-1.5 no-underline",
+                        "font-bold text-sm/tight text-white text-shadow-(--tag-text)",
+                        "after:absolute after:inset-x-0 after:bottom-0 after:h-1.25 after:rounded-full",
+                        "after:border-[1.5px] after:border-(--ink) after:bg-white after:shadow-[1px_1.5px_0_var(--ink)]",
+                        "after:transition-[background-color] after:duration-200 hover:after:bg-[#FFD64F]",
                     )}
                 >
                     {notice.button}
                 </IntentLink>
 
-                <button
-                    type="button"
+                <PressButton
                     aria-label="Close notice"
+                    variant="chip"
+                    className={cn(FOCUS, "absolute right-3 sm:right-5 top-1/2 -mt-3.5 size-6.5 p-0")}
                     onClick={onClose}
-                    className={cn(
-                        FOCUS,
-                        "absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 grid place-items-center size-7 p-0",
-                        "rounded-full border-0 bg-transparent text-(--ink) cursor-pointer",
-                        "transition-[scale] duration-200 transform-gpu hover:scale-115 active:scale-94",
-                    )}
                 >
-                    <X aria-hidden className="size-4" strokeWidth={3.2} />
-                </button>
+                    <X aria-hidden className="size-3" strokeWidth={3.6} />
+                </PressButton>
             </div>
         </aside>
     );
