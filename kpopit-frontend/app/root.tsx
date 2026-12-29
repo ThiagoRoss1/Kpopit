@@ -46,7 +46,7 @@ export function Layout({ children }: { children: ReactNode }) {
         {NOTICE_BAR && <script dangerouslySetInnerHTML={{ __html: noticeInitScript(NOTICE_BAR) }} />}
         <script dangerouslySetInnerHTML={{ __html: newTagInitScript(PATCH_NOTICE) }} />
         <meta name="google-site-verification" content="nUFMUckTn3CptHY3LyumUH3r60ddG2RweN_l40TE6-M" />
-        <meta name="google-adsense-account" content="ca-pub-XXXXXXXXXXXXXXXX" />
+        <meta name="google-adsense-account" content="ca-pub-8971203573009369" />
         <link rel="icon" type="image/x-icon" href="/favicon.ico" />
         <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
         <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />

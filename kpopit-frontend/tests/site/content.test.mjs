@@ -77,7 +77,7 @@ test('the privacy policy has the disclosures and opt-out links Google requires f
 
 test('ads.txt and the AdSense meta tag name the same publisher', () => {
     const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
-    const [, publisher] = read('public/ads.txt').match(/^google\.com, (pub-\w{16}), DIRECT, f08c47fec0942fa0\r?\n?$/);
+    const [, publisher] = read('public/ads.txt').match(/^google\.com, (pub-\d{16}), DIRECT, f08c47fec0942fa0\r?\n?$/);
     assert.ok(read('app/root.tsx').includes(`<meta name="google-adsense-account" content="ca-${publisher}" />`));
 });
 
