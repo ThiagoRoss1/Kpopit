@@ -10,11 +10,14 @@ let lastDay: string | null = null;
 // Keys the mode page by its game day: a new day remounts it instead of reloading the document.
 export default function GameDayProvider({ children }: { children: ReactNode }) {
     const [day, setDay] = useState<string | null>(() => lastDay);
+    // Another mode may have moved the day already: the count still remounts a page that just cleared its storage.
+    const [resets, setResets] = useState(0);
     const queryClient = useQueryClient();
 
     const onNewDay = useCallback((serverDate: string) => {
         lastDay = serverDate;
         setDay(serverDate);
+        setResets((count) => count + 1);
     }, []);
     // Refetching the page's data is enough: a new server_date sends the page through onNewDay.
     const refreshDay = useCallback(() => {
@@ -33,7 +36,7 @@ export default function GameDayProvider({ children }: { children: ReactNode }) {
 
     return (
         <GameDayContext.Provider value={value}>
-            <Fragment key={day ?? "first"}>{children}</Fragment>
+            <Fragment key={`${day ?? "first"}#${resets}`}>{children}</Fragment>
         </GameDayContext.Provider>
     );
 }

@@ -66,6 +66,33 @@ test.describe('Day rollover (+1 day)', () => {
   }
 });
 
+// Classic moves the shared game day first, so Blurry opens with that day already set.
+test("Blurry drops yesterday's Color when another mode was opened first", async ({ page, backend }) => {
+  test.setTimeout(120_000);
+  await openGame(page, 'blurry');
+  const today = await serverDate(page, 'blurry');
+  await page.evaluate(() => {
+    localStorage.setItem('blurryColorMode', 'true');
+    localStorage.setItem('blurryHardcoreMode', 'true');
+  });
+  await openGame(page, 'classic');
+  const photo = page.getByRole('img', { name: /^Blurry image of / }).first();
+
+  await backend.restart(1);
+  await page.reload();
+  await page.waitForFunction(([key, day]) => localStorage.getItem(key) === day, [DATE_KEY.classic, plusOneDay(today)] as const);
+  const nav = page.locator('nav');
+  await nav.getByRole('button', { name: 'Games' }).click();
+  await nav.getByRole('menuitem', { name: /^Blurry/ }).click();
+  await page.waitForFunction(([key, day]) => localStorage.getItem(key) === day, [DATE_KEY.blurry, plusOneDay(today)] as const);
+
+  await expect(photo).toHaveAttribute('style', /grayscale\(100%\)/);
+  // One guess sharpens the photo only while Hardmode is off.
+  const [wrong] = await wrongIdols(page, 'blurry', (await answerIdol(page, 'blurry')).id, 1);
+  await guessIdol(page, 'blurry', wrong);
+  await expect(photo).toHaveAttribute('style', /blur\(18px\)/);
+});
+
 // The tab stays open while the day changes (here: the backend moves to +1 day). Returning to the
 // tab refetches the daily data, and the page swaps to the new day without F5 or a reload.
 test('an open tab picks up the next day on focus, without a reload @smoke', async ({ page, backend }) => {
