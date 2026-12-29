@@ -1,13 +1,18 @@
 // The privacy policy, statement by statement. Every line must match how the app handles data;
 // change the policy here and UPDATED together.
-export const UPDATED = "Dec 19, 2026";
+export const UPDATED = "Dec 29, 2026";
+
+export interface PrivacyLink {
+    label: string;
+    href: string;
+}
 
 export interface PrivacySection {
     id: string;
     title: string;
     short: string;
     body: string;
-    list?: string[];
+    list?: (string | PrivacyLink)[];
 }
 
 export const PRIVACY_INTRO = "KpopIt is a fan project made by one person. It keeps only what the game needs to work, and never sells your data.";
@@ -28,7 +33,7 @@ export const PRIVACY: PrivacySection[] = [
     {
         id: "use",
         title: "How I use it",
-        short: "To run the game, nothing else.",
+        short: "To run the game and keep it fair.",
         body: "Your data powers your stats, history, profile, calendar, collection and Idol XP. Visits and page speed are measured in aggregate by Vercel (Web Analytics and Speed Insights) and Cloudflare (pages viewed, country, device type, where the visit came from), never tied to your player ID or account. KpopIt's own database doesn't store your country, device or IP address.",
         list: [
             "Save your progress and restore today's game on another device",
@@ -41,9 +46,24 @@ export const PRIVACY: PrivacySection[] = [
     {
         id: "never",
         title: "What I never do",
-        short: "No selling, no ads, no tracking across sites.",
-        body: "Your data stays inside KpopIt and the services that run it (below).",
-        list: ["Sell your data", "Use it for advertising", "Track you on other websites", "Use advertising cookies"],
+        short: "No selling your data, no sharing your games with advertisers.",
+        body: "Your account and game data stay inside KpopIt and the services that run it (below).",
+        list: [
+            "Sell your data",
+            "Give advertisers your account, email, games or drawings",
+            "Use your KpopIt account or games to choose ads",
+        ],
+    },
+    {
+        id: "ads",
+        title: "Ads",
+        short: "KpopIt may show Google ads to pay for its servers.",
+        body: "KpopIt may show ads served by Google AdSense. When it does, third-party vendors, including Google, use cookies to serve ads based on your earlier visits to KpopIt or other websites. Google's advertising cookies let Google and its partners show you ads based on those visits. To do this they may also receive your IP address and details about your browser and device. Where the law requires it, you are asked for consent first. You can turn off personalized ads at any time:",
+        list: [
+            { label: "Google Ads Settings", href: "https://www.google.com/settings/ads" },
+            { label: "Opt out of other vendors' personalized ads", href: "https://www.aboutads.info/choices/" },
+            { label: "How Google uses data from sites that use its services", href: "https://policies.google.com/technologies/partner-sites" },
+        ],
     },
     {
         id: "see",
@@ -54,8 +74,8 @@ export const PRIVACY: PrivacySection[] = [
     {
         id: "cookies",
         title: "Cookies and storage",
-        short: "Just what keeps you logged in and your game in place.",
-        body: "KpopIt uses your browser's local storage for your player ID, today's game, your theme and similar settings (like which notices you closed), and one cookie to keep you logged in (it can only be read by the KpopIt server and expires after 30 days at most). There are no advertising or tracking cookies. If optional cookies are ever added, this page will say so first.",
+        short: "What keeps you logged in and your game in place, plus ad cookies if ads are on.",
+        body: "KpopIt uses your browser's local storage for your player ID, today's game, your theme and similar settings (like which notices you closed), and one cookie to keep you logged in (it can only be read by the KpopIt server and expires after 30 days at most). KpopIt itself sets no advertising cookies. If ads are shown, Google and its partners may set their own, as explained in Ads.",
     },
     {
         id: "store",

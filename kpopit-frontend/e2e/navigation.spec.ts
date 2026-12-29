@@ -7,6 +7,16 @@ async function expectCleanLoad(page: Page, errors: { list: string[] }) {
   expect(errors.list, `console errors:\n${errors.list.join('\n')}`).toEqual([]);
 }
 
+// WebKit reports requests cut by a navigation as errors, and "networkidle" alone can fire before
+// a slow page sends its first one: wait for the page's own API calls before leaving it.
+async function openAndSettle(page: Page, path: string, listEndpoint: string) {
+  const answered = ['/api/features', '/api/analytics', listEndpoint].map((endpoint) =>
+    page.waitForResponse((response) => new URL(response.url()).pathname === endpoint));
+
+  await Promise.all([page.goto(path), ...answered]);
+  await page.waitForLoadState('networkidle');
+}
+
 type Route = { path: string; landsOn?: string; marker: (p: Page) => ReturnType<Page['getByText']> };
 
 const STATIC_ROUTES: Route[] = [
@@ -61,9 +71,7 @@ test.describe('every route loads @mobile', () => {
   });
 
   test('an idol page loads from the idols list @smoke', async ({ page, consoleErrors }) => {
-    await page.goto('/idols');
-    // Let the list's requests finish: WebKit reports requests cut by a navigation as errors.
-    await page.waitForLoadState('networkidle');
+    await openAndSettle(page, '/idols', '/api/idols-page');
     const first = page.locator('a[href^="/idols/"]').first();
     const href = await first.getAttribute('href');
     expect(href).toMatch(/^\/idols\/\d+\/[\w-]+$/);
@@ -97,9 +105,7 @@ test.describe('every route loads @mobile', () => {
   });
 
   test('an album page loads from the collections list @smoke', async ({ page, consoleErrors }) => {
-    await page.goto('/collections');
-    // Let the list's requests finish: WebKit reports requests cut by a navigation as errors.
-    await page.waitForLoadState('networkidle');
+    await openAndSettle(page, '/collections', '/api/collections/list');
     const link = page.locator('a[href^="/collections/"]').first();
     const href = await link.getAttribute('href');
     expect(href).toMatch(/^\/collections\/\d+\/[\w-]+$/);
@@ -212,8 +218,8 @@ test.describe('navbar, footer and home modals', () => {
     await page.goto('/');
     await page.getByRole('link', { name: 'Privacy Policy' }).last().click();
     await expect(page).toHaveURL(/\/privacy-policy$/);
-    await page.getByRole('link', { name: 'Contact', exact: true }).last().click();
-    await expect(page).toHaveURL(/\/contact$/);
+    await page.getByRole('link', { name: 'About', exact: true }).last().click();
+    await expect(page).toHaveURL(/\/about$/);
   });
 
   test('home game cards open each mode', async ({ page }) => {

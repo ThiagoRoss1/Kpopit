@@ -17,10 +17,10 @@ const Footer = () => {
             </button>
             
             <Link 
-                to="/contact"
+                to="/about"
                 className="flex items-center justify-center max-xxs:w-10 max-xxs:h-10 xxs:w-10 xxs:h-10 xs:w-10 xs:h-10 sm:w-10 sm:h-10 bg-white rounded-full hover:scale-110 hover:brightness-110 hover:cursor-pointer
                 transition-all duration-300 transform-gpu"
-                aria-label="Contact"
+                aria-label="About"
             >
                 <Info className="max-xxs:size-10 xxs:size-10 xs:size-10 sm:size-10" />
 
