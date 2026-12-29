@@ -59,9 +59,20 @@ const PrivacyPolicy = () => {
                                     {section.list && (
                                         <ul className="flex flex-col gap-2 m-0 p-0 list-none">
                                             {section.list.map((item) => (
-                                                <li key={item} className="flex items-baseline gap-2.5 font-normal text-[15px] leading-[1.55] text-(--muted)">
+                                                <li key={typeof item === "string" ? item : item.href} className="flex items-baseline gap-2.5 font-normal text-[15px] leading-[1.55] text-(--muted)">
                                                     <span aria-hidden className="flex-none size-2 rounded-[3px] border-[1.5px] border-(--ink) bg-[#FF8AC4] -translate-y-px rotate-45" />
-                                                    <span className="min-w-0">{item}</span>
+                                                    {typeof item === "string" ? (
+                                                        <span className="min-w-0">{item}</span>
+                                                    ) : (
+                                                        <a
+                                                            href={item.href}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                            className="pp-focus min-w-0 font-bold text-(--group) hover:underline"
+                                                        >
+                                                            {item.label}
+                                                        </a>
+                                                    )}
                                                 </li>
                                             ))}
                                         </ul>

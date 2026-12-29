@@ -58,9 +58,20 @@ test('the privacy policy has a date and every section has its short line and bod
     assert.ok(UPDATED.length > 0);
     assert.equal(new Set(PRIVACY.map((s) => s.id)).size, PRIVACY.length);
     for (const s of PRIVACY) assert.ok(s.title && s.short && s.body, s.id);
-    const text = PRIVACY.map((s) => `${s.body} ${(s.list ?? []).join(' ')}`).join(' ').toLowerCase();
+    const items = PRIVACY.flatMap((s) => s.list ?? []);
+    const text = [...PRIVACY.map((s) => s.body), ...items.map((i) => (typeof i === 'string' ? i : i.label))].join(' ').toLowerCase();
     assert.ok(!text.includes('encrypt'), 'the player ID is not described as encrypted');
     assert.ok(text.includes('15 days'));
+});
+
+test('the privacy policy has the disclosures and opt-out links Google requires for AdSense', () => {
+    const ads = PRIVACY.find((s) => s.id === 'ads');
+    assert.match(ads.body, /third-party vendors, including Google, use cookies/);
+    assert.deepEqual(ads.list.map((link) => link.href), [
+        'https://www.google.com/settings/ads',
+        'https://www.aboutads.info/choices/',
+        'https://policies.google.com/technologies/partner-sites',
+    ]);
 });
 
 test('blog helpers: tag keys, dates, NEW within 7 days, read next by tag then time', () => {
