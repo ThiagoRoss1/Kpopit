@@ -33,7 +33,7 @@ export const PRIVACY: PrivacySection[] = [
     {
         id: "use",
         title: "How I use it",
-        short: "To run the game, nothing else.",
+        short: "To run the game and keep it fair.",
         body: "Your data powers your stats, history, profile, calendar, collection and Idol XP. Visits and page speed are measured in aggregate by Vercel (Web Analytics and Speed Insights) and Cloudflare (pages viewed, country, device type, where the visit came from), never tied to your player ID or account. KpopIt's own database doesn't store your country, device or IP address.",
         list: [
             "Save your progress and restore today's game on another device",
