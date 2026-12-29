@@ -212,8 +212,8 @@ test.describe('navbar, footer and home modals', () => {
     await page.goto('/');
     await page.getByRole('link', { name: 'Privacy Policy' }).last().click();
     await expect(page).toHaveURL(/\/privacy-policy$/);
-    await page.getByRole('link', { name: 'Contact', exact: true }).last().click();
-    await expect(page).toHaveURL(/\/contact$/);
+    await page.getByRole('link', { name: 'About', exact: true }).last().click();
+    await expect(page).toHaveURL(/\/about$/);
   });
 
   test('home game cards open each mode', async ({ page }) => {
